@@ -1,23 +1,32 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
 import Providers from './providers';
 
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', weight: ['500', '600', '700', '800'], display: 'swap' });
+
 export const metadata: Metadata = {
-  title: 'Pinene Academy - Educational Platform & Study Materials',
-  description: 'Comprehensive study materials, books, and JEE preparation by expert educators across India.',
+  title: {
+    default: 'Pinene Academy – Books and mock tests for JEE, NEET and Boards',
+    template: '%s · Pinene Academy',
+  },
+  description:
+    'Exam-focused publications for Classes 9–12, plus timed mock tests and previous-year papers in the NTA computer-based format, with instant results and topic-wise analysis.',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: '#0F1B2D',
+  width: 'device-width',
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-white text-gray-900 antialiased">
+    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
+      <body className="min-h-screen">
         <Providers>{children}</Providers>
       </body>
     </html>
   );
 }
-

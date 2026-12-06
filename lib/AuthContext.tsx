@@ -1,209 +1,200 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import apiClient from './apiClient';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import apiClient, { errorCode, errorMessage, onAccessTokenChange, refreshAccess, setAccessToken } from './apiClient';
 
+/** The signed-in user, as GET /me returns it. */
 export interface User {
   id: number;
-  username: string;
   email: string;
-  first_name?: string;
-  last_name?: string;
-  full_name?: string;
-  phone_number?: string;
-  role?: 'ADMIN' | 'STUDENT' | string;
-  is_student?: boolean;
-  is_teacher?: boolean;
-  is_staff?: boolean;
-  is_superuser?: boolean;
-  is_active?: boolean;
-  grade?: string;
-  target_exam?: string;
-  school_or_college?: string;
-  city?: string;
-  address?: string;
-  date_joined?: string;
+  full_name: string;
+  role: 'student' | 'admin';
+  whatsapp: string;
+  student_class: '' | '9' | '10' | '11' | '12' | 'dropper';
+  target_exam: '' | 'jee' | 'neet' | 'boards';
+  medium: string;
+  email_verified: boolean;
+  date_joined: string;
 }
+
+export const STUDENT_CLASSES = [
+  { value: '9', label: 'Class 9' },
+  { value: '10', label: 'Class 10' },
+  { value: '11', label: 'Class 11' },
+  { value: '12', label: 'Class 12' },
+  { value: 'dropper', label: 'Dropper' },
+] as const;
+
+export const TARGET_EXAMS = [
+  { value: 'jee', label: 'JEE Main and Advanced', short: 'JEE' },
+  { value: 'neet', label: 'NEET', short: 'NEET' },
+  { value: 'boards', label: 'Board exams only', short: 'Boards' },
+] as const;
+
+export const classLabel = (v?: string) => STUDENT_CLASSES.find((c) => c.value === v)?.label || '';
+export const targetLabel = (v?: string) => TARGET_EXAMS.find((c) => c.value === v)?.short || '';
+
+export type OtpPurpose = 'verify' | 'login' | 'reset';
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  full_name: string;
+  student_class: string;
+  target_exam: string;
+  whatsapp?: string;
+  consent: boolean;
+}
+
+type Result<T = {}> = { success: boolean; message?: string; code?: string } & Partial<T>;
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoadingAuth: boolean;
-  authError: any;
-  login: (identifier: string, password: string) => Promise<{ success: boolean; user?: User; message?: string; inactive?: boolean }>;
-  register: (userData: any) => Promise<{ success: boolean; user?: User; message?: string }>;
-  updateProfile: (profileData: Partial<User>) => Promise<{ success: boolean; user?: User; message?: string }>;
-  changePassword: (oldPassword: string, newPassword: string) => Promise<{ success: boolean; message?: string }>;
-  logout: () => void;
-  navigateToLogin: () => void;
+  login: (email: string, password: string) => Promise<Result<{ user: User }>>;
+  register: (data: RegisterInput) => Promise<Result<{ user: User; next: 'verify_email' | 'resend_code' }>>;
+  requestOtp: (email: string, purpose: OtpPurpose) => Promise<Result>;
+  verifyOtp: (email: string, purpose: 'verify' | 'login', code: string) => Promise<Result<{ user: User }>>;
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<Result>;
+  updateProfile: (data: Partial<User>) => Promise<Result<{ user: User }>>;
+  logout: () => Promise<void>;
   refetchUser: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function fail(err: any, fallback: string) {
+  return { success: false as const, message: errorMessage(err, fallback), code: errorCode(err) };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(true);
-  const [authError, setAuthError] = useState<any>(null);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
-  const checkAuth = async (): Promise<User | null> => {
-    if (typeof window === 'undefined') {
-      setIsLoadingAuth(false);
-      return null;
-    }
-
-    const token = localStorage.getItem('authToken');
-    if (!token) {
-      setIsAuthenticated(false);
-      setUser(null);
-      setIsLoadingAuth(false);
-      return null;
-    }
-
+  const loadMe = useCallback(async (): Promise<User | null> => {
     try {
-      const response = await apiClient.get('/auth/me/');
-      setUser(response.data);
-      setIsAuthenticated(true);
-      return response.data;
-    } catch (error) {
-      console.error('Auth verification failed:', error);
-      logout();
+      const r = await apiClient.get('/me');
+      setUser(r.data);
+      return r.data;
+    } catch {
+      setUser(null);
       return null;
-    } finally {
-      setIsLoadingAuth(false);
     }
-  };
-
-  useEffect(() => {
-    checkAuth();
   }, []);
 
-  const login = async (identifier: string, password: string) => {
+  // On page load the access token is gone (it lives in memory), so ask for a new one
+  // with the refresh cookie. No cookie means a signed-out visitor.
+  useEffect(() => {
+    let alive = true;
+    refreshAccess()
+      .then((t) => (t ? loadMe() : null))
+      .finally(() => alive && setIsLoadingAuth(false));
+    return () => {
+      alive = false;
+    };
+  }, [loadMe]);
+
+  // A failed refresh mid-session clears the token: treat that as signed out.
+  useEffect(() => {
+    const off = onAccessTokenChange((t) => !t && setUser(null));
+    return () => {
+      off();
+    };
+  }, []);
+
+  const signedIn = (data: any) => {
+    setAccessToken(data.access);
+    setUser(data.user);
+    return data.user as User;
+  };
+
+  const login: AuthContextType['login'] = async (email, password) => {
     try {
-      const response = await apiClient.post('/auth/login/', { identifier, password });
-      const { access, refresh, user: userData } = response.data;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('authToken', access);
-        localStorage.setItem('refreshToken', refresh);
-      }
-      setUser(userData);
-      setIsAuthenticated(true);
-      return { success: true, user: userData };
-    } catch (error: any) {
-      const data = error.response?.data;
-      const isInactive = Boolean(data?.inactive);
-      let message = 'Invalid email/phone or password.';
-      if (data?.detail) {
-        message = data.detail;
-      } else if (typeof data === 'object') {
-        const firstVal = Object.values(data).flat()[0];
-        if (typeof firstVal === 'string') message = firstVal;
-      }
-      return { success: false, message, inactive: isInactive };
+      const r = await apiClient.post('/auth/login', { email: email.trim(), password });
+      return { success: true, user: signedIn(r.data) };
+    } catch (err) {
+      return fail(err, 'Email or password is wrong.');
     }
   };
 
-  const register = async (userData: any) => {
+  const register: AuthContextType['register'] = async (data) => {
     try {
-      const response = await apiClient.post('/auth/register/', userData);
-      const { access, refresh, user: newUser } = response.data;
-      if (access && refresh && typeof window !== 'undefined') {
-        localStorage.setItem('authToken', access);
-        localStorage.setItem('refreshToken', refresh);
-        setUser(newUser);
-        setIsAuthenticated(true);
-      }
-      return { success: true, user: newUser };
-    } catch (error: any) {
-      const data = error.response?.data;
-      let message = 'Registration failed. Please check the details provided.';
-      if (data?.detail) {
-        message = data.detail;
-      } else if (typeof data === 'object') {
-        const firstVal = Object.values(data).flat()[0];
-        if (typeof firstVal === 'string') message = firstVal;
-      }
-      return { success: false, message };
+      const r = await apiClient.post('/auth/register', { ...data, email: data.email.trim() });
+      return { success: true, user: signedIn(r.data), next: r.data.next as "verify_email" | "resend_code" };
+    } catch (err) {
+      return fail(err, 'Could not create the account. Check the details and try again.');
     }
   };
 
-  const updateProfile = async (profileData: Partial<User>) => {
+  const requestOtp: AuthContextType['requestOtp'] = async (email, purpose) => {
     try {
-      const response = await apiClient.patch('/auth/profile/', profileData);
-      setUser(response.data);
-      return { success: true, user: response.data };
-    } catch (error: any) {
-      const data = error.response?.data;
-      let message = 'Failed to update profile.';
-      if (data?.detail) {
-        message = data.detail;
-      } else if (typeof data === 'object') {
-        const firstVal = Object.values(data).flat()[0];
-        if (typeof firstVal === 'string') message = firstVal;
-      }
-      return { success: false, message };
+      await apiClient.post('/auth/otp/request', { email: email.trim(), purpose });
+      return { success: true };
+    } catch (err) {
+      return fail(err, 'Could not send the code. Try again in a minute.');
     }
   };
 
-  const changePassword = async (old_password: string, new_password: string) => {
+  const verifyOtp: AuthContextType['verifyOtp'] = async (email, purpose, code) => {
     try {
-      const response = await apiClient.post('/auth/change-password/', {
-        old_password,
-        new_password
-      });
-      return { success: true, message: response.data?.detail || 'Password changed successfully.' };
-    } catch (error: any) {
-      const data = error.response?.data;
-      let message = 'Failed to change password.';
-      if (data?.detail) {
-        message = data.detail;
-      } else if (typeof data === 'object') {
-        const firstVal = Object.values(data).flat()[0];
-        if (typeof firstVal === 'string') message = firstVal;
-      }
-      return { success: false, message };
+      const r = await apiClient.post('/auth/otp/verify', { email: email.trim(), purpose, code: code.trim() });
+      return { success: true, user: signedIn(r.data) };
+    } catch (err) {
+      return fail(err, 'That code is not right. Check it or ask for a new one.');
     }
   };
 
-  const logout = () => {
+  const resetPassword: AuthContextType['resetPassword'] = async (email, code, newPassword) => {
+    try {
+      await apiClient.post('/auth/password/reset-confirm', { email: email.trim(), code: code.trim(), new_password: newPassword });
+      return { success: true };
+    } catch (err) {
+      return fail(err, 'Could not change the password.');
+    }
+  };
+
+  const updateProfile: AuthContextType['updateProfile'] = async (data) => {
+    try {
+      const r = await apiClient.patch('/me', data);
+      setUser(r.data);
+      return { success: true, user: r.data };
+    } catch (err) {
+      return fail(err, 'Could not save your profile.');
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await apiClient.post('/auth/logout');
+    } catch {}
+    setAccessToken(null);
     setUser(null);
-    setIsAuthenticated(false);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('refreshToken');
-    }
-  };
-
-  const navigateToLogin = () => {
-    if (typeof window !== 'undefined') {
-      window.location.href = '/sign-in';
-    }
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      isAuthenticated, 
-      isLoadingAuth,
-      authError,
-      login,
-      register,
-      updateProfile,
-      changePassword,
-      logout,
-      navigateToLogin,
-      refetchUser: checkAuth
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isAuthenticated: !!user,
+        isLoadingAuth,
+        login,
+        register,
+        requestOtp,
+        verifyOtp,
+        resetPassword,
+        updateProfile,
+        logout,
+        refetchUser: loadMe,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
 
 export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
+  return ctx;
 };

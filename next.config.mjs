@@ -1,19 +1,34 @@
 /** @type {import('next').NextConfig} */
+const API_ORIGIN = (process.env.API_ORIGIN || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
 const nextConfig = {
   reactStrictMode: true,
+  // Django sees URLs without a trailing slash; its router accepts both.
+  skipTrailingSlashRedirect: true,
+  // The browser calls /api/v1/* on this site; Next.js forwards it to Django.
+  // Same origin means the HttpOnly refresh cookie works without CORS.
+  async rewrites() {
+    return [{ source: '/api/v1/:path*', destination: `${API_ORIGIN}/api/v1/:path*` }];
+  },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'qtrypzzcjebvfcihiynt.supabase.co',
-      },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
+  },
+  // Old routes from the previous design.
+  async redirects() {
+    return [
+      { source: '/cart', destination: '/checkout', permanent: false },
+      { source: '/profile', destination: '/dashboard/profile', permanent: false },
+      { source: '/student', destination: '/dashboard', permanent: false },
+      { source: '/student/examinations/:path*', destination: '/dashboard/exams', permanent: false },
+      { source: '/student/orders/:id', destination: '/dashboard/orders/:id', permanent: false },
+      { source: '/student/orders', destination: '/dashboard/orders', permanent: false },
+      { source: '/student/notices', destination: '/dashboard/notices', permanent: false },
+      { source: '/student/books', destination: '/books', permanent: false },
+    ];
   },
 };
 
 export default nextConfig;
-

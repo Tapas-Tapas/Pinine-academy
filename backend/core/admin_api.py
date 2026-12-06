@@ -1,0 +1,563 @@
+"""Admin API (/api/v1/admin/...). Every view here uses IsAdminRole; a test enforces it.
+Every change is written to the audit log in the same transaction."""
+import csv
+import hashlib
+import time
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Count
+from django.forms.models import model_to_dict
+from django.http import HttpResponse
+from django.utils import timezone
+from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from books.models import Book, Chapter
+from exams import services as exam_services
+from exams.models import Attempt, Exam, Question, QuestionKey, Registration, Result
+from notices import services as notice_services
+from notices.models import Notice, Notification
+from orders import services as order_services
+from orders.models import Order
+from orders.views import OrderSerializer
+
+from .audit import audit
+from .exceptions import AppError
+from .models import AuditLog, ContactMessage
+from .permissions import IsAdminRole
+
+User = get_user_model()
+
+
+def _snapshot(obj):
+    data = model_to_dict(obj)
+    return {k: (str(v) if not isinstance(v, (int, float, bool, str, type(None), list, dict)) else v) for k, v in data.items()}
+
+
+class AuditedModelViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAdminRole]
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            obj = serializer.save(**self.extra_create_kwargs())
+            audit(self.request.user, f"{obj._meta.model_name}.create", obj, after=_snapshot(obj))
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            before = _snapshot(serializer.instance)
+            obj = serializer.save()
+            audit(self.request.user, f"{obj._meta.model_name}.update", obj, before=before, after=_snapshot(obj))
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            audit(self.request.user, f"{instance._meta.model_name}.delete", instance, before=_snapshot(instance))
+            instance.delete()
+
+    def extra_create_kwargs(self):
+        return {}
+
+
+# ---------- dashboard ------------------------------------------------------------
+class DashboardView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        now = timezone.now()
+        students = User.objects.filter(role="student")
+        return Response({
+            "students": students.count(),
+            "students_this_week": students.filter(date_joined__gte=now - timedelta(days=7)).count(),
+            "exams": Exam.objects.count(),
+            "exams_upcoming": Exam.objects.filter(status=Exam.Status.SCHEDULED).count(),
+            "live_attempts": Attempt.objects.filter(status=Attempt.Status.IN_PROGRESS).count(),
+            "results_waiting": Exam.objects.filter(category="live", status=Exam.Status.CLOSED).count(),
+            "orders_pending": Order.objects.filter(status__in=["pending", "contacted"]).count(),
+            "orders_pending_over_24h": Order.objects.filter(status="pending", created_at__lt=now - timedelta(hours=24)).count(),
+            "books_low_stock": Book.objects.filter(is_active=True, stock__lt=10).count(),
+            "contact_unhandled": ContactMessage.objects.filter(handled=False).count(),
+            "emails_failed": Notification.objects.filter(email_status="failed").count(),
+            "recent_activity": list(AuditLog.objects.values("action", "target_type", "target_id", "created_at")[:10]),
+        })
+
+
+# ---------- students ---------------------------------------------------------------
+class StudentSerializer(serializers.ModelSerializer):
+    tests_taken = serializers.IntegerField(read_only=True)
+    order_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "email", "full_name", "whatsapp", "student_class", "target_exam", "email_verified",
+                  "is_active", "date_joined", "last_login", "tests_taken", "order_count"]
+        read_only_fields = [f for f in fields if f != "is_active"]
+
+
+class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    permission_classes = [IsAdminRole]
+    serializer_class = StudentSerializer
+    filterset_fields = ["student_class", "target_exam", "email_verified", "is_active"]
+    search_fields = ["email", "full_name", "whatsapp"]
+    ordering_fields = ["date_joined", "full_name"]
+    http_method_names = ["get", "patch"]
+
+    def get_queryset(self):
+        return User.objects.filter(role="student").annotate(
+            tests_taken=Count("attempts", distinct=True), order_count=Count("orders", distinct=True)
+        ).order_by("-date_joined")
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            before = {"is_active": serializer.instance.is_active}
+            obj = serializer.save()
+            audit(self.request.user, "student.update", obj, before=before, after={"is_active": obj.is_active})
+
+
+# ---------- exams -----------------------------------------------------------------
+class ExamAdminSerializer(serializers.ModelSerializer):
+    question_count = serializers.IntegerField(read_only=True)
+    registration_count = serializers.IntegerField(read_only=True)
+    effective_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Exam
+        fields = [
+            "id", "title", "exam_type", "category", "difficulty", "duration_minutes", "opens_at", "closes_at",
+            "status", "effective_status", "max_attempts", "shuffle_questions", "shuffle_options", "result_mode",
+            "default_marks", "default_negative", "instructions", "results_published_at", "question_count",
+            "registration_count", "created_at",
+        ]
+        read_only_fields = ["status", "results_published_at"]
+
+    def get_effective_status(self, obj):
+        return exam_services.effective_status(obj)
+
+    def validate(self, data):
+        inst = self.instance
+        category = data.get("category", inst.category if inst else "live")
+        if category == "live":
+            data["max_attempts"] = 1
+            data.setdefault("result_mode", "after_publish")
+        if inst and inst.status != Exam.Status.DRAFT:
+            locked = {"category", "duration_minutes", "opens_at", "closes_at", "max_attempts", "exam_type"}
+            changed = [f for f in locked if f in data and data[f] != getattr(inst, f)]
+            if changed:
+                raise serializers.ValidationError(
+                    {f: "Can't change after scheduling. Use 'extend window' for timing." for f in changed}
+                )
+        opens = data.get("opens_at", inst.opens_at if inst else None)
+        closes = data.get("closes_at", inst.closes_at if inst else None)
+        if opens and closes and closes <= opens:
+            raise serializers.ValidationError({"closes_at": "Must be after the opening time."})
+        return data
+
+
+class ExamAdminViewSet(AuditedModelViewSet):
+    serializer_class = ExamAdminSerializer
+    filterset_fields = ["category", "exam_type", "status"]
+    search_fields = ["title"]
+
+    def get_queryset(self):
+        return Exam.objects.annotate(
+            question_count=Count("questions", distinct=True), registration_count=Count("registrations", distinct=True)
+        ).order_by("-created_at")
+
+    def extra_create_kwargs(self):
+        return {"created_by": self.request.user}
+
+    def perform_destroy(self, instance):
+        if instance.status != Exam.Status.DRAFT:
+            raise AppError("not_draft", "Only draft exams can be deleted.", 409)
+        super().perform_destroy(instance)
+
+    @action(detail=True, methods=["post"])
+    def schedule(self, request, pk=None):
+        exam = exam_services.schedule_exam(pk, request.user)
+        return Response(ExamAdminSerializer(self.get_queryset().get(pk=exam.pk)).data)
+
+    @action(detail=True, methods=["post"], url_path="extend-window")
+    def extend_window(self, request, pk=None):
+        minutes = int(request.data.get("minutes", 0))
+        if not 1 <= minutes <= 240:
+            raise AppError("invalid", "Minutes must be between 1 and 240.")
+        exam_services.extend_window(pk, minutes, request.user)
+        return Response(ExamAdminSerializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=["get"])
+    def monitor(self, request, pk=None):
+        exam = self.get_object()
+        counts = exam_services.exam_counts(exam)
+        counts["registered"] = exam.registrations.count()
+        return Response(counts)
+
+    @action(detail=True, methods=["get"])
+    def results(self, request, pk=None):
+        exam = self.get_object()
+        rows = (
+            Result.objects.filter(attempt__exam=exam)
+            .select_related("attempt__user")
+            .order_by("rank", "-score")
+        )
+        regs = {r.user_id: r for r in Registration.objects.filter(exam=exam)}
+        data = [{
+            "attempt_id": r.attempt_id, "student": r.attempt.user.email,
+            "name": getattr(regs.get(r.attempt.user_id), "name_on_result", r.attempt.user.full_name),
+            "reg_code": getattr(regs.get(r.attempt.user_id), "reg_code", ""),
+            "score": r.score, "max_score": r.max_score, "correct": r.correct, "wrong": r.wrong,
+            "accuracy": r.accuracy, "rank": r.rank, "percentile": r.percentile,
+            "time_used_seconds": r.attempt.time_used_seconds, "tab_switches": r.attempt.tab_switches,
+        } for r in rows]
+        if request.query_params.get("export") == "csv":
+            resp = HttpResponse(content_type="text/csv")
+            resp["Content-Disposition"] = f'attachment; filename="results-exam-{exam.pk}.csv"'
+            if data:
+                w = csv.DictWriter(resp, fieldnames=list(data[0].keys()))
+                w.writeheader()
+                w.writerows(data)
+            return resp
+        return Response({"counts": exam_services.exam_counts(exam), "results": data})
+
+    @action(detail=True, methods=["post"], url_path="publish-results")
+    def publish_results(self, request, pk=None):
+        exam = exam_services.publish_results(pk, request.user)
+        return Response({"status": exam.status, "results_published_at": exam.results_published_at})
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser], url_path="import-questions")
+    def import_questions(self, request, pk=None):
+        exam = self.get_object()
+        upload = request.FILES.get("file")
+        if not upload or not upload.name.lower().endswith(".xlsx") or upload.size > 2 * 1024 * 1024:
+            raise AppError("bad_file", "Upload an .xlsx file of 2 MB or less.")
+        dry_run = str(request.data.get("dry_run", "true")).lower() != "false"
+        result = import_questions_xlsx(exam, upload, dry_run, request.user)
+        return Response(result, status=200 if dry_run or not result["errors"] else 400)
+
+
+class AttemptAdminView(APIView):
+    """POST /admin/attempts/{id}/extend {"minutes": 10, "reopen": false}"""
+
+    permission_classes = [IsAdminRole]
+
+    def post(self, request, pk):
+        minutes = int(request.data.get("minutes", 0))
+        if not 1 <= minutes <= 120:
+            raise AppError("invalid", "Minutes must be between 1 and 120.")
+        a = exam_services.extend_attempt(pk, minutes, request.user, reopen=bool(request.data.get("reopen")))
+        return Response({"status": a.status, "deadline": a.deadline})
+
+
+# ---------- questions ---------------------------------------------------------------
+class QuestionAdminSerializer(serializers.ModelSerializer):
+    correct_option = serializers.CharField(source="key.correct_option", required=False, allow_blank=True)
+    numeric_answer = serializers.DecimalField(source="key.numeric_answer", max_digits=14, decimal_places=4, required=False, allow_null=True)
+    tolerance = serializers.DecimalField(source="key.tolerance", max_digits=10, decimal_places=4, required=False)
+    solution = serializers.CharField(source="key.solution", required=False, allow_blank=True)
+
+    class Meta:
+        model = Question
+        fields = ["id", "exam", "number", "subject", "topic", "chapter", "qtype", "text", "image_url", "options",
+                  "marks", "negative_marks", "correct_option", "numeric_answer", "tolerance", "solution"]
+
+    def validate(self, data):
+        exam = data.get("exam") or self.instance.exam
+        if Attempt.objects.filter(exam=exam).exists():
+            raise serializers.ValidationError("Students have already started this exam; questions are locked.")
+        key = data.get("key", {})
+        qtype = data.get("qtype", getattr(self.instance, "qtype", "mcq"))
+        options = data.get("options", getattr(self.instance, "options", []))
+        if qtype == "mcq":
+            ids = [o.get("id") for o in options if isinstance(o, dict)]
+            if len(ids) < 2 or len(set(ids)) != len(ids) or not all(o.get("text") for o in options):
+                raise serializers.ValidationError({"options": "Give 2+ options, each with a unique id and text."})
+            if "correct_option" in key and key["correct_option"] not in ids:
+                raise serializers.ValidationError({"correct_option": "Must be one of the option ids."})
+        return data
+
+    def _save_key(self, question, key):
+        if key:
+            QuestionKey.objects.update_or_create(question=question, defaults=key)
+
+    def create(self, validated):
+        key = validated.pop("key", {})
+        with transaction.atomic():
+            q = Question.objects.create(**validated)
+            self._save_key(q, key)
+            exam_services.bump_exam_version(q.exam_id)
+        return q
+
+    def update(self, instance, validated):
+        key = validated.pop("key", {})
+        with transaction.atomic():
+            q = super().update(instance, validated)
+            self._save_key(q, key)
+            exam_services.bump_exam_version(q.exam_id)
+        return q
+
+
+class QuestionAdminViewSet(AuditedModelViewSet):
+    """GET /admin/questions?exam=12"""
+
+    serializer_class = QuestionAdminSerializer
+    filterset_fields = ["exam", "subject", "qtype"]
+    pagination_class = None
+
+    def get_queryset(self):
+        return Question.objects.select_related("key").order_by("exam", "number")
+
+    def perform_destroy(self, instance):
+        if Attempt.objects.filter(exam=instance.exam).exists():
+            raise AppError("locked", "Students have already started this exam; questions are locked.", 409)
+        exam_id = instance.exam_id
+        super().perform_destroy(instance)
+        exam_services.bump_exam_version(exam_id)
+
+
+IMPORT_COLUMNS = ["number", "subject", "topic", "type", "question", "option_a", "option_b", "option_c", "option_d",
+                  "correct", "numeric_answer", "tolerance", "marks", "negative_marks", "solution", "image_url"]
+
+
+def import_questions_xlsx(exam, upload, dry_run, actor):
+    """Excel import with a dry run that lists row errors first. Formulas are not run (values only)."""
+    from openpyxl import load_workbook
+
+    if Attempt.objects.filter(exam=exam).exists():
+        raise AppError("locked", "Students have already started this exam; questions are locked.", 409)
+    wb = load_workbook(upload, read_only=True, data_only=True)
+    ws = wb.worksheets[0]
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows:
+        raise AppError("empty", "The sheet is empty.")
+    header = [str(h or "").strip().lower() for h in rows[0]]
+    missing = [c for c in ("number", "subject", "type", "question", "correct") if c not in header]
+    if missing:
+        raise AppError("bad_columns", f"Missing columns: {', '.join(missing)}. Expected: {', '.join(IMPORT_COLUMNS)}")
+    if len(rows) > 501:
+        raise AppError("too_many_rows", "At most 500 questions per import.")
+    errors, parsed, seen = [], [], set()
+    for i, raw in enumerate(rows[1:], start=2):
+        r = {h: (raw[j] if j < len(raw) else None) for j, h in enumerate(header)}
+        if all(v in (None, "") for v in r.values()):
+            continue
+        try:
+            number = int(r["number"])
+            if number in seen:
+                raise ValueError("duplicate number")
+            seen.add(number)
+            qtype = str(r["type"]).strip().lower()
+            if qtype not in ("mcq", "numerical"):
+                raise ValueError("type must be mcq or numerical")
+            text = str(r["question"] or "").strip()
+            if not text:
+                raise ValueError("question is empty")
+            options, key = [], {"solution": str(r.get("solution") or "")}
+            if qtype == "mcq":
+                for letter in "abcd":
+                    val = r.get(f"option_{letter}")
+                    if val not in (None, ""):
+                        options.append({"id": letter, "text": str(val)})
+                correct = str(r["correct"] or "").strip().lower()
+                if len(options) < 2 or correct not in {o["id"] for o in options}:
+                    raise ValueError("needs 2+ options and correct = a, b, c or d")
+                key["correct_option"] = correct
+            else:
+                try:
+                    key["numeric_answer"] = Decimal(str(r.get("numeric_answer") if r.get("numeric_answer") not in (None, "") else r["correct"]))
+                    key["tolerance"] = Decimal(str(r.get("tolerance") or 0))
+                except InvalidOperation:
+                    raise ValueError("numeric answer must be a number")
+            parsed.append({
+                "q": dict(number=number, subject=str(r["subject"]).strip(), topic=str(r.get("topic") or "").strip(),
+                          qtype=qtype, text=text, options=options, image_url=str(r.get("image_url") or ""),
+                          marks=int(r.get("marks") or exam.default_marks),
+                          negative_marks=int(r.get("negative_marks") if r.get("negative_marks") not in (None, "") else exam.default_negative)),
+                "key": key,
+            })
+        except (ValueError, TypeError) as exc:
+            errors.append({"row": i, "error": str(exc)})
+    result = {"rows": len(parsed), "errors": errors, "dry_run": dry_run}
+    if dry_run or errors:
+        return result
+    with transaction.atomic():
+        Question.objects.filter(exam=exam).delete()
+        for p in parsed:
+            q = Question.objects.create(exam=exam, **p["q"])
+            QuestionKey.objects.create(question=q, **p["key"])
+        exam_services.bump_exam_version(exam.pk)
+        audit(actor, "exam.import_questions", exam, after={"questions": len(parsed)})
+    result["imported"] = len(parsed)
+    return result
+
+
+# ---------- notices -----------------------------------------------------------------
+class NoticeAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notice
+        exclude = ["created_by", "fanned_out_at"]
+        read_only_fields = ["status", "published_at", "last_error"]
+
+
+class NoticeAdminViewSet(AuditedModelViewSet):
+    serializer_class = NoticeAdminSerializer
+    filterset_fields = ["type", "status"]
+    search_fields = ["title"]
+    queryset = Notice.objects.order_by("-created_at")
+
+    def extra_create_kwargs(self):
+        return {"created_by": self.request.user}
+
+    @action(detail=True, methods=["post"])
+    def publish(self, request, pk=None):
+        """{"at": null} publishes now (with results if ticked); {"at": "<ISO time>"} schedules it."""
+        at = request.data.get("at")
+        if at:
+            notice = self.get_object()
+            notice_services.require_publishable(notice)
+            notice.publish_at = serializers.DateTimeField().to_internal_value(at)
+            notice.status = Notice.Status.SCHEDULED
+            notice.save(update_fields=["publish_at", "status", "updated_at"])
+            audit(request.user, "notice.schedule", notice, after={"publish_at": notice.publish_at.isoformat()})
+        else:
+            notice = notice_services.publish_notice(pk, request.user)
+        return Response(NoticeAdminSerializer(notice).data)
+
+
+# ---------- books ------------------------------------------------------------------
+class BookAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Book
+        fields = "__all__"
+
+    def validate(self, data):
+        price = data.get("price", getattr(self.instance, "price", None))
+        mrp = data.get("mrp", getattr(self.instance, "mrp", None))
+        if price is not None and mrp is not None and price > mrp:
+            raise serializers.ValidationError({"price": "Price can't be more than MRP."})
+        return data
+
+
+class BookAdminViewSet(AuditedModelViewSet):
+    serializer_class = BookAdminSerializer
+    filterset_fields = ["category", "is_active"]
+    search_fields = ["title", "subject"]
+    queryset = Book.objects.order_by("title")
+
+    def perform_destroy(self, instance):
+        # Books in past orders are kept; hide them instead.
+        with transaction.atomic():
+            instance.is_active = False
+            instance.save(update_fields=["is_active", "updated_at"])
+            audit(self.request.user, "book.deactivate", instance)
+
+
+class ChapterAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Chapter
+        fields = "__all__"
+
+
+class ChapterAdminViewSet(AuditedModelViewSet):
+    serializer_class = ChapterAdminSerializer
+    filterset_fields = ["book"]
+    pagination_class = None
+    queryset = Chapter.objects.order_by("book", "number")
+
+
+class UploadSignView(APIView):
+    """Short-lived signature so the browser uploads straight to Cloudinary."""
+
+    permission_classes = [IsAdminRole]
+    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions"}
+
+    def post(self, request):
+        kind = request.data.get("kind")
+        if kind not in self.FOLDERS or not settings.CLOUDINARY_URL:
+            raise AppError("invalid", "Unknown upload type, or Cloudinary is not set up.")
+        from urllib.parse import urlparse
+
+        u = urlparse(settings.CLOUDINARY_URL)
+        ts = int(time.time())
+        params = {"folder": self.FOLDERS[kind], "timestamp": ts}
+        to_sign = "&".join(f"{k}={params[k]}" for k in sorted(params)) + u.password
+        return Response({
+            "cloud_name": u.hostname, "api_key": u.username, "timestamp": ts, "folder": params["folder"],
+            "signature": hashlib.sha1(to_sign.encode()).hexdigest(),
+            "max_bytes": 10 * 1024 * 1024 if kind == "notice" else 5 * 1024 * 1024,
+        })
+
+
+# ---------- orders --------------------------------------------------------------------
+class OrderAdminSerializer(OrderSerializer):
+    student = serializers.EmailField(source="user.email", read_only=True)
+
+    class Meta(OrderSerializer.Meta):
+        fields = ["id", "student"] + OrderSerializer.Meta.fields
+
+
+class OrderAdminViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAdminRole]
+    serializer_class = OrderAdminSerializer
+    filterset_fields = ["status", "payment_status"]
+    search_fields = ["order_number", "name", "whatsapp", "user__email"]
+    queryset = Order.objects.select_related("user").prefetch_related("items", "events").order_by("-created_at")
+
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        to = request.data.get("to_status")
+        if to not in Order.Status.values:
+            raise AppError("invalid", "Unknown status.")
+        order = order_services.transition(pk, to, request.user, str(request.data.get("note", "")))
+        return Response(OrderAdminSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="mark-paid")
+    def mark_paid(self, request, pk=None):
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=pk)
+            before = order.payment_status
+            order.payment_status = Order.PaymentStatus.PAID
+            order.payment_method = str(request.data.get("method", "upi_manual"))[:30]
+            order.save(update_fields=["payment_status", "payment_method", "updated_at"])
+            audit(request.user, "order.mark_paid", order, before={"payment_status": before}, after={"payment_status": "paid"})
+        return Response(OrderAdminSerializer(order).data)
+
+
+# ---------- logs --------------------------------------------------------------------
+class ContactAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = "__all__"
+        read_only_fields = [f.name for f in ContactMessage._meta.fields if f.name != "handled"]
+
+
+class ContactAdminViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    permission_classes = [IsAdminRole]
+    serializer_class = ContactAdminSerializer
+    filterset_fields = ["topic", "handled"]
+    queryset = ContactMessage.objects.all()
+    http_method_names = ["get", "patch"]
+
+
+class AuditLogView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        qs = AuditLog.objects.select_related("actor")
+        if request.query_params.get("target_type"):
+            qs = qs.filter(target_type=request.query_params["target_type"])
+        return Response([
+            {"actor": a.actor.email if a.actor else None, "action": a.action, "target_type": a.target_type,
+             "target_id": a.target_id, "before": a.before, "after": a.after, "created_at": a.created_at}
+            for a in qs[:200]
+        ])
+
+
+class EmailHealthView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        return Response(dict(Notification.objects.values_list("email_status").annotate(n=Count("id")).values_list("email_status", "n")))
