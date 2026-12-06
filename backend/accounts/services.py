@@ -1,0 +1,163 @@
+"""Account rules: email OTP, login lockout, Google sign-in, token cookies."""
+import hashlib
+import hmac
+import logging
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.db import transaction
+from django.utils import timezone
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from core.exceptions import AppError
+
+from .models import EmailOTP, User
+
+log = logging.getLogger(__name__)
+
+LOGIN_FAIL_LIMIT = 5
+LOGIN_LOCK_SECONDS = 15 * 60
+
+
+# ---------- OTP ----------------------------------------------------------------
+def _hash(email, purpose, code):
+    msg = f"{email.lower()}|{purpose}|{code}".encode()
+    return hmac.new(settings.OTP_HMAC_KEY.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def issue_otp(email, purpose):
+    """Create a 6-digit code and email it. Older unused codes for the same purpose stop working."""
+    email = email.strip().lower()
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    now = timezone.now()
+    with transaction.atomic():
+        EmailOTP.objects.filter(email=email, purpose=purpose, consumed_at__isnull=True).update(consumed_at=now)
+        EmailOTP.objects.create(
+            email=email,
+            purpose=purpose,
+            code_hash=_hash(email, purpose, code),
+            expires_at=now + timedelta(minutes=settings.OTP_TTL_MINUTES),
+        )
+    subjects = {
+        "verify": "Your Pinene Academy verification code",
+        "login": "Your Pinene Academy sign-in code",
+        "reset": "Reset your Pinene Academy password",
+    }
+    body = (
+        f"Your code is {code}\n\n"
+        f"It works for {settings.OTP_TTL_MINUTES} minutes. If you did not ask for it, ignore this email.\n\n"
+        "Pinene Academy"
+    )
+    try:
+        send_mail(subjects[purpose], body, None, [email], fail_silently=False)
+    except Exception:
+        # Never log the code. The student can ask for a new one.
+        log.exception("otp_email_failed", extra={"purpose": purpose})
+        raise AppError("email_failed", "We could not send the email. Try again in a minute.", 503)
+
+
+def check_otp(email, purpose, code):
+    """Consume a valid code or raise. At most OTP_MAX_ATTEMPTS guesses per code."""
+    email = email.strip().lower()
+    error = None
+    with transaction.atomic():
+        otp = (
+            EmailOTP.objects.select_for_update()
+            .filter(email=email, purpose=purpose, consumed_at__isnull=True)
+            .order_by("-created_at")
+            .first()
+        )
+        if not otp or otp.expires_at < timezone.now():
+            error = AppError("otp_invalid", "This code has expired. Ask for a new one.")
+        elif otp.attempts >= settings.OTP_MAX_ATTEMPTS:
+            error = AppError("otp_locked", "Too many wrong tries. Ask for a new code.")
+        elif not hmac.compare_digest(otp.code_hash, _hash(email, purpose, str(code).strip())):
+            otp.attempts += 1
+            otp.save(update_fields=["attempts"])  # committed: the raise happens after the block
+            left = settings.OTP_MAX_ATTEMPTS - otp.attempts
+            error = AppError("otp_wrong", f"That code is not right. {left} tries left.")
+        else:
+            otp.consumed_at = timezone.now()
+            otp.save(update_fields=["consumed_at"])
+    if error:
+        raise error
+
+
+# ---------- Password login with lockout -----------------------------------------
+def _fail_key(email):
+    return f"login-fail:{email.lower()}"
+
+
+def authenticate_password(email, password):
+    email = email.strip().lower()
+    fails = cache.get(_fail_key(email), 0)
+    if fails >= LOGIN_FAIL_LIMIT:
+        raise AppError("login_locked", "Too many wrong passwords. Try again in 15 minutes or sign in with an email code.", 429)
+    user = User.objects.filter(email=email).first()
+    if not user or not user.has_usable_password() or not user.check_password(password):
+        cache.set(_fail_key(email), fails + 1, LOGIN_LOCK_SECONDS)
+        # Same message whether or not the account exists.
+        raise AppError("login_failed", "Email or password is not right.", 401)
+    if not user.is_active:
+        raise AppError("account_disabled", "This account is disabled. Contact us for help.", 403)
+    cache.delete(_fail_key(email))
+    return user
+
+
+# ---------- Google sign-in --------------------------------------------------------
+def google_user(id_token_str):
+    if not settings.GOOGLE_OAUTH_CLIENT_ID:
+        raise AppError("google_disabled", "Google sign-in is not set up.", 503)
+    from google.auth.transport import requests as g_requests
+    from google.oauth2 import id_token
+
+    try:
+        info = id_token.verify_oauth2_token(id_token_str, g_requests.Request(), settings.GOOGLE_OAUTH_CLIENT_ID)
+    except ValueError:
+        raise AppError("google_invalid", "Google sign-in failed. Try again.", 401)
+    if not info.get("email_verified"):
+        raise AppError("google_unverified", "Your Google email is not verified.", 401)
+    email, sub = info["email"].lower(), info["sub"]
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(google_sub=sub).first()
+        if not user:
+            user = User.objects.select_for_update().filter(email=email).first()
+            if user:
+                user.google_sub = sub
+            else:
+                user = User(email=email, google_sub=sub, full_name=info.get("name", "")[:120])
+                user.set_unusable_password()
+        user.email_verified = True
+        user.save()
+    if not user.is_active:
+        raise AppError("account_disabled", "This account is disabled. Contact us for help.", 403)
+    return user
+
+
+# ---------- Tokens -------------------------------------------------------------
+def issue_tokens(response, user):
+    refresh = RefreshToken.for_user(user)
+    set_refresh_cookie(response, str(refresh))
+    response.data["access"] = str(refresh.access_token)
+    user.last_login = timezone.now()
+    user.save(update_fields=["last_login"])
+    return response
+
+
+def set_refresh_cookie(response, token):
+    response.set_cookie(
+        settings.REFRESH_COOKIE_NAME,
+        token,
+        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        httponly=True,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        samesite="Strict",
+        path=settings.REFRESH_COOKIE_PATH,
+    )
+
+
+def clear_refresh_cookie(response):
+    response.delete_cookie(settings.REFRESH_COOKIE_NAME, path=settings.REFRESH_COOKIE_PATH, samesite="Strict")

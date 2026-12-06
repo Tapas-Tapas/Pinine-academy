@@ -1,0 +1,167 @@
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from core.exceptions import AppError
+
+from . import services
+from .models import User
+from .serializers import (
+    GoogleSerializer, LoginSerializer, MeSerializer, OTPRequestSerializer, OTPVerifySerializer,
+    RegisterSerializer, ResetConfirmSerializer,
+)
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "register"
+
+    def post(self, request):
+        ser = RegisterSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    email=d["email"], password=d["password"], full_name=d["full_name"],
+                    student_class=d["student_class"], target_exam=d["target_exam"],
+                    whatsapp=d.get("whatsapp", ""), parental_consent_at=timezone.now(),
+                )
+        except IntegrityError:
+            raise AppError("email_taken", "An account with this email already exists. Sign in instead.", 409)
+        next_step = "verify_email"
+        try:
+            services.issue_otp(user.email, "verify")
+        except AppError:
+            next_step = "resend_code"  # account exists; the student taps "Send code again"
+        resp = Response({"user": MeSerializer(user).data, "next": next_step}, status=status.HTTP_201_CREATED)
+        # Signed in straight away, but exam registration and orders wait for email verification.
+        return services.issue_tokens(resp, user)
+
+
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        ser = LoginSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        user = services.authenticate_password(ser.validated_data["email"], ser.validated_data["password"])
+        return services.issue_tokens(Response({"user": MeSerializer(user).data}), user)
+
+
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        ser = GoogleSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        user = services.google_user(ser.validated_data["id_token"])
+        return services.issue_tokens(Response({"user": MeSerializer(user).data}), user)
+
+
+class OTPRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "otp"
+
+    def post(self, request):
+        ser = OTPRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        email, purpose = ser.validated_data["email"].lower(), ser.validated_data["purpose"]
+        user = User.objects.filter(email=email, is_active=True).first()
+        should_send = user is not None and not (purpose == "verify" and user.email_verified)
+        if should_send:
+            services.issue_otp(email, purpose)
+        # Same reply either way, so this can't be used to find out who has an account.
+        return Response({"status": "sent_if_account_exists"})
+
+
+class OTPVerifyView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        ser = OTPVerifySerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        email, purpose = ser.validated_data["email"].lower(), ser.validated_data["purpose"]
+        services.check_otp(email, purpose, ser.validated_data["code"])
+        user = User.objects.filter(email=email).first()
+        if not user or not user.is_active:
+            raise AppError("otp_invalid", "This code has expired. Ask for a new one.")
+        if not user.email_verified:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+        return services.issue_tokens(Response({"user": MeSerializer(user).data}), user)
+
+
+class ResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        ser = ResetConfirmSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        email = ser.validated_data["email"].lower()
+        services.check_otp(email, "reset", ser.validated_data["code"])
+        user = User.objects.filter(email=email, is_active=True).first()
+        if not user:
+            raise AppError("otp_invalid", "This code has expired. Ask for a new one.")
+        user.set_password(ser.validated_data["new_password"])
+        user.email_verified = True  # they proved they own the inbox
+        user.save(update_fields=["password", "email_verified"])
+        return Response({"status": "password_changed"})
+
+
+class RefreshView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if not raw:
+            raise AppError("not_signed_in", "Please sign in again.", 401)
+        try:
+            old = RefreshToken(raw)
+            user = User.objects.get(pk=old["user_id"], is_active=True)
+            old.blacklist()  # rotation: each refresh token works once
+        except (TokenError, User.DoesNotExist):
+            resp = Response({"error": {"code": "not_signed_in", "message": "Please sign in again."}}, status=401)
+            services.clear_refresh_cookie(resp)
+            return resp
+        return services.issue_tokens(Response({}), user)
+
+
+class LogoutView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if raw:
+            try:
+                RefreshToken(raw).blacklist()
+            except TokenError:
+                pass
+        resp = Response({"status": "signed_out"})
+        services.clear_refresh_cookie(resp)
+        return resp
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(MeSerializer(request.user).data)
+
+    def patch(self, request):
+        ser = MeSerializer(request.user, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(ser.data)

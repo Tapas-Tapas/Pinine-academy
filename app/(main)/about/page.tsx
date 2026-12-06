@@ -1,113 +1,108 @@
-import React from 'react';
-import type { Metadata } from 'next';
-import { BookOpen, Users, Award, Target, CheckCircle } from 'lucide-react';
+import Link from 'next/link';
+import { BookCover } from '@/components/pa/BookCover';
 
-export const metadata: Metadata = {
-  title: 'About Us | Pinene Academy',
-  description: 'Empowering students across India with world-class educational materials and books.',
-};
+export const metadata = { title: 'About us' };
+
+const AUDIENCES = [
+  ['Class 9 and 10', 'Board-focused books for Science, Mathematics and English, aligned with NCERT, with board-pattern practice papers.'],
+  ['Class 11 and 12', 'Physics, Chemistry, Mathematics and Biology written to serve both the board exam and competitive preparation.'],
+  ['JEE and NEET', 'Problem books, solved previous-year papers and full-length mock tests in the NTA computer-based format.'],
+];
+
+const STEPS = [
+  ['Study the chapter', 'Theory, solved examples and exercises in the book.'],
+  ['Take the online test', 'A timed chapter or full mock test in the real exam interface.'],
+  ['Read the analysis', 'Score, rank, accuracy and time spent on each question.'],
+  ['Revise the weak topics', 'Each weak topic links back to the page in the book.'],
+];
+
+const AUTHORS = [
+  ['[NAME]', 'Founder and Physics author'],
+  ['[NAME]', 'Chemistry author'],
+  ['[NAME]', 'Biology author'],
+];
 
 export default function AboutPage() {
-  const stats = [
-    { number: "50K+", label: "Students Helped", icon: Users },
-    { number: "500+", label: "Books Published", icon: BookOpen },
-    { number: "15+", label: "Years Experience", icon: Award },
-    { number: "98%", label: "Success Rate", icon: Target },
-  ];
-
-  const milestones = [
-    { year: "2008", title: "Founded", description: "Started with a bold vision to provide accessible, quality educational materials." },
-    { year: "2012", title: "JEE Expansion", description: "Launched specialized JEE Advanced and Main comprehensive problem archives." },
-    { year: "2018", title: "Digital Integration", description: "Expanded curriculum resources into structured pedagogical tools." },
-    { year: "2024", title: "Pan-India Reach", description: "Established trusted distribution and recognition across Indian schools." },
-  ];
-
   return (
-    <div className="min-h-screen bg-white">
-      {/* Hero Section */}
-      <section className="bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8f] text-white py-20 px-4">
-        <div className="max-w-7xl mx-auto text-center">
-          <h1 className="text-4xl lg:text-5xl font-extrabold mb-4 tracking-tight">About Pinene Academy</h1>
-          <p className="text-xl text-white/80 max-w-3xl mx-auto leading-relaxed">
-            Empowering students across India with world-class educational materials, textbooks, and examination resources since 2008.
+    <div className="pb-20 md:pb-0">
+      <section className="container pb-12 pt-10 md:pt-16">
+        <h1 className="max-w-[640px] font-display text-[36px] font-bold leading-[1.05] md:text-[52px]">
+          We write the books, then we test what you learned from them.
+        </h1>
+        <p className="mt-5 max-w-[540px] text-[15px] leading-relaxed text-slate md:text-base">
+          Pinene Academy is an educational publisher for Classes 9 to 12, JEE and NEET. Every book we publish has a matching set of
+          online tests, so students can check their preparation chapter by chapter in the same format as the real exam.
+        </p>
+        <div className="mt-12 flex items-end justify-center gap-2 md:gap-5" aria-hidden>
+          <BookCover book={{ id: 0, title: '', subject: '' }} tone="beige" label="" size="md" className="h-[132px] w-[84px] md:h-[170px] md:w-[110px]" />
+          <BookCover book={{ id: 0, title: '', subject: '' }} tone="teal" label="" size="md" className="h-[160px] w-[100px] md:h-[200px] md:w-[130px]" />
+          <BookCover book={{ id: 0, title: '', subject: '' }} tone="ink" label="" size="md" className="h-[188px] w-[116px] md:h-[240px] md:w-[150px]" />
+          <BookCover book={{ id: 0, title: '', subject: '' }} tone="mustard" label="" size="md" className="max-sm:hidden h-[160px] w-[100px] md:h-[180px] md:w-[120px]" />
+        </div>
+      </section>
+
+      <section className="border-y border-line bg-white">
+        <div className="container grid gap-8 py-12 md:grid-cols-3">
+          {AUDIENCES.map(([t, d]) => (
+            <div key={t}>
+              <h2 className="font-display text-lg font-semibold">{t}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="container py-14 md:py-20">
+        <h2 className="font-display text-[28px] font-bold md:text-[34px]">How a student uses Pinene</h2>
+        <ol className="mt-8 grid gap-6 sm:grid-cols-2 md:grid-cols-4">
+          {STEPS.map(([t, d], i) => (
+            <li key={t} className="border-t-2 border-ink pt-4 max-sm:flex max-sm:gap-4 max-sm:border-t-0 max-sm:pt-0">
+              <span className="font-display text-[34px] font-medium leading-none text-teal max-sm:text-2xl">{i + 1}</span>
+              <div>
+                <h3 className="mt-3 font-display text-[16px] font-semibold max-sm:mt-0">{t}</h3>
+                <p className="mt-1 text-sm text-slate">{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="container grid gap-8 pb-14 md:grid-cols-[1fr_2fr] md:pb-20">
+        <div>
+          <h2 className="font-display text-[28px] font-bold md:text-[30px]">The people behind the books</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate">
+            Our authors are subject teachers and exam specialists. Add their photos, qualifications and years of teaching here.
           </p>
         </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className="py-16 px-4 bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {stats.map((stat, index) => (
-              <div key={index} className="text-center p-8 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/50 border border-slate-100 shadow-sm">
-                <stat.icon className="w-10 h-10 text-[#f97316] mx-auto mb-4" />
-                <div className="text-3xl lg:text-4xl font-extrabold text-[#1e3a5f]">{stat.number}</div>
-                <div className="text-gray-600 font-medium mt-1 text-sm">{stat.label}</div>
-              </div>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+          {AUTHORS.map(([n, r], i) => (
+            <div key={i} className="pa-card p-3">
+              <div className="grid aspect-[4/3] place-items-center rounded-lg bg-[#E6EAE7] text-xs text-slate">Photo</div>
+              <p className="mt-3 text-sm font-bold">{n}</p>
+              <p className="text-[12px] text-slate">{r}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Mission Section */}
-      <section className="py-16 px-4 bg-gray-50 border-y border-gray-100">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <h2 className="text-3xl font-bold text-[#1e3a5f] mb-6">Our Educational Mission</h2>
-              <p className="text-gray-600 mb-6 text-lg leading-relaxed">
-                At Pinene Academy, we believe that every student deserves access to high-grade academic publications. 
-                Our mission is to author rigorous, exam-focused study materials that demystify complex concepts and nurture genuine intellectual curiosity.
-              </p>
-              <ul className="space-y-4">
-                {[
-                  "Expert-authored content by premier educators and rankers",
-                  "Comprehensive coverage of CBSE, State, and JEE curricula",
-                  "Regular revisions reflecting current competitive examination paradigms",
-                  "Uncompromising pedagogical clarity at affordable pricing"
-                ].map((item, index) => (
-                  <li key={index} className="flex items-center gap-3">
-                    <CheckCircle className="w-5 h-5 text-[#0d9488] flex-shrink-0" />
-                    <span className="text-gray-700 font-medium">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="relative">
-              <div className="rounded-3xl overflow-hidden shadow-2xl">
-                <img
-                  src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=600&h=500&fit=crop"
-                  alt="Students studying"
-                  className="w-full h-auto object-cover"
-                />
-              </div>
-              <div className="absolute -bottom-6 -left-6 bg-[#0d9488] text-white p-6 rounded-2xl shadow-xl">
-                <div className="text-3xl font-black">15+</div>
-                <div className="text-sm font-medium">Years of Academic Excellence</div>
-              </div>
-            </div>
+      <section className="container pb-16 md:pb-24">
+        <div className="flex flex-col gap-5 rounded-3xl bg-ink p-7 text-white md:flex-row md:items-center md:justify-between md:p-10">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-white">Schools and coaching centres</h2>
+            <p className="mt-2 max-w-[460px] text-sm text-white/65">
+              Bulk book orders and private test series for your students, with your own results dashboard.
+            </p>
           </div>
-        </div>
-      </section>
-
-      {/* Milestones Section */}
-      <section className="py-20 px-4 bg-white">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-extrabold text-[#1e3a5f] text-center mb-14">Our Journey & Milestones</h2>
-          <div className="space-y-8">
-            {milestones.map((m, idx) => (
-              <div key={idx} className="flex items-start gap-6 p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:shadow-md transition-shadow">
-                <span className="text-2xl font-black text-[#0d9488] min-w-[70px]">{m.year}</span>
-                <div>
-                  <h3 className="text-xl font-bold text-[#1e3a5f]">{m.title}</h3>
-                  <p className="text-gray-600 mt-1 text-sm leading-relaxed">{m.description}</p>
-                </div>
-              </div>
-            ))}
+          <div className="flex flex-wrap gap-3">
+            <Link href="/contact?topic=Bulk%20order" className="btn btn-mustard btn-lg">
+              Talk to us
+            </Link>
+            <Link href="/books" className="btn btn-lg border border-white/25 text-white hover:bg-white/10">
+              Browse books
+            </Link>
           </div>
         </div>
       </section>
     </div>
   );
 }
-

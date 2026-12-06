@@ -1,21 +1,38 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import apiClient from './apiClient';
-import { useAuth } from './AuthContext';
+import { SITE } from './pinene';
 
+/**
+ * The order being built ("Your order"). It lives in this browser only; the backend
+ * gets it once, when the student places the order (POST /orders). Prices shown here
+ * are for display: the server always recalculates them from its own book prices.
+ */
 export interface CartBookItem {
   book_id: number;
+  slug?: string;
   title: string;
   price: number;
   category?: string;
   subject?: string;
-  image_url: string;
+  image_url?: string;
   quantity: number;
   stock_quantity?: number;
   inStock?: boolean;
 }
+
+type AddableBook = {
+  id: number | string;
+  slug?: string;
+  title: string;
+  price: number;
+  category?: string;
+  subject?: string;
+  image_url?: string;
+  inStock?: boolean;
+  stock_quantity?: number;
+};
 
 interface CartContextType {
   items: CartBookItem[];
@@ -24,257 +41,111 @@ interface CartContextType {
   shippingCharges: number;
   grandTotal: number;
   isLoading: boolean;
-  addToCart: (
-    book: {
-      id: number | string;
-      title: string;
-      price: number;
-      category?: string;
-      subject?: string;
-      image_url?: string;
-      inStock?: boolean;
-      stock_quantity?: number;
-    },
-    quantity?: number
-  ) => Promise<boolean>;
+  addToCart: (book: AddableBook, quantity?: number) => Promise<boolean>;
   updateQuantity: (bookId: number, quantity: number) => Promise<boolean>;
   removeFromCart: (bookId: number) => Promise<boolean>;
   clearCart: () => Promise<void>;
-  syncWithBackend: () => Promise<void>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_KEY = 'pinine_cart';
+const STORAGE_KEY = 'pinine_cart';
+const MAX_PER_BOOK = 20; // the backend refuses more than 20 copies of one book
+export const SHIPPING_FEE = 49;
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
   const [items, setItems] = useState<CartBookItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 1. Initial Load from LocalStorage
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
-        setItems(JSON.parse(stored));
-      }
-    } catch {
-      // Ignore parse errors
-    } finally {
-      setIsLoading(false);
-    }
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) setItems(JSON.parse(stored));
+      localStorage.removeItem('pinine_cart_guest'); // from the old cart sync
+    } catch {}
+    setIsLoading(false);
   }, []);
 
-  // 2. Persist to LocalStorage whenever items change
   useEffect(() => {
-    if (!isLoading) {
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
-      } catch {
-        // Silently catch quota exceptions
-      }
-    }
+    if (isLoading) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {}
   }, [items, isLoading]);
 
-  // 3. Synchronize with Backend Cart if user is authenticated
-  const syncWithBackend = useCallback(async () => {
-    if (!isAuthenticated) return;
-    try {
-      // If we have local items, push them to backend
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      const localItems: CartBookItem[] = stored ? JSON.parse(stored) : [];
-
-      if (localItems.length > 0) {
-        await apiClient.post('/cart/sync/', {
-          items: localItems.map(item => ({ book_id: item.book_id, quantity: item.quantity }))
-        });
-      }
-
-      // Fetch authoritative backend cart
-      const res = await apiClient.get('/cart/');
-      if (res.data?.data?.items) {
-        const backendItems: CartBookItem[] = res.data.data.items.map((it: any) => ({
-          book_id: it.book_id,
-          title: it.book_title,
-          price: it.book_price,
-          category: it.book_category,
-          subject: it.book_subject,
-          image_url: it.book_image_url,
-          quantity: it.quantity,
-          stock_quantity: it.book_available_stock,
-          inStock: it.book_in_stock,
-        }));
-        setItems(backendItems);
-      }
-    } catch (err) {
-      // Silently catch sync error, fallback to local state
-    }
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      syncWithBackend();
-    }
-  }, [isAuthenticated, syncWithBackend]);
-
-  // Derived financials
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shippingCharges = items.length === 0 ? 0 : subtotal >= 999 ? 0 : 49;
+  const shippingCharges = items.length === 0 || subtotal >= SITE.freeDeliveryAbove ? 0 : SHIPPING_FEE;
   const grandTotal = Math.round((subtotal + shippingCharges) * 100) / 100;
 
-  // Add Book to Cart
-  const addToCart = async (
-    book: {
-      id: number | string;
-      title: string;
-      price: number;
-      category?: string;
-      subject?: string;
-      image_url?: string;
-      inStock?: boolean;
-      stock_quantity?: number;
-    },
-    quantity: number = 1
-  ): Promise<boolean> => {
+  const cap = (it: Pick<CartBookItem, 'stock_quantity'>) => Math.min(MAX_PER_BOOK, it.stock_quantity ?? MAX_PER_BOOK);
+
+  const addToCart = async (book: AddableBook, quantity = 1) => {
     const bookId = typeof book.id === 'string' ? parseInt(book.id, 10) : book.id;
-    if (isNaN(bookId)) {
-      toast.error('Invalid book ID');
+    if (Number.isNaN(bookId)) return false;
+    if (book.inStock === false) {
+      toast.error(`${book.title} is out of stock.`);
       return false;
     }
-
-    if (book.inStock === false || (book.stock_quantity !== undefined && book.stock_quantity <= 0)) {
-      toast.error(`'${book.title}' is currently out of stock.`);
+    const existing = items.find((it) => it.book_id === bookId);
+    const max = cap({ stock_quantity: book.stock_quantity });
+    if ((existing?.quantity || 0) + quantity > max) {
+      toast.error(`You can order at most ${max} copies of ${book.title}.`);
       return false;
     }
-
-    // Check existing item
-    const existingIndex = items.findIndex(it => it.book_id === bookId);
-    let newItems = [...items];
-
-    if (existingIndex > -1) {
-      const currentQty = newItems[existingIndex].quantity;
-      const maxAvailable = book.stock_quantity ?? 50;
-      if (currentQty + quantity > maxAvailable) {
-        toast.error(`Only ${maxAvailable} copies available in stock.`);
-        return false;
-      }
-      newItems[existingIndex].quantity += quantity;
-    } else {
-      newItems.push({
-        book_id: bookId,
-        title: book.title,
-        price: Number(book.price),
-        category: book.category || 'General',
-        subject: book.subject || 'Publication',
-        image_url: book.image_url || 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=300&h=400&fit=crop',
-        quantity,
-        stock_quantity: book.stock_quantity ?? 50,
-        inStock: book.inStock ?? true,
-      });
-    }
-
-    setItems(newItems);
-    toast.success(`Added "${book.title}" to cart!`, {
-      description: `Cart total: ${newItems.reduce((s, i) => s + i.quantity, 0)} items`,
+    const next = existing
+      ? items.map((it) => (it.book_id === bookId ? { ...it, quantity: it.quantity + quantity } : it))
+      : [
+          ...items,
+          {
+            book_id: bookId,
+            slug: book.slug,
+            title: book.title,
+            price: Number(book.price),
+            category: book.category,
+            subject: book.subject,
+            image_url: book.image_url,
+            quantity,
+            stock_quantity: book.stock_quantity,
+            inStock: book.inStock ?? true,
+          },
+        ];
+    setItems(next);
+    toast.success(`Added ${book.title} to your order`, {
+      description: `${next.reduce((s, i) => s + i.quantity, 0)} books in your order`,
     });
-
-    // Sync to backend if authenticated
-    if (isAuthenticated) {
-      try {
-        await apiClient.post('/cart/add/', { book_id: bookId, quantity });
-      } catch (err: any) {
-        // Backend failure will notify user if out of stock
-        const msg = err.response?.data?.message;
-        if (msg) toast.error(msg);
-      }
-    }
-
     return true;
   };
 
-  // Update Item Quantity
-  const updateQuantity = async (bookId: number, quantity: number): Promise<boolean> => {
-    if (quantity <= 0) {
-      return removeFromCart(bookId);
-    }
+  const removeFromCart = async (bookId: number) => {
+    const item = items.find((it) => it.book_id === bookId);
+    setItems(items.filter((it) => it.book_id !== bookId));
+    if (item) toast.info(`Removed ${item.title} from your order`);
+    return true;
+  };
 
-    const item = items.find(it => it.book_id === bookId);
+  const updateQuantity = async (bookId: number, quantity: number) => {
+    if (quantity <= 0) return removeFromCart(bookId);
+    const item = items.find((it) => it.book_id === bookId);
     if (!item) return false;
-
-    if (item.stock_quantity && quantity > item.stock_quantity) {
-      toast.error(`Only ${item.stock_quantity} copies available in stock.`);
+    if (quantity > cap(item)) {
+      toast.error(`You can order at most ${cap(item)} copies of ${item.title}.`);
       return false;
     }
-
-    const newItems = items.map(it =>
-      it.book_id === bookId ? { ...it, quantity } : it
-    );
-    setItems(newItems);
-
-    if (isAuthenticated) {
-      try {
-        await apiClient.post('/cart/update/', { book_id: bookId, quantity });
-      } catch (err: any) {
-        const msg = err.response?.data?.message;
-        if (msg) toast.error(msg);
-      }
-    }
-
+    setItems(items.map((it) => (it.book_id === bookId ? { ...it, quantity } : it)));
     return true;
   };
 
-  // Remove Item from Cart
-  const removeFromCart = async (bookId: number): Promise<boolean> => {
-    const item = items.find(it => it.book_id === bookId);
-    const newItems = items.filter(it => it.book_id !== bookId);
-    setItems(newItems);
-
-    if (item) {
-      toast.info(`Removed "${item.title}" from cart.`);
-    }
-
-    if (isAuthenticated) {
-      try {
-        await apiClient.post('/cart/remove/', { book_id: bookId });
-      } catch {
-        // Silently catch
-      }
-    }
-
-    return true;
-  };
-
-  // Clear Entire Cart
-  const clearCart = async (): Promise<void> => {
+  const clearCart = async () => {
     setItems([]);
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
-
-    if (isAuthenticated) {
-      try {
-        await apiClient.post('/cart/clear/');
-      } catch {
-        // Silently catch
-      }
-    }
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {}
   };
 
   return (
     <CartContext.Provider
-      value={{
-        items,
-        itemCount,
-        subtotal,
-        shippingCharges,
-        grandTotal,
-        isLoading,
-        addToCart,
-        updateQuantity,
-        removeFromCart,
-        clearCart,
-        syncWithBackend,
-      }}
+      value={{ items, itemCount, subtotal, shippingCharges, grandTotal, isLoading, addToCart, updateQuantity, removeFromCart, clearCart }}
     >
       {children}
     </CartContext.Provider>
@@ -282,9 +153,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useCart() {
-  const context = useContext(CartContext);
-  if (!context) {
-    throw new Error('useCart must be used within a CartProvider');
-  }
-  return context;
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used within a CartProvider');
+  return ctx;
 }

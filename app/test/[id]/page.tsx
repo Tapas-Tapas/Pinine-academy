@@ -1,0 +1,562 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { ChevronLeft, CloudOff, LayoutGrid } from 'lucide-react';
+import apiClient from '@/lib/apiClient';
+import { useAuth } from '@/lib/AuthContext';
+import { PaperQuestion, QState, qState, useExamSession } from '@/lib/attempt';
+import { ApiExam, Exam, examMeta, fmtDay, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
+import { Modal } from '@/components/pa/Modal';
+import { MathText } from '@/components/pa/MathText';
+import { Spinner } from '@/components/pa/Section';
+import { displayName } from '@/components/pa/SiteHeader';
+import { cn } from '@/lib/utils';
+
+const STATE_CLS: Record<QState, string> = {
+  answered: 'bg-ok text-white border-ok',
+  notAnswered: 'bg-bad text-white border-bad',
+  notVisited: 'bg-paper-2 text-ink border-paper-2',
+  marked: 'bg-mark text-white border-mark',
+  markedAnswered: 'bg-mark text-white border-mark ring-2 ring-ok ring-offset-1',
+};
+
+const STATE_WORD: Record<QState, string> = {
+  answered: 'answered',
+  notAnswered: 'not answered',
+  notVisited: 'not visited',
+  marked: 'marked for review',
+  markedAnswered: 'answered and marked for review',
+};
+
+function fmtClock(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+export default function TestPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { user, isAuthenticated, isLoadingAuth } = useAuth();
+  const [exam, setExam] = useState<Exam | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [resuming, setResuming] = useState(false);
+  const s = useExamSession(id);
+
+  useEffect(() => {
+    if (!isLoadingAuth && !isAuthenticated) router.replace(`/sign-in?next=/test/${id}`);
+  }, [isLoadingAuth, isAuthenticated, id, router]);
+
+  useEffect(() => {
+    apiClient
+      .get<ApiExam>(`/exams/${id}`)
+      .then((r) => setExam(fromApiExam(r.data)))
+      .catch(() => setLoadError('We could not find this test.'));
+  }, [id]);
+
+  // Already started (another tab, a reload, a dropped connection)? Offer to continue.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    apiClient
+      .get('/me/attempts')
+      .then((r) => setResuming((r.data || []).some((a: any) => String(a.exam_id) === id && a.status === 'in_progress')))
+      .catch(() => {});
+  }, [isAuthenticated, id]);
+
+  useEffect(() => {
+    if (s.phase === 'submitted') router.replace(s.attemptId ? `/results/${s.attemptId}` : '/dashboard/results');
+  }, [s.phase, s.attemptId, router]);
+
+  // Warn before leaving mid-test.
+  useEffect(() => {
+    if (s.phase !== 'running') return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [s.phase]);
+
+  if (loadError)
+    return (
+      <Shell>
+        <div className="pa-card mx-auto max-w-md p-8 text-center">
+          <p className="font-display text-xl font-semibold">{loadError}</p>
+          <Link href="/examinations" className="btn btn-teal mt-4">
+            All mock tests
+          </Link>
+        </div>
+      </Shell>
+    );
+
+  if (!exam || isLoadingAuth || !isAuthenticated || s.phase === 'submitted')
+    return (
+      <div className="grid min-h-screen place-items-center bg-paper">
+        <Spinner />
+      </div>
+    );
+
+  if (s.phase === 'idle' || s.phase === 'starting' || s.phase === 'error')
+    return <Intro exam={exam} resuming={resuming} starting={s.phase === 'starting'} error={s.error} onStart={s.start} />;
+
+  return <Runner exam={exam} s={s} candidate={displayName(user) || 'Student'} />;
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-paper">
+      <header className="bg-ink text-white">
+        <div className="flex h-14 items-center gap-3 px-4 md:px-6">
+          <Link href="/examinations" aria-label="Back to mock tests">
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <span className="font-display text-[17px] font-bold">
+            Pinene <span className="text-[#5FD3C1]">Academy</span>
+          </span>
+        </div>
+      </header>
+      <main className="px-4 py-10">{children}</main>
+    </div>
+  );
+}
+
+/* ---------------- before the test ---------------- */
+
+function Intro({ exam, resuming, starting, error, onStart }: { exam: Exam; resuming: boolean; starting: boolean; error: string; onStart: () => void }) {
+  const m = examMeta(exam);
+  const live = !exam.kind;
+  // Live tests: a random 0–10 s wait before Start, so hundreds of students don't all hit the server in the same second.
+  const [wait, setWait] = useState(() => (live && !resuming ? Math.floor(Math.random() * 11) : 0));
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
+  const start = new Date(exam.start_datetime);
+  const end = new Date(exam.end_datetime);
+  const notOpen = live && exam.current_status === 'UPCOMING';
+  const closed = live && exam.current_status === 'COMPLETED';
+
+  return (
+    <Shell>
+      <div className="pa-card mx-auto max-w-2xl p-6 md:p-8">
+        <p className="text-[13px] font-semibold text-teal">{m.type}</p>
+        <h1 className="mt-1 font-display text-[26px] font-bold leading-tight md:text-[30px]">{exam.title}</h1>
+        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-paper p-4 text-[13px]">
+          <div>
+            <dt className="text-xs text-slate">Questions</dt>
+            <dd className="num font-semibold">{m.questions || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate">Marks</dt>
+            <dd className="num font-semibold">{m.marks || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate">Time</dt>
+            <dd className="font-semibold">{fmtDuration(exam.duration_minutes)}</dd>
+          </div>
+        </dl>
+        {live && (
+          <p className="mt-3 text-[13px] text-slate">
+            Window: {fmtDay(start)}, {fmtTime(start)}–{fmtTime(end)}. The timer runs from when you start, and stops at the window&apos;s close.
+          </p>
+        )}
+        <div className="mt-5">
+          <h2 className="text-sm font-semibold">Instructions</h2>
+          {exam.description ? (
+            <MathText className="mt-2 text-[14px] leading-relaxed text-slate">{exam.description}</MathText>
+          ) : (
+            <p className="mt-2 text-[14px] text-slate">Answer in any order. Use Mark for review to come back to a question.</p>
+          )}
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-slate">
+            <li>Answers save automatically. If your connection drops, keep going: they sync when you are back online.</li>
+            <li>Opening this test on another device moves it there; this device will stop.</li>
+            <li>When the time runs out, the test submits itself.</li>
+          </ul>
+        </div>
+        {error && (
+          <p role="alert" className="mt-5 rounded-lg bg-live-soft px-3 py-2.5 text-sm text-live">
+            {error}
+          </p>
+        )}
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button onClick={onStart} disabled={starting || wait > 0 || notOpen || closed} className="btn btn-teal btn-lg min-w-[180px]">
+            {starting ? 'Opening…' : wait > 0 ? `Start in ${wait}s` : resuming ? 'Continue test' : 'Start test'}
+          </button>
+          {notOpen && <span className="text-sm text-slate">Opens {fmtDay(start)}, {fmtTime(start)}</span>}
+          {closed && <span className="text-sm text-slate">This test window has closed.</span>}
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+/* ---------------- the test ---------------- */
+
+function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useExamSession>; candidate: string }) {
+  const { questions, answers } = s;
+  const [current, setCurrent] = useState<number>(questions[0]?.id);
+  const [now, setNow] = useState(Date.now());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [numDraft, setNumDraft] = useState('');
+  const autoSubmitted = useRef(false);
+
+  const subjects = useMemo(() => Array.from(new Set(questions.map((q) => q.subject))), [questions]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  // Opening a question marks it visited.
+  useEffect(() => {
+    if (current && !answers[current]?.visited) s.update(current, { visited: true });
+    setNumDraft(answers[current]?.response || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
+
+  const leftSec = Math.ceil(s.remainingMs(now) / 1000);
+  useEffect(() => {
+    if (leftSec <= 0 && s.phase === 'running' && !autoSubmitted.current) {
+      autoSubmitted.current = true;
+      s.submit();
+    }
+  }, [leftSec, s]);
+
+  const q = questions.find((x) => x.id === current) || questions[0];
+  if (!q)
+    return (
+      <div className="grid min-h-screen place-items-center bg-paper p-6 text-center">
+        <p className="text-slate">This test has no questions yet.</p>
+      </div>
+    );
+  const idx = questions.indexOf(q);
+  const subject = q.subject;
+  const subjectQs = questions.filter((x) => x.subject === subject);
+  const numInSubject = subjectQs.indexOf(q) + 1;
+  const a = answers[q.id];
+  const response = a?.response || '';
+
+  const counts = questions.reduce(
+    (c, x) => {
+      const st = qState(answers[x.id]);
+      if (st === 'answered') c.answered++;
+      else if (st === 'notAnswered') c.notAnswered++;
+      else if (st === 'notVisited') c.notVisited++;
+      else c.marked++;
+      if (answers[x.id]?.response) c.withAnswer++;
+      return c;
+    },
+    { answered: 0, notAnswered: 0, notVisited: 0, marked: 0, withAnswer: 0 },
+  );
+
+  const saveNumeric = () => {
+    const v = numDraft.trim();
+    if (q.qtype === 'numerical' && v !== response) s.update(q.id, { response: v });
+  };
+  const goTo = (qid: number) => {
+    saveNumeric();
+    setCurrent(qid);
+  };
+  const choose = (opt: string) => s.update(q.id, { response: opt });
+  const commitAndNext = (mark: boolean) => {
+    saveNumeric();
+    s.update(q.id, { marked_review: mark });
+    const nextQ = questions[idx + 1];
+    if (nextQ) setCurrent(nextQ.id);
+  };
+  const clear = () => {
+    setNumDraft('');
+    s.update(q.id, { response: '', marked_review: false });
+  };
+  const prev = () => idx > 0 && goTo(questions[idx - 1].id);
+
+  const syncLabel = !s.online
+    ? `Offline · ${s.pendingCount} change${s.pendingCount === 1 ? '' : 's'} saved on this device`
+    : s.pendingCount
+      ? 'Saving…'
+      : 'All answers saved';
+
+  const palette = (
+    <>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+        {(
+          [
+            ['answered', 'Answered', counts.answered],
+            ['notAnswered', 'Not answered', counts.notAnswered],
+            ['notVisited', 'Not visited', counts.notVisited],
+            ['marked', 'Marked', counts.marked],
+          ] as const
+        ).map(([st, l, n]) => (
+          <span key={st} className="flex items-center gap-2">
+            <span className={cn('h-4 w-4 rounded border', STATE_CLS[st])} /> {l} ({n})
+          </span>
+        ))}
+      </div>
+      <p className="mb-3 mt-5 text-[13px] font-semibold">{subject} · Questions</p>
+      <div className="grid grid-cols-5 gap-2">
+        {subjectQs.map((x, i) => {
+          const st = qState(answers[x.id]);
+          return (
+            <button
+              key={x.id}
+              onClick={() => {
+                goTo(x.id);
+                setPaletteOpen(false);
+              }}
+              aria-label={`Question ${i + 1}, ${STATE_WORD[st]}`}
+              aria-current={x.id === q.id ? 'true' : undefined}
+              className={cn('num h-9 rounded-lg border text-[13px] font-semibold', STATE_CLS[st], x.id === q.id && 'outline outline-2 outline-offset-1 outline-ink')}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-paper-2/60">
+      {/* Top bar */}
+      <header className="bg-ink text-white">
+        <div className="flex h-14 items-center gap-4 px-4 md:h-16 md:px-6">
+          <Link href="/examinations" className="md:hidden" aria-label="Leave test (your answers stay saved)">
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <span className="hidden font-display text-[17px] font-bold md:inline">
+            Pinene <span className="text-[#5FD3C1]">Academy</span>
+          </span>
+          <span className="hidden h-6 w-px bg-white/15 md:block" />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] text-white/70 md:text-[15px] md:font-semibold md:text-white">{exam.title}</p>
+            <p className="text-[14px] font-semibold md:hidden">
+              Question {idx + 1} of {questions.length}
+            </p>
+          </div>
+          <span className="ml-auto hidden text-[13px] text-white/70 lg:inline">
+            Candidate: <b className="text-white">{candidate}</b>
+          </span>
+          <div className={cn('flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 max-lg:ml-auto', leftSec < 300 && 'bg-live')}>
+            <span className="hidden text-[12px] text-white/70 sm:inline">Time left</span>
+            <span className="num font-mono text-[18px] font-semibold tracking-wider text-mustard md:text-[20px]" role="timer" aria-live="off">
+              {fmtClock(Math.max(0, leftSec))}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Connection status */}
+      <div
+        role="status"
+        className={cn(
+          'flex items-center justify-center gap-2 px-4 py-1.5 text-[12px] font-semibold',
+          s.online ? 'bg-white text-slate' : 'bg-mustard-soft text-mustard-dark',
+        )}
+      >
+        {!s.online && <CloudOff className="h-3.5 w-3.5" />} {syncLabel}
+      </div>
+
+      {/* Subject tabs */}
+      <nav className="border-b border-line bg-white" aria-label="Sections">
+        <div className="flex overflow-x-auto px-2 md:px-4">
+          {subjects.map((sub) => (
+            <button
+              key={sub}
+              onClick={() => goTo(questions.find((x) => x.subject === sub)!.id)}
+              aria-current={sub === subject ? 'true' : undefined}
+              className={cn('shrink-0 border-b-2 px-4 py-3 text-sm font-semibold max-md:flex-1', sub === subject ? 'border-teal text-teal' : 'border-transparent text-slate')}
+            >
+              {sub}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <div className="flex flex-1 gap-4 p-3 md:p-4">
+        {/* Question */}
+        <section className="pa-card flex min-w-0 flex-1 flex-col" aria-labelledby="qhead">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3 text-[13px]">
+            <h1 id="qhead" className="font-sans text-[14px] font-bold">
+              Question {numInSubject}
+            </h1>
+            <span className="text-slate">
+              {q.qtype === 'mcq' ? 'Single correct' : 'Numerical'} · <b className="text-ok">+{q.marks}</b>
+              {q.negative_marks > 0 && (
+                <>
+                  {' '}
+                  / <b className="text-bad">−{q.negative_marks}</b>
+                </>
+              )}
+            </span>
+          </div>
+          <div className="flex-1 px-5 py-5">
+            <MathText className="max-w-[70ch] text-[15px] leading-relaxed md:text-[16px]">{q.text}</MathText>
+            {q.image_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={q.image_url} alt="Diagram for this question" className="mt-4 max-h-72 max-w-full rounded-lg border border-line" />
+            )}
+            {q.qtype === 'mcq' ? (
+              <Options q={q} selected={response} onChoose={choose} />
+            ) : (
+              <label className="mt-5 block max-w-[260px]">
+                <span className="field-label">Your answer</span>
+                <input
+                  className="field num text-lg"
+                  inputMode="decimal"
+                  placeholder="Enter a number"
+                  value={numDraft}
+                  onChange={(e) => setNumDraft(e.target.value.replace(/[^0-9.\-eE]/g, '').slice(0, 20))}
+                  onBlur={saveNumeric}
+                />
+              </label>
+            )}
+          </div>
+          {/* Desktop actions */}
+          <div className="hidden items-center gap-3 border-t border-line px-5 py-4 md:flex">
+            <button onClick={() => commitAndNext(true)} className="btn border border-mark bg-white text-mark hover:bg-mark/5">
+              Mark for review &amp; next
+            </button>
+            <button onClick={clear} className="btn btn-ghost">
+              Clear response
+            </button>
+            <button onClick={prev} disabled={idx === 0} className="btn btn-ghost ml-auto">
+              Previous
+            </button>
+            <button onClick={() => commitAndNext(false)} className="btn btn-teal">
+              Save &amp; next
+            </button>
+          </div>
+        </section>
+
+        {/* Palette */}
+        <aside className="hidden w-[250px] shrink-0 flex-col gap-4 lg:flex xl:w-[280px]">
+          <div className="pa-card p-4">{palette}</div>
+          <button onClick={() => setConfirm(true)} className="btn btn-ink btn-lg mt-auto w-full">
+            Submit test
+          </button>
+        </aside>
+      </div>
+
+      {/* Mobile actions */}
+      <div className="sticky bottom-0 grid grid-cols-[44px_1fr_1fr_1fr] gap-2 border-t border-line bg-white p-3 md:hidden lg:hidden">
+        <button onClick={() => setPaletteOpen(true)} className="btn btn-ghost px-0" aria-label="Question palette">
+          <LayoutGrid className="h-4 w-4" />
+        </button>
+        <button onClick={() => commitAndNext(true)} className="btn border border-mark bg-white text-mark">
+          Review
+        </button>
+        <button onClick={clear} className="btn btn-ghost">
+          Clear
+        </button>
+        <button onClick={() => commitAndNext(false)} className="btn btn-teal">
+          Next
+        </button>
+      </div>
+      {/* Tablet: palette button */}
+      <div className="hidden justify-end gap-3 px-4 pb-4 md:flex lg:hidden">
+        <button onClick={() => setPaletteOpen(true)} className="btn btn-ghost">
+          <LayoutGrid className="h-4 w-4" /> Question palette
+        </button>
+        <button onClick={() => setConfirm(true)} className="btn btn-ink">
+          Submit test
+        </button>
+      </div>
+
+      <Modal open={paletteOpen} onOpenChange={setPaletteOpen} title="Question palette">
+        {palette}
+        <button
+          onClick={() => {
+            setPaletteOpen(false);
+            setConfirm(true);
+          }}
+          className="btn btn-ink btn-lg mt-6 w-full"
+        >
+          Submit test
+        </button>
+      </Modal>
+
+      <Modal open={confirm} onOpenChange={setConfirm} eyebrow={exam.title} title="Submit the test?">
+        <p className="text-sm text-slate">
+          You have answered <b className="text-ink">{counts.withAnswer}</b> of {questions.length} questions, with{' '}
+          <b className="text-ink">{fmtClock(Math.max(0, leftSec))}</b> left. You can&apos;t change answers after submitting.
+        </p>
+        {!s.online && (
+          <p className="mt-3 rounded-lg bg-mustard-soft px-3 py-2 text-[13px] text-mustard-dark">
+            You are offline. Your answers are safe on this device; submitting needs a connection.
+          </p>
+        )}
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button onClick={() => setConfirm(false)} className="btn btn-ghost btn-lg">
+            Keep going
+          </button>
+          <button
+            onClick={async () => {
+              saveNumeric();
+              const ok = await s.submit();
+              if (!ok) setConfirm(false);
+            }}
+            disabled={s.phase === 'submitting'}
+            className="btn btn-ink btn-lg"
+          >
+            {s.phase === 'submitting' ? 'Submitting…' : 'Submit test'}
+          </button>
+        </div>
+      </Modal>
+
+      {/* Another device took over */}
+      <Modal open={s.phase === 'other_device'} onOpenChange={() => {}} title="This test is open on another device">
+        <p className="text-sm text-slate">
+          Continue on the other device, or press Start again here. Starting here stops the other device. Your saved answers move with you.
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <Link href="/dashboard/exams" className="btn btn-ghost btn-lg">
+            Leave
+          </Link>
+          <button onClick={s.start} className="btn btn-teal btn-lg">
+            Start again here
+          </button>
+        </div>
+      </Modal>
+
+      {/* Errors that need attention (e.g. a refused submit) */}
+      <Modal open={!!s.error && s.phase === 'running'} onOpenChange={(v) => !v && s.clearError()} title="Something needs your attention">
+        <p className="text-sm text-slate">{s.error}</p>
+        <button onClick={s.clearError} className="btn btn-teal btn-lg mt-6 w-full">
+          OK
+        </button>
+      </Modal>
+    </div>
+  );
+}
+
+function Options({ q, selected, onChoose }: { q: PaperQuestion; selected: string; onChoose: (id: string) => void }) {
+  return (
+    <div className="mt-5 max-w-[520px] space-y-2.5" role="radiogroup" aria-label="Options">
+      {q.options.map((o, i) => {
+        const on = selected === o.id;
+        return (
+          <button
+            key={o.id}
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChoose(o.id)}
+            className={cn(
+              'flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors',
+              on ? 'border-teal bg-teal-soft' : 'border-line bg-white hover:border-slate-light',
+            )}
+          >
+            <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[12px] font-semibold', on ? 'border-teal bg-teal text-white' : 'border-line')}>
+              {String.fromCharCode(65 + i)}
+            </span>
+            <MathText inline className="text-[15px]">
+              {o.text}
+            </MathText>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

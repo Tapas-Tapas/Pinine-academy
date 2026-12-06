@@ -4,84 +4,116 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --background: 60 9% 95%;
+    --foreground: 215 50% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 215 50% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --popover-foreground: 215 50% 12%;
+    --primary: 172 78% 25%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 60 6% 92%;
+    --secondary-foreground: 215 50% 12%;
+    --muted: 60 6% 92%;
+    --muted-foreground: 215 11% 40%;
+    --accent: 168 36% 92%;
+    --accent-foreground: 172 78% 20%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 60 6% 89%;
+    --input: 60 6% 86%;
+    --ring: 172 78% 25%;
+    --radius: 0.75rem;
   }
 
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
-}
-
-@layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-paper font-sans text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display text-ink;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0E7466;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
+@layer components {
+  /* Surfaces */
+  .pa-card {
+    @apply rounded-2xl border border-line bg-white;
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-[13px]; }
+  .btn-lg { @apply px-5 py-3 text-[15px]; }
+  .btn-teal { @apply bg-teal text-white hover:bg-teal-dark; }
+  .btn-ink { @apply bg-ink text-white hover:bg-ink-2; }
+  .btn-soft { @apply bg-teal-soft text-teal hover:bg-[#d3eae5]; }
+  .btn-outline { @apply border border-ink/80 bg-white text-ink hover:bg-paper; }
+  .btn-ghost { @apply border border-line bg-white text-ink hover:bg-paper; }
+  .btn-wa { @apply bg-wa text-white hover:bg-wa-dark; }
+  .btn-danger { @apply bg-live text-white hover:bg-[#a8211a]; }
+  .btn-mustard { @apply bg-mustard text-ink hover:bg-[#e6a52c]; }
+
+  /* Chips & pills */
+  .chip {
+    @apply inline-flex items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-ink/40;
+  }
+  .chip[data-active='true'] { @apply border-ink bg-ink text-white; }
+
+  .tag {
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold;
+  }
+
+  /* Segmented tabs */
+  .seg { @apply inline-flex rounded-xl bg-paper-2 p-1; }
+  .seg > * { @apply rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate transition-colors; }
+  .seg > [data-active='true'] { @apply bg-white text-ink shadow-card; }
+
+  /* Forms */
+  .field-label { @apply mb-1.5 block text-[13px] font-semibold text-ink; }
+  .field {
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-slate-light focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/15;
+  }
+  .field-hint { @apply mt-1 text-xs text-slate; }
+  .check { @apply h-4 w-4 rounded border-line accent-teal; }
+
+  /* Small numeric display */
+  .num { font-variant-numeric: tabular-nums; }
+}
+
+/* Markdown + math in questions and solutions (components/pa/MathText.tsx) */
+@layer components {
+  .pa-md > * + * { margin-top: 0.6em; }
+  .pa-md ul { list-style: disc; padding-left: 1.25rem; }
+  .pa-md ol { list-style: decimal; padding-left: 1.25rem; }
+  .pa-md code { background: theme('colors.paper.DEFAULT'); border-radius: 4px; padding: 0 4px; font-size: 0.92em; }
+  .pa-md .katex { font-size: 1.05em; }
+  .pa-md .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .pa-md-inline, .pa-md-inline > p { display: inline; }
+}
