@@ -81,11 +81,17 @@ export default function CheckoutPage() {
       });
       const order = res.data;
       idemKey.current = '';
-      await clearCart();
       toast.success(`Order ${order.order_number} saved`, { description: 'Tap send in WhatsApp to confirm it with us.' });
+      // The confirmation page offers the same prefilled message again, in case
+      // WhatsApp didn't open or the student closed it before sending.
+      try {
+        sessionStorage.setItem(`pa_wa_${order.order_number}`, order.whatsapp_url);
+      } catch {}
       if (tab) tab.location.href = order.whatsapp_url;
-      else window.location.href = order.whatsapp_url;
-      router.push(`/orders/${order.order_number}/confirmation`);
+      // If the tab was blocked, stay on our site: the confirmation page leads with "Send order on WhatsApp".
+      router.push(`/orders/${order.order_number}/confirmation${tab ? '' : '?send=1'}`);
+      // Clear after leaving, so this page doesn't flash "Your order is empty" first.
+      clearCart();
     } catch (err) {
       tab?.close();
       toast.error(errorMessage(err, 'We could not save your order. Try again.'));

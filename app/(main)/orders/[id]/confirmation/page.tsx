@@ -13,8 +13,15 @@ export default function OrderConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [waUrl, setWaUrl] = useState('');
+  // Set when the browser blocked the WhatsApp tab, so sending is the first thing to do here.
+  const [mustSend, setMustSend] = useState(false);
 
   useEffect(() => {
+    try {
+      setWaUrl(sessionStorage.getItem(`pa_wa_${id}`) || '');
+    } catch {}
+    setMustSend(new URLSearchParams(window.location.search).get('send') === '1');
     apiClient
       .get(`/orders/${encodeURIComponent(id)}`)
       .then((r) => setOrder(r.data))
@@ -29,18 +36,23 @@ export default function OrderConfirmationPage() {
       </div>
     );
 
+  // The full order message from checkout when we have it (same browser tab session); otherwise a short note with the number.
+  const sendHref = waUrl || (order ? whatsappLink(`Hi, I placed order ${order.order_number} on the website.`) : '');
+
   return (
     <div className="container max-w-xl py-14">
       <div className="pa-card p-7 text-center">
         <CheckCircle2 className="mx-auto h-12 w-12 text-ok" />
-        <h1 className="mt-3 font-display text-2xl font-bold">{order ? `Order ${order.order_number} placed` : 'Order placed'}</h1>
+        <h1 className="mt-3 font-display text-2xl font-bold">{order ? `Order ${order.order_number} saved` : 'Order saved'}</h1>
         <p className="mt-2 text-sm text-slate">
-          If WhatsApp did not open, send us your order number and we will confirm delivery and payment.
+          {mustSend
+            ? 'One more step: send the order to us on WhatsApp so we can confirm payment and delivery.'
+            : 'If WhatsApp didn’t open, or you closed it before sending, send the order from here.'}
         </p>
         {order && (
           <ul className="mt-6 divide-y divide-line text-left text-sm">
             {order.items.map((i) => (
-              <li key={i.book_id} className="flex justify-between py-2.5">
+              <li key={i.book_id} className="flex justify-between gap-3 py-2.5">
                 <span>
                   {i.title} × {i.quantity}
                 </span>
@@ -57,10 +69,11 @@ export default function OrderConfirmationPage() {
             </li>
           </ul>
         )}
+        {!order && <p className="mt-4 text-sm text-slate">Sign in to see the order details. Your orders are also listed on your dashboard.</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {order && (
-            <a href={whatsappLink(`Hi, I placed order ${order.order_number} on the website.`)} target="_blank" rel="noreferrer" className="btn btn-wa">
-              Message us on WhatsApp
+          {sendHref && (
+            <a href={sendHref} target="_blank" rel="noreferrer" className="btn btn-wa">
+              {waUrl ? 'Send order on WhatsApp' : 'Message us on WhatsApp'}
             </a>
           )}
           <Link href="/dashboard/orders" className="btn btn-teal">

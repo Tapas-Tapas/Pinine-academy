@@ -369,7 +369,7 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
                       </button>
                     </span>
                   </p>
-                  <p className="line-clamp-2 text-slate">{x.text}</p>
+                  <MathText className="line-clamp-2 text-slate">{x.text}</MathText>
                 </li>
               ))}
             </ul>
