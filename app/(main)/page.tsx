@@ -11,6 +11,8 @@ import { StatsBand } from '@/components/pa/StatsBand';
 import { PublicWeek, STREAMS, TopperAvatar, sundayLabel } from '@/components/pa/toppers';
 import { useBooks, useExams, useHomeNotice, useHomeStats, useNotices, usePYQs, useWeeklyToppers } from '@/lib/data';
 import { Exam, Notice, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
+import { useAuth } from '@/lib/AuthContext';
+import { pickHeroExam } from '@/lib/heroExam';
 import { cn } from '@/lib/utils';
 
 const PREPARING = ['JEE Main', 'JEE Advanced', 'NEET', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
@@ -24,13 +26,16 @@ export default function HomePage() {
   const { items: stats, loading: statsLoading } = useHomeStats();
   const { latest: topWeek, loading: toppersLoading } = useWeeklyToppers();
   const action = useExamAction();
+  const { isLoadingAuth } = useAuth();
   const [prep, setPrep] = useState('JEE Main');
   const [tab, setTab] = useState<'live' | 'pyq' | 'done'>('live');
 
-  const upcoming = exams.filter((e) => e.current_status !== 'COMPLETED');
-  const featured: Exam | undefined =
-    exams.filter((e) => e.current_status === 'UPCOMING').sort((a, b) => +new Date(a.start_datetime) - +new Date(b.start_datetime))[0] ||
-    upcoming[0];
+  // Live test the student can join first, else the next one they can register for (see lib/heroExam.ts).
+  const featured: Exam | undefined = pickHeroExam(
+    exams,
+    (e) => action.isRegistered(e.id) || action.state.attempt(e.id)?.status === 'in_progress',
+    isLoadingAuth || action.state.loading,
+  );
 
   const tabExams = useMemo(() => {
     if (tab === 'pyq') return pyqs.slice(0, 3);
@@ -179,9 +184,12 @@ export default function HomePage() {
             </p>
           </div>
           <div className="rounded-2xl bg-white p-5 text-ink shadow-pop">
-            <div className="flex items-center justify-between">
-              <p className="font-display font-semibold">Mock Test 04 · Your result</p>
-              <p className="num font-display font-semibold">212 / 300</p>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[12px] font-semibold text-ink/60">Sample result</p>
+                <p className="font-display font-semibold">Mock Test 04</p>
+              </div>
+              <p className="num shrink-0 whitespace-nowrap font-display font-semibold">212 / 300</p>
             </div>
             {[
               ['Physics', 62],
