@@ -6,7 +6,7 @@ from rest_framework.routers import SimpleRouter
 from accounts.views import MeView
 from books.views import BookViewSet
 from core import admin_api
-from core.views import ContactView, healthz
+from core.views import ContactView, healthz, home_stats
 from exams.views import ExamViewSet
 from notices.views import NoticeViewSet, NotificationReadView, NotificationsView
 from orders.views import OrderViewSet
@@ -42,12 +42,14 @@ admin_urls = [
     path("uploads/sign", admin_api.UploadSignView.as_view()),
     path("audit-log", admin_api.AuditLogView.as_view()),
     path("email-health", admin_api.EmailHealthView.as_view()),
+    path("home-stats", admin_api.HomeStatsAdminView.as_view()),
 ] + adm.urls
 
 api_v1 = [
     path("auth/", include("accounts.urls")),
     path("me", MeView.as_view()),
     path("contact", ContactView.as_view()),
+    path("home-stats", home_stats),
     path("notifications", NotificationsView.as_view()),
     path("notifications/read-all", NotificationReadView.as_view()),
     path("notifications/<int:pk>/read", NotificationReadView.as_view()),

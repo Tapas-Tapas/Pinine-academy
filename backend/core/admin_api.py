@@ -30,7 +30,8 @@ from orders.views import OrderSerializer
 
 from .audit import audit
 from .exceptions import AppError
-from .models import AuditLog, ContactMessage
+from . import home_stats
+from .models import AuditLog, ContactMessage, HomeStat
 from .permissions import IsAdminRole
 
 User = get_user_model()
@@ -540,6 +541,67 @@ class ContactAdminViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewse
     filterset_fields = ["topic", "handled"]
     queryset = ContactMessage.objects.all()
     http_method_names = ["get", "patch"]
+
+
+# ---------- home page numbers -------------------------------------------------------
+class HomeStatSerializer(serializers.Serializer):
+    key = serializers.ChoiceField(choices=HomeStat.Key.choices)
+    mode = serializers.ChoiceField(choices=HomeStat.Mode.choices)
+    custom_value = serializers.CharField(max_length=24, allow_blank=True, required=False, default="", trim_whitespace=True)
+    label = serializers.CharField(max_length=40, trim_whitespace=True)
+    show_from = serializers.IntegerField(min_value=0, max_value=10_000_000)
+
+    def validate(self, data):
+        if data["mode"] == HomeStat.Mode.CUSTOM and not data.get("custom_value"):
+            raise serializers.ValidationError({"custom_value": "Type the number to show, or switch back to Automatic."})
+        return data
+
+
+FIELDS = ["mode", "custom_value", "label", "show_from"]
+
+
+class HomeStatsAdminView(APIView):
+    """GET: the four home page numbers with their live counts. PUT: save all four at once."""
+
+    permission_classes = [IsAdminRole]
+
+    def _payload(self):
+        counts = home_stats.live_counts()
+        out = []
+        for s in HomeStat.objects.all():
+            n = counts.get(s.key, 0)
+            out.append({
+                "key": s.key, "mode": s.mode, "custom_value": s.custom_value, "label": s.label,
+                "show_from": s.show_from, "count": n, "auto_value": home_stats.rounded(n),
+                "shown_value": home_stats.describe(s, n), "updated_at": s.updated_at,
+            })
+        return {"items": out}
+
+    def get(self, request):
+        return Response(self._payload())
+
+    def put(self, request):
+        ser = HomeStatSerializer(data=request.data.get("items", []), many=True)
+        ser.is_valid(raise_exception=True)
+        keys = [row["key"] for row in ser.validated_data]
+        if len(set(keys)) != len(keys):
+            raise AppError("duplicate_key", "Each number can appear only once.")
+        with transaction.atomic():
+            stats = {s.key: s for s in HomeStat.objects.select_for_update().filter(key__in=keys)}
+            for row in ser.validated_data:
+                s = stats.get(row["key"])
+                if s is None:
+                    continue
+                before = {f: getattr(s, f) for f in FIELDS}
+                after = {f: row.get(f, "") for f in FIELDS}
+                if before == after:
+                    continue
+                for f, v in after.items():
+                    setattr(s, f, v)
+                s.save()
+                audit(request.user, "home_stat.update", s, before=before, after=after)
+        home_stats.clear_cache()
+        return Response(self._payload())
 
 
 class AuditLogView(APIView):

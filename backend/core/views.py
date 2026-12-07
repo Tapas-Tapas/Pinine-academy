@@ -64,3 +64,11 @@ class ContactView(APIView):
             return Response({"status": "received"}, status=status.HTTP_201_CREATED)
         ser.save()
         return Response({"status": "received"}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def home_stats(request):
+    from .home_stats import public_stats
+
+    return Response({"items": public_stats()})

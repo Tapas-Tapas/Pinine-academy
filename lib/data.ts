@@ -72,6 +72,9 @@ export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'prac
 export const useNotices = (type?: string) =>
   useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice);
 
+/** Numbers for the home page band (only the ones that should show). */
+export const useHomeStats = () => useList<{ key: string; value: string; label: string }>('/home-stats');
+
 /** The signed-in student's own orders. */
 export const useMyOrders = (enabled = true) => useList<Order>(enabled ? `/orders${qs({ page_size: 100 })}` : null);
 

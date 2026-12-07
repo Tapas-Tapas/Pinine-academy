@@ -136,6 +136,7 @@ const ACTION_WORDS: Record<string, string> = {
   'question.create': 'Question added',
   'question.update': 'Question edited',
   'question.delete': 'Question deleted',
+  'home_stat.update': 'Home page number changed',
 };
 
 export const activityText = (a: { action: string; target_type?: string; target_id?: string }) =>
