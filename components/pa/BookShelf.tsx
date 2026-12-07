@@ -10,7 +10,7 @@ import { BookCard } from './BookCard';
  * One row of books that scrolls sideways: swipe on a phone, arrow buttons on a computer.
  * The last tile opens the full Books page, so the home page stays short.
  */
-export function BookShelf({ books, total, title }: { books: Book[]; total: number; title: React.ReactNode }) {
+export function BookShelf({ books, title }: { books: Book[]; title: React.ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
 
@@ -39,17 +39,20 @@ export function BookShelf({ books, total, title }: { books: Book[]; total: numbe
     <div>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>{title}</div>
-        <div className="flex items-center gap-4">
-          <Link href="/books" className="text-sm font-semibold text-teal hover:text-teal-dark">
-            See all {total} books
+        <div className="flex items-center gap-2">
+          <Link
+            href="/books"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-white pl-4 pr-3 text-sm font-semibold text-ink transition-colors hover:border-teal hover:text-teal"
+          >
+            See all books <ArrowRight className="h-4 w-4" />
           </Link>
           <div className="hidden gap-2 md:flex">
-          <button type="button" className={arrow} onClick={() => move(-1)} disabled={edge.start} aria-label="Show previous books">
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button type="button" className={arrow} onClick={() => move(1)} disabled={edge.end} aria-label="Show more books">
-            <ChevronRight className="h-5 w-5" />
-          </button>
+            <button type="button" className={arrow} onClick={() => move(-1)} disabled={edge.start} aria-label="Show previous books">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button type="button" className={arrow} onClick={() => move(1)} disabled={edge.end} aria-label="Show more books">
+              <ChevronRight className="h-5 w-5" />
+            </button>
           </div>
         </div>
       </div>
@@ -68,10 +71,10 @@ export function BookShelf({ books, total, title }: { books: Book[]; total: numbe
           href="/books"
           className="group flex w-[46%] shrink-0 snap-start flex-col justify-between rounded-2xl bg-ink p-5 text-white sm:w-[31%] md:w-[calc((100%-48px)/4)]"
         >
-          <span className="font-display text-[22px] font-bold leading-tight">
-            Browse all {total} books
+          <span>
+            <span className="block font-display text-[22px] font-bold leading-tight">Browse all books</span>
+            <span className="mt-2 block text-sm text-white/70">Filter by class, exam and subject.</span>
           </span>
-          <span className="text-sm text-white/70">Filter by class, exam and subject.</span>
           <span className="grid h-11 w-11 place-items-center rounded-full bg-mustard text-ink transition-transform group-hover:translate-x-1">
             <ArrowRight className="h-5 w-5" />
           </span>

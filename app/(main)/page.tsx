@@ -161,7 +161,6 @@ export default function HomePage() {
         <section className="container pb-14 md:pb-20">
           <BookShelf
             books={books.filter((b) => b.inStock !== false).slice(0, 8)}
-            total={books.length}
             title={
               <>
                 <Kicker tone="mustard">Publications</Kicker>
