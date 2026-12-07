@@ -137,6 +137,8 @@ const ACTION_WORDS: Record<string, string> = {
   'question.update': 'Question edited',
   'question.delete': 'Question deleted',
   'home_stat.update': 'Home page number changed',
+  'exam.feature': 'Test pinned to the home page',
+  'exam.unfeature': 'Test unpinned from the home page',
   'toppers_week.create': 'Toppers week added',
   'toppers_week.update': 'Weekly toppers edited',
   'toppers_week.publish': 'Weekly toppers published',

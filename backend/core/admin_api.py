@@ -132,9 +132,9 @@ class ExamAdminSerializer(serializers.ModelSerializer):
             "id", "title", "exam_type", "category", "difficulty", "duration_minutes", "opens_at", "closes_at",
             "status", "effective_status", "max_attempts", "shuffle_questions", "shuffle_options", "result_mode",
             "default_marks", "default_negative", "instructions", "results_published_at", "question_count",
-            "registration_count", "created_at",
+            "registration_count", "created_at", "featured_on_home",
         ]
-        read_only_fields = ["status", "results_published_at"]
+        read_only_fields = ["status", "results_published_at", "featured_on_home"]
 
     def get_effective_status(self, obj):
         return exam_services.effective_status(obj)
@@ -161,8 +161,33 @@ class ExamAdminSerializer(serializers.ModelSerializer):
 
 class ExamAdminViewSet(AuditedModelViewSet):
     serializer_class = ExamAdminSerializer
-    filterset_fields = ["category", "exam_type", "status"]
+    filterset_fields = ["category", "exam_type", "status", "featured_on_home"]
     search_fields = ["title"]
+
+    @action(detail=True, methods=["post"])
+    def feature(self, request, pk=None):
+        """{"on": true} pins this live test to the home page (replacing any other); {"on": false} unpins it."""
+        on = request.data.get("on")
+        if not isinstance(on, bool):
+            raise AppError("invalid", 'Send {"on": true} or {"on": false}.')
+        with transaction.atomic():
+            exam = Exam.objects.select_for_update().get(pk=self.get_object().pk)
+            replaced = []
+            if on:
+                if exam.category != Exam.Category.LIVE:
+                    raise AppError("not_live", "Only live mock tests can be shown on the home page.")
+                if exam.status == Exam.Status.DRAFT:
+                    raise AppError("not_scheduled", "Schedule this exam first, then show it on the home page.", 409)
+                if exam_services.effective_status(exam) in (Exam.Status.CLOSED, Exam.Status.PUBLISHED):
+                    raise AppError("closed", "This exam has closed. Pick an upcoming test instead.", 409)
+                replaced = list(Exam.objects.filter(featured_on_home=True).exclude(pk=exam.pk).values_list("pk", flat=True))
+                Exam.objects.filter(pk__in=replaced).update(featured_on_home=False)
+            if exam.featured_on_home != on:
+                exam.featured_on_home = on
+                exam.save(update_fields=["featured_on_home", "updated_at"])
+                audit(request.user, "exam.feature" if on else "exam.unfeature", exam,
+                      after={"featured_on_home": on, "replaced": replaced})
+        return Response(ExamAdminSerializer(self.get_queryset().get(pk=exam.pk)).data)
 
     def get_queryset(self):
         return Exam.objects.annotate(

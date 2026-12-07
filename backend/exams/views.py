@@ -31,7 +31,7 @@ class ExamListSerializer(serializers.ModelSerializer):
         model = Exam
         fields = [
             "id", "title", "exam_type", "category", "difficulty", "duration_minutes", "opens_at", "closes_at",
-            "status", "question_count", "total_marks", "result_mode", "instructions",
+            "status", "question_count", "total_marks", "result_mode", "instructions", "featured_on_home",
         ]
 
     def get_status(self, obj):

@@ -250,6 +250,8 @@ export interface Exam {
   registration_count?: number;
   results_published_at?: string | null;
   max_attempts?: number;
+  /** An admin pinned this live test to the home page's Next live test card. */
+  featured_on_home?: boolean;
 }
 
 /** Exam as the API sends it (GET /exams, GET /admin/exams). */
@@ -275,6 +277,7 @@ export interface ApiExam {
   shuffle_options?: boolean;
   default_marks?: number;
   default_negative?: number;
+  featured_on_home?: boolean;
 }
 
 export const EXAM_TYPES = [
@@ -324,7 +327,21 @@ export function fromApiExam(e: ApiExam): Exam {
     registration_count: e.registration_count,
     results_published_at: e.results_published_at,
     max_attempts: e.max_attempts,
+    featured_on_home: !!e.featured_on_home,
   };
+}
+
+/**
+ * The test in the home page's Next live test card: the one an admin pinned while it is still open,
+ * otherwise the live test that opens soonest, otherwise one that is live right now.
+ */
+export function homeTest(exams: Exam[]): { exam: Exam; pinned: boolean } | null {
+  const open = exams.filter((e) => e.category === 'live' && e.status !== 'draft' && e.current_status !== 'COMPLETED');
+  const pinned = open.find((e) => e.featured_on_home);
+  if (pinned) return { exam: pinned, pinned: true };
+  const soonest =
+    open.filter((e) => e.current_status === 'UPCOMING').sort((a, b) => +new Date(a.start_datetime) - +new Date(b.start_datetime))[0] || open[0];
+  return soonest ? { exam: soonest, pinned: false } : null;
 }
 
 export interface ExamMeta {

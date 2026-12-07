@@ -10,7 +10,7 @@ import { Kicker } from '@/components/pa/Section';
 import { StatsBand } from '@/components/pa/StatsBand';
 import { PublicWeek, STREAMS, TopperAvatar, sundayLabel } from '@/components/pa/toppers';
 import { useBooks, useExams, useHomeNotice, useHomeStats, useNotices, usePYQs, useWeeklyToppers } from '@/lib/data';
-import { Exam, Notice, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
+import { Exam, Notice, dayMonth, examMeta, fmtDuration, homeTest, noticeType } from '@/lib/pinene';
 import { cn } from '@/lib/utils';
 
 const PREPARING = ['JEE Main', 'JEE Advanced', 'NEET', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
@@ -27,10 +27,8 @@ export default function HomePage() {
   const [prep, setPrep] = useState('JEE Main');
   const [tab, setTab] = useState<'live' | 'pyq' | 'done'>('live');
 
-  const upcoming = exams.filter((e) => e.current_status !== 'COMPLETED');
-  const featured: Exam | undefined =
-    exams.filter((e) => e.current_status === 'UPCOMING').sort((a, b) => +new Date(a.start_datetime) - +new Date(b.start_datetime))[0] ||
-    upcoming[0];
+  // Admins can pin a test in Admin → Examinations; otherwise the soonest live test shows.
+  const featured: Exam | undefined = homeTest(exams)?.exam;
 
   const tabExams = useMemo(() => {
     if (tab === 'pyq') return pyqs.slice(0, 3);

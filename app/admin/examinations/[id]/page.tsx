@@ -13,6 +13,37 @@ import { AdminQuestion } from '@/components/pa/QuestionEditor';
 import { MathText } from '@/components/pa/MathText';
 import { Spinner } from '@/components/pa/Section';
 
+/** Whether this live test is the one in the home page's Next live test card, and the switch to pin it. */
+function HomePin({ exam, status, busy, onToggle }: { exam: ApiExam; status: string; busy: boolean; onToggle: (on: boolean) => void }) {
+  const pinned = !!exam.featured_on_home;
+  const ended = status === 'closed' || status === 'published';
+  const text = pinned
+    ? ended
+      ? 'This test has closed, so the home page has gone back to showing the soonest live test.'
+      : 'Students see this test in the Next live test card on the home page until it closes.'
+    : exam.status === 'draft'
+      ? 'Schedule this exam first. Then you can pin it to the home page.'
+      : ended
+        ? 'This test has closed, so it can no longer be pinned.'
+        : 'The home page shows the live test that opens soonest. Pin this one to show it instead.';
+  return (
+    <section className={pinned && !ended ? 'pa-card border-mustard bg-mustard-soft/40 p-5' : 'pa-card p-5'}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-[17px] font-semibold">{pinned && !ended ? 'Pinned to the home page' : 'Home page'}</h2>
+          <p className="mt-0.5 max-w-[60ch] text-sm text-slate">{text}</p>
+        </div>
+        {(pinned || (exam.status !== 'draft' && !ended)) && (
+          <button onClick={() => onToggle(!pinned)} disabled={busy} className={pinned ? 'btn btn-ghost shrink-0' : 'btn btn-teal shrink-0'}>
+            {busy ? 'Saving…' : pinned ? 'Unpin' : 'Pin to home page'}
+          </button>
+        )}
+      </div>
+      {!pinned && !ended && exam.status !== 'draft' && <p className="mt-2 text-[12px] text-slate">If another test is pinned, this one replaces it.</p>}
+    </section>
+  );
+}
+
 interface Monitor {
   registered: number;
   in_progress: number;
@@ -90,6 +121,13 @@ export default function AdminExamDetail() {
       toast.success('Results published. Students have been notified.');
     });
 
+  const feature = (on: boolean) =>
+    run('feature', async () => {
+      const { data } = await apiClient.post(`/admin/exams/${exam.id}/feature`, { on });
+      setExam(data);
+      toast.success(on ? 'Pinned to the home page' : 'Unpinned. The home page shows the soonest live test.');
+    });
+
   const type = EXAM_TYPES.find((t) => t.value === exam.exam_type)?.label || exam.exam_type;
   const start = exam.opens_at ? new Date(exam.opens_at) : null;
   const end = exam.closes_at ? new Date(exam.closes_at) : null;
@@ -131,6 +169,8 @@ export default function AdminExamDetail() {
             </div>
           ))}
         </dl>
+
+        {live && <HomePin exam={exam} status={status} busy={busy === 'feature'} onToggle={feature} />}
 
         {mon && (
           <section className="pa-card p-5">

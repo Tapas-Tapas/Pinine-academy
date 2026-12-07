@@ -46,6 +46,7 @@ class Exam(models.Model):
     default_negative = models.SmallIntegerField(default=1)
     instructions = models.TextField(blank=True)
     results_published_at = models.DateTimeField(null=True, blank=True)
+    featured_on_home = models.BooleanField(default=False, help_text="Shown in the home page's Next live test card")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -63,6 +64,9 @@ class Exam(models.Model):
                 name="exam_live_needs_window",
             ),
             models.CheckConstraint(condition=~Q(category="live") | Q(max_attempts=1), name="exam_live_one_attempt"),
+            # Only one live test can be pinned to the home page at a time.
+            models.UniqueConstraint(fields=["featured_on_home"], condition=Q(featured_on_home=True), name="exam_one_featured"),
+            models.CheckConstraint(condition=Q(featured_on_home=False) | Q(category="live"), name="exam_featured_is_live"),
         ]
 
     def __str__(self):

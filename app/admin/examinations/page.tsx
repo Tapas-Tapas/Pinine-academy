@@ -6,7 +6,7 @@ import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
-import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
+import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam, homeTest } from '@/lib/pinene';
 import { AdminBody, AdminHeader, ExamStatusPill, Table, Td } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Spinner } from '@/components/pa/Section';
@@ -34,6 +34,8 @@ export default function AdminExamsPage() {
       }),
     [items, tab, q]
   );
+
+  const home = useMemo(() => homeTest(items), [items]);
 
   const schedule = async (e: Exam) => {
     setBusy(e.id);
@@ -90,6 +92,21 @@ export default function AdminExamsPage() {
             </button>
           </p>
         )}
+        {!loading && !error && (
+          <p className="text-[13px] text-slate">
+            {home ? (
+              <>
+                Home page shows{' '}
+                <Link href={`/admin/examinations/${home.exam.id}`} className="font-semibold text-ink hover:text-teal">
+                  {home.exam.title}
+                </Link>{' '}
+                {home.pinned ? 'because you pinned it.' : 'because it opens soonest. Open any scheduled live test to pin a different one.'}
+              </>
+            ) : (
+              'The home page shows no live test until one is scheduled.'
+            )}
+          </p>
+        )}
         {loading ? (
           <div className="grid place-items-center py-16">
             <Spinner />
@@ -105,6 +122,7 @@ export default function AdminExamsPage() {
                     <Link href={`/admin/examinations/${e.id}`} className="hover:text-teal">
                       {e.title}
                     </Link>
+                    {home?.exam.id === e.id && <span className="tag ml-2 bg-mustard-soft align-middle text-mustard-dark">On home page</span>}
                   </Td>
                   <Td>{examMeta(e).type}</Td>
                   <Td className="whitespace-nowrap">{e.kind ? 'Any time' : `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} · ${fmtTime(d)}`}</Td>
