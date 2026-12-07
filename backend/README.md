@@ -11,6 +11,7 @@ environment active (`venv\Scripts\activate` on Windows, `source venv/bin/activat
 | --- | --- |
 | Run the API | `python manage.py runserver 127.0.0.1:8000` |
 | Run scheduled jobs once (the server runs them every minute from cron) | `python manage.py run_jobs` |
+| Keep running scheduled jobs every minute on your computer | `python manage.py run_jobs --loop` |
 | Apply database changes | `python manage.py migrate` |
 | Tests (need PostgreSQL) | `python manage.py test tests` |
 | Demo books, exams and notices | `python manage.py seed_demo` |

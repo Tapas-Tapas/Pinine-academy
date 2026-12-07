@@ -270,17 +270,19 @@ def _close(attempt, status, now):
 
 
 def submit(attempt_id, user, token):
-    """Safe to call twice. Grading happens in the background, not in this request."""
+    """Safe to call twice. The answers are saved first; then the attempt is graded at once so the
+    result is ready without waiting. If that grading fails, the grade_attempts job does it later."""
     now = timezone.now()
     with transaction.atomic():
         attempt = Attempt.objects.select_for_update().filter(pk=attempt_id, user=user).first()
         if not attempt:
             raise AppError("not_found", "Not found.", 404)
-        if attempt.status != A.IN_PROGRESS:
-            return attempt
-        if token != attempt.session_token:
-            raise AppError("other_device", "This exam was opened on another device. Submit it there.", 409)
-        _close(attempt, A.SUBMITTED if now <= attempt.deadline + GRACE else A.AUTO_SUBMITTED, now)
+        if attempt.status == A.IN_PROGRESS:
+            if token != attempt.session_token:
+                raise AppError("other_device", "This exam was opened on another device. Submit it there.", 409)
+            _close(attempt, A.SUBMITTED if now <= attempt.deadline + GRACE else A.AUTO_SUBMITTED, now)
+    if attempt.status in (A.SUBMITTED, A.AUTO_SUBMITTED) and grade_now(attempt.pk):
+        attempt.refresh_from_db(fields=["status", "graded_at"])
     return attempt
 
 
@@ -360,6 +362,31 @@ def grade_attempt(attempt, questions, keys):
     attempt.status = A.GRADED
     attempt.graded_at = timezone.now()
     attempt.save(update_fields=["status", "graded_at"])
+    return result
+
+
+def grade_now(attempt_id):
+    """Grade one submitted attempt right away. Best effort: returns the Result, or None when the
+    attempt is already graded, locked by the job, missing answer keys, or grading failed. In every
+    None case the grade_attempts job still grades it (and logs missing keys)."""
+    try:
+        with transaction.atomic():
+            attempt = (
+                Attempt.objects.select_for_update(skip_locked=True)
+                .filter(pk=attempt_id, status__in=[A.SUBMITTED, A.AUTO_SUBMITTED])
+                .first()
+            )
+            if not attempt:
+                return None
+            questions = list(Question.objects.filter(exam_id=attempt.exam_id).order_by("number"))
+            keys = _keys(attempt.exam_id)
+            if any(q.id not in keys for q in questions):
+                return None
+            result = grade_attempt(attempt, questions, keys)
+    except Exception:
+        log.exception("grade_on_submit_failed", extra={"attempt": attempt_id})
+        return None
+    log.info("graded_on_submit", extra={"attempt": attempt_id, "score": result.score})
     return result
 
 

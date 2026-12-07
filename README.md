@@ -68,9 +68,10 @@ python manage.py runserver 127.0.0.1:8000
 `createsuperuser` makes an **admin** account (it can open `/admin` on the website). `seed_demo` adds
 sample books, exams and notices; skip it if you want an empty site.
 
-Scheduled jobs (opening and closing exams, auto-submit, grading, scheduled notices, emails) run when
-you call `python manage.py run_jobs`. On your computer, run it in a second terminal whenever you are
-testing exams or notices; the server runs it every minute.
+Scheduled jobs (opening and closing exams, auto-submit, scheduled notices, emails) run when you call
+`python manage.py run_jobs`. On your computer, keep `python manage.py run_jobs --loop` running in a
+second terminal (it repeats every minute, like the server's cron). A submitted test is graded the
+moment it is submitted; the job only re-grades anything that failed.
 
 ### Website
 In a new PowerShell window, from the project folder:

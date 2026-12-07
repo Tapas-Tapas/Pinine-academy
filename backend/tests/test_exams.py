@@ -1,12 +1,15 @@
+import io
 import json
+from unittest import mock
 from datetime import timedelta
 
 from django.core import mail
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
 from exams import services
-from exams.models import Attempt, Result
+from exams.models import Attempt, QuestionKey, Result
 
 from .helpers import client_for, close_exam, make_exam, make_user, open_exam
 
@@ -69,7 +72,7 @@ class ExamFlowTests(TestCase):
         self.save(s["attempt_id"], s["session_token"], [{"question_id": q[1], "response": "b", "seq": 3}])
         self.save(s["attempt_id"], s["session_token"], [{"question_id": q[2], "response": "c", "seq": 6}])
         r = self.c.post(f"/api/v1/attempts/{s['attempt_id']}/submit", HTTP_X_ATTEMPT_TOKEN=s["session_token"])
-        self.assertEqual(r.data["status"], "submitted")
+        self.assertEqual(r.data["status"], "graded")  # graded during submit
         again = self.c.post(f"/api/v1/attempts/{s['attempt_id']}/submit", HTTP_X_ATTEMPT_TOKEN=s["session_token"])
         self.assertEqual(again.status_code, 200)  # safe to submit twice
 
@@ -78,7 +81,7 @@ class ExamFlowTests(TestCase):
         with self.assertRaises(Exception):
             services.publish_results(self.exam.pk)  # window still open
         close_exam(self.exam)
-        self.assertEqual(services.grade_pending(), 1)
+        self.assertEqual(services.grade_pending(), 0)  # nothing left for the job
         services.publish_results(self.exam.pk)
         services.publish_results(self.exam.pk)  # twice changes nothing
 
@@ -170,7 +173,82 @@ class PracticeTests(TestCase):
         c = client_for(u)
         s = c.post(f"/api/v1/exams/{exam.pk}/start").data
         c.post(f"/api/v1/attempts/{s['attempt_id']}/submit", HTTP_X_ATTEMPT_TOKEN=s["session_token"])
-        services.grade_pending()
         r = c.get(f"/api/v1/attempts/{s['attempt_id']}/result")
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(r.data["rank"])
+
+
+class GradeOnSubmitTests(TestCase):
+    """Results must not depend on the cron job running: submit grades the attempt itself,
+    and the grade_attempts job is only a safety net."""
+
+    def setUp(self):
+        self.exam = make_exam(category="practice", status="live", result_mode="immediate", max_attempts=3)
+        self.c = client_for(make_user())
+
+    def start_and_answer(self):
+        s = self.c.post(f"/api/v1/exams/{self.exam.pk}/start").data
+        qid = s["questions"][0]["id"]
+        self.c.put(f"/api/v1/attempts/{s['attempt_id']}/answers",
+                   {"answers": [{"question_id": qid, "response": "a", "seq": 1}]},
+                   format="json", HTTP_X_ATTEMPT_TOKEN=s["session_token"])
+        return s
+
+    def submit(self, s):
+        return self.c.post(f"/api/v1/attempts/{s['attempt_id']}/submit", HTTP_X_ATTEMPT_TOKEN=s["session_token"])
+
+    def test_result_is_ready_right_after_submit_without_the_job(self):
+        s = self.start_and_answer()
+        self.assertEqual(self.submit(s).data["status"], "graded")
+        r = self.c.get(f"/api/v1/attempts/{s['attempt_id']}/result")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["correct"], 1)
+
+    def test_grading_error_still_submits_and_the_job_grades_later(self):
+        s = self.start_and_answer()
+        with mock.patch("exams.services.grade_attempt", side_effect=RuntimeError("boom")):
+            r = self.submit(s)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["status"], "submitted")
+        self.assertEqual(self.c.get(f"/api/v1/attempts/{s['attempt_id']}/result").data["error"]["code"], "grading")
+        self.assertEqual(services.grade_pending(), 1)
+        self.assertEqual(self.c.get(f"/api/v1/attempts/{s['attempt_id']}/result").status_code, 200)
+
+    def test_submitting_again_retries_grading(self):
+        s = self.start_and_answer()
+        with mock.patch("exams.services.grade_attempt", side_effect=RuntimeError("boom")):
+            self.submit(s)
+        self.assertEqual(self.submit(s).data["status"], "graded")
+
+    def test_missing_answer_key_leaves_it_for_the_job(self):
+        QuestionKey.objects.filter(question__exam=self.exam, question__number=2).delete()
+        s = self.start_and_answer()
+        self.assertEqual(self.submit(s).data["status"], "submitted")
+        self.assertFalse(Result.objects.filter(attempt_id=s["attempt_id"]).exists())
+
+    def test_never_graded_twice(self):
+        s = self.start_and_answer()
+        self.submit(s)
+        self.assertIsNone(services.grade_now(s["attempt_id"]))
+        self.assertEqual(services.grade_pending(), 0)
+        self.assertEqual(Result.objects.filter(attempt_id=s["attempt_id"]).count(), 1)
+
+
+class RunJobsLoopTests(TestCase):
+    def test_loop_runs_jobs_then_stops_on_ctrl_c(self):
+        out = io.StringIO()
+        with mock.patch("core.management.commands.run_jobs.time.sleep", side_effect=KeyboardInterrupt),                 mock.patch("core.management.commands.run_jobs.run_all", return_value={"grade_attempts": "ok"}) as run:
+            call_command("run_jobs", "--loop", stdout=out)
+        run.assert_called_once()
+        self.assertIn("Stopped.", out.getvalue())
+        self.assertNotIn("grade_attempts: ok", out.getvalue())  # the loop prints only problems
+
+    def test_loop_survives_a_failed_round(self):
+        out, err = io.StringIO(), io.StringIO()
+        sleeps = mock.Mock(side_effect=[None, KeyboardInterrupt])
+        with mock.patch("core.management.commands.run_jobs.time.sleep", sleeps),                 mock.patch("core.management.commands.run_jobs.run_all",
+                           side_effect=[RuntimeError("db down"), {"grade_attempts": "failed"}]) as run:
+            call_command("run_jobs", "--loop", stdout=out, stderr=err)
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("db down", err.getvalue())
+        self.assertIn("grade_attempts: failed", out.getvalue())
