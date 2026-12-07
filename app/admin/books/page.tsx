@@ -13,7 +13,7 @@ import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Spinner } from '@/components/pa/Section';
 
 export default function AdminBooksPage() {
-  const { items, setItems, loading, error } = useList<ApiBook>('/admin/books?page_size=100', null);
+  const { items, setItems, loading, error } = useList<ApiBook>('/admin/books?page_size=100');
   const [q, setQ] = useState('');
   const [hiding, setHiding] = useState<ApiBook | null>(null);
   const list = items.filter((b) => !q || `${b.title} ${b.subject} ${b.class_level} ${b.category}`.toLowerCase().includes(q.toLowerCase()));

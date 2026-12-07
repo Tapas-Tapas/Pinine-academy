@@ -6,20 +6,24 @@ import { useParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { Countdown, StatusLabel, TypeTag, useExamAction } from '@/components/pa/exam';
-import { Spinner } from '@/components/pa/Section';
-import { ApiExam, Exam, examMeta, fmtDay, fmtDuration, fmtTime, fromApiExam, sampleExams, samplePYQs } from '@/lib/pinene';
+import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
+import { ApiExam, Exam, examMeta, fmtDay, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
 
 export default function ExamDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [exam, setExam] = useState<Exam | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const action = useExamAction();
 
   useEffect(() => {
     apiClient
       .get<ApiExam>(`/exams/${id}`)
       .then((r) => setExam(fromApiExam(r.data)))
-      .catch((err) => setExam(!err?.response ? [...sampleExams(), ...samplePYQs()].find((e) => String(e.id) === id) || null : null))
+      .catch((err) => {
+        setExam(null);
+        setFailed(isUnreachable(err));
+      })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -29,6 +33,8 @@ export default function ExamDetailPage() {
         <Spinner />
       </div>
     );
+
+  if (failed) return <Unreachable what="this test" />;
 
   if (!exam)
     return (

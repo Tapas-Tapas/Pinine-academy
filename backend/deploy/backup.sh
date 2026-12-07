@@ -2,7 +2,7 @@
 # Daily PostgreSQL dump, copied off the server. Keep 14 daily dumps locally.
 # Also run it by hand right before every migration and before every live exam.
 set -euo pipefail
-cd /srv/pinene/backend
+cd /srv/pinene/app/backend
 set -a; . ./.env; set +a
 mkdir -p /srv/pinene/backups
 FILE=/srv/pinene/backups/pinene-$(date -u +%Y%m%d-%H%M).dump

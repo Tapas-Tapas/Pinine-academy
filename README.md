@@ -1,16 +1,210 @@
-# React + Vite
+# Pinene Academy
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Books and mock tests for Class 9–12, JEE and NEET.
 
-Currently, two official plugins are available:
+| Part | Where | Runs as |
+| --- | --- | --- |
+| Website (students and admin) | this folder: `app/`, `components/`, `lib/` | Next.js 14, `npm run dev` / `npm run start` on port 3000 |
+| API, scheduled jobs | `backend/` | Django 5.1 + PostgreSQL 16, port 8000 |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+The browser only talks to the website's address. Calls to `/api/v1/*` go to Django: in development
+Next.js forwards them (`next.config.mjs`), on the server nginx sends them straight to Django.
+Because it is one address, sign-in cookies work without any CORS setup.
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 1. Set up your computer (Windows)
 
-## Expanding the ESLint configuration
+Install once:
+- **Node.js 20 or newer** (https://nodejs.org, LTS)
+- **Python 3.11 or newer** (https://www.python.org; tick "Add python.exe to PATH")
+- **PostgreSQL 16** (https://www.postgresql.org/download/windows/)
+- **Git** and, optionally, the GitHub CLI `gh`
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### Database
+In pgAdmin or `psql`, as the `postgres` user:
+```sql
+CREATE USER pinene WITH PASSWORD 'pick-a-password' CREATEDB;
+CREATE DATABASE pinene OWNER pinene;
+```
+(`CREATEDB` lets the tests create their own temporary database.)
+
+### Backend
+In PowerShell, from the project folder:
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+Edit `backend\.env` for your computer:
+```
+DJANGO_SECRET_KEY=<any long random text>
+DJANGO_DEBUG=true
+ALLOWED_HOSTS=localhost,127.0.0.1
+CSRF_TRUSTED_ORIGINS=http://localhost:3000
+DATABASE_URL=postgres://pinene:pick-a-password@localhost:5432/pinene
+DB_CONN_MAX_AGE=0
+SITE_URL=http://localhost:3000
+OTP_HMAC_KEY=<another long random text>
+EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+OWNER_WHATSAPP_NUMBER=
+```
+Make random text with `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+With the console email backend, sign-up and sign-in codes are printed in the backend terminal.
+`DB_CONN_MAX_AGE=0` matters on your computer: `runserver` uses a new thread per request, and kept-open
+connections pile up until PostgreSQL refuses new ones.
+
+Then, still in `backend` with the venv active:
+```powershell
+python manage.py migrate
+python manage.py createcachetable
+python manage.py createsuperuser
+python manage.py seed_demo
+python manage.py runserver 127.0.0.1:8000
+```
+`createsuperuser` makes an **admin** account (it can open `/admin` on the website). `seed_demo` adds
+sample books, exams and notices; skip it if you want an empty site.
+
+Scheduled jobs (opening and closing exams, auto-submit, grading, scheduled notices, emails) run when
+you call `python manage.py run_jobs`. On your computer, run it in a second terminal whenever you are
+testing exams or notices; the server runs it every minute.
+
+### Website
+In a new PowerShell window, from the project folder:
+```powershell
+copy .env.example .env.local
+npm install
+npm run dev
+```
+Fill in `.env.local` (the WhatsApp number and contact details shown on the site), then open
+http://localhost:3000. Restart `npm run dev` after changing `.env.local`.
+
+### Checks before you push
+```powershell
+npm run typecheck
+npm run build
+```
+and in `backend` with the venv active: `python manage.py test tests`.
+
+---
+
+## 2. Accounts to set up before going live
+
+| What | Why | Goes into |
+| --- | --- | --- |
+| A domain (e.g. `pineneacademy.in`) | the site's address | DNS A record → server IP |
+| A server: Ubuntu 24.04, 2 vCPU / 4 GB, in Mumbai or Bangalore | runs everything | — |
+| Email sending: Brevo, Resend or Amazon SES, with SPF and DKIM set up for your domain | sign-up codes, sign-in codes, result emails. Without SPF/DKIM they land in spam | `EMAIL_*` in `backend/.env` |
+| Cloudinary (you already have one) | book covers, notice attachments, question images | `CLOUDINARY_URL` |
+| The owner's WhatsApp number | every book order opens WhatsApp to this number | `OWNER_WHATSAPP_NUMBER` (backend) **and** `NEXT_PUBLIC_WHATSAPP_NUMBER` (website) |
+| Contact phone, email and address | shown in the footer and on Contact. Until set, the site shows `[YOUR PHONE]` etc. | `NEXT_PUBLIC_CONTACT_*` |
+| Off-server backups: Backblaze B2, Cloudflare R2 or S3, via `rclone` | a copy of the database that survives losing the server | `BACKUP_REMOTE` |
+| UptimeRobot (free) | tells you when the site or the job runner stops | monitors `https://yourdomain/healthz?deep=1` |
+| Sentry (optional, free tier) | emails you about server errors | `SENTRY_DSN` |
+
+---
+
+## 3. Put it on the server
+
+Everything lives in one clone of this repository at `/srv/pinene/app` (backend in `backend/`),
+with the Python packages in `/srv/pinene/venv`. Files in `backend/deploy/` are written for that layout.
+
+```bash
+# 1. Packages
+sudo apt update
+sudo apt install -y nginx postgresql python3-venv python3-dev git certbot python3-certbot-nginx rclone
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs
+
+# 2. A user for the app, the code and the log folder
+sudo adduser --system --group --home /srv/pinene pinene
+sudo -u pinene git clone https://github.com/Tapas-Tapas/Pinine-academy.git /srv/pinene/app
+sudo mkdir -p /var/log/pinene && sudo chown pinene:pinene /var/log/pinene
+
+# 3. Database (use a long random password)
+sudo -u postgres psql -c "CREATE USER pinene WITH PASSWORD 'LONG-RANDOM-PASSWORD';"
+sudo -u postgres psql -c "CREATE DATABASE pinene OWNER pinene;"
+```
+
+**4. Backend settings.** Create `/srv/pinene/app/backend/.env` from `backend/.env.example`:
+- `DJANGO_DEBUG=false`, new random `DJANGO_SECRET_KEY` and `OTP_HMAC_KEY` (never reuse the ones from your computer)
+- `ALLOWED_HOSTS=yourdomain.in,www.yourdomain.in`, `CSRF_TRUSTED_ORIGINS=https://yourdomain.in,https://www.yourdomain.in`, `SITE_URL=https://yourdomain.in`
+- `DATABASE_URL` with the password from step 3, `DB_CONN_MAX_AGE=60`
+- `ADMIN_URL_PATH`: a path nobody would guess, ending in `/` (Django's own admin lives there)
+- the real `EMAIL_*`, `CLOUDINARY_URL`, `OWNER_WHATSAPP_NUMBER`; leave `CORS_ORIGINS` and `EMAIL_BACKEND` out
+
+Then `sudo chmod 600 /srv/pinene/app/backend/.env && sudo chown pinene:pinene /srv/pinene/app/backend/.env`.
+
+```bash
+# 5. Backend: packages, tables, admin account
+sudo -u pinene python3 -m venv /srv/pinene/venv
+sudo -u pinene /srv/pinene/venv/bin/pip install -r /srv/pinene/app/backend/requirements.txt
+cd /srv/pinene/app/backend
+sudo -u pinene bash -c 'set -a; . ./.env; set +a
+  /srv/pinene/venv/bin/python manage.py migrate
+  /srv/pinene/venv/bin/python manage.py createcachetable
+  /srv/pinene/venv/bin/python manage.py collectstatic --noinput
+  /srv/pinene/venv/bin/python manage.py check --deploy'
+# check --deploy should only warn about SECURE_HSTS_INCLUDE_SUBDOMAINS and SECURE_HSTS_PRELOAD (optional).
+sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python manage.py createsuperuser'
+```
+
+**6. Website settings.** Create `/srv/pinene/app/.env.production` with `NEXT_PUBLIC_WHATSAPP_NUMBER` and
+the `NEXT_PUBLIC_CONTACT_*` values. These are built into the pages, so rebuild after changing them.
+
+```bash
+# 7. Website build
+cd /srv/pinene/app
+sudo -u pinene npm ci
+sudo -u pinene API_ORIGIN=http://127.0.0.1:8000 npm run build
+
+# 8. Services: API (gunicorn) and website (next start)
+sudo cp backend/deploy/pinene.service backend/deploy/pinene-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now pinene pinene-web
+
+# 9. nginx + HTTPS. First edit the copy: your domain, and secret-admin-path -> your ADMIN_URL_PATH
+sudo cp backend/deploy/nginx.conf /etc/nginx/sites-available/pinene
+sudo ln -s /etc/nginx/sites-available/pinene /etc/nginx/sites-enabled/pinene
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d yourdomain.in -d www.yourdomain.in
+
+# 10. Every-minute jobs and the daily backup
+sudo chmod +x backend/deploy/backup.sh
+sudo crontab -u pinene backend/deploy/crontab
+```
+For off-server backups, run `sudo -u pinene rclone config` once and add `BACKUP_REMOTE=yourremote:bucket/pinene`
+to `backend/.env`. Then run `sudo -u pinene backend/deploy/backup.sh` and check the file arrived.
+
+### Deploying an update later
+```bash
+cd /srv/pinene/app
+sudo -u pinene backend/deploy/backup.sh          # always, before migrating
+sudo -u pinene git pull
+sudo -u pinene /srv/pinene/venv/bin/pip install -r backend/requirements.txt
+cd backend && sudo -u pinene bash -c 'set -a; . ./.env; set +a
+  /srv/pinene/venv/bin/python manage.py migrate
+  /srv/pinene/venv/bin/python manage.py collectstatic --noinput' && cd ..
+sudo -u pinene npm ci && sudo -u pinene npm run build
+sudo systemctl restart pinene pinene-web
+```
+Don't deploy while a live exam is running.
+
+---
+
+## 4. Before the first real students
+
+- [ ] `https://yourdomain.in/healthz?deep=1` returns OK, and UptimeRobot watches it.
+- [ ] Sign up with a real email: the code arrives in the inbox, not spam.
+- [ ] Place a book order: WhatsApp opens to the owner's number with the order typed in.
+- [ ] Footer and Contact page show real phone, email and address (no `[YOUR …]`).
+- [ ] Home page: replace the `[X]` numbers (students, tests, titles, `[YEAR]`) and the toppers cards (`[STUDENT NAME]`, `[RANK]`) in `app/(main)/page.tsx` with real figures, or remove those two sections. Show toppers only with their written permission.
+- [ ] In `/admin`: upload a book cover, import questions from Excel, publish a notice.
+- [ ] Run a practice exam end to end; let a scheduled exam open and close by itself (checks cron).
+- [ ] Restore a backup into a scratch database once, so you know the backups work.
+- [ ] Load test: run `backend/locustfile.py` against a **staging copy** (never production) with 500+ students.
+- [ ] Remove the demo content from `seed_demo` (books, exams, notices) or hide it in `/admin`.
+- [ ] Your admin password is long and only you know it; test accounts from your computer don't exist on the server.

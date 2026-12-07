@@ -7,15 +7,16 @@ import { ChevronLeft, Truck } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { BookCover, CoverTile } from '@/components/pa/BookCover';
 import { BookCard, useAddBook } from '@/components/pa/BookCard';
-import { Spinner } from '@/components/pa/Section';
+import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
 import { useBooks } from '@/lib/data';
-import { ApiBook, Book, SAMPLE_BOOKS, SITE, bookClassLabel, fromApiBook, inr } from '@/lib/pinene';
+import { ApiBook, Book, SITE, bookClassLabel, fromApiBook, inr } from '@/lib/pinene';
 
 export default function BookDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [chapters, setChapters] = useState<{ id: number; number: number; title: string; subject: string }[]>([]);
   const { items: all } = useBooks();
   const { add, inCart } = useAddBook();
@@ -29,9 +30,8 @@ export default function BookDetailPage() {
         return apiClient.get(`/books/${encodeURIComponent(id)}/chapters`).then((c) => setChapters(c.data || []));
       })
       .catch((err) => {
-        // Offline: fall back to the sample catalogue so the page still renders.
-        if (!err?.response) setBook(SAMPLE_BOOKS.find((b) => String(b.id) === id) || null);
-        else setBook(null);
+        setBook(null);
+        setFailed(isUnreachable(err));
       })
       .finally(() => setLoading(false));
   }, [id]);
@@ -42,6 +42,8 @@ export default function BookDetailPage() {
         <Spinner />
       </div>
     );
+
+  if (failed) return <Unreachable what="this book" />;
 
   if (!book)
     return (

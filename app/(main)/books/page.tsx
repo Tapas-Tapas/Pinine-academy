@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { BookCard } from '@/components/pa/BookCard';
-import { SampleNote, Spinner } from '@/components/pa/Section';
+import { LoadError, Spinner } from '@/components/pa/Section';
 import { useBooks } from '@/lib/data';
 import { SITE, bookFilterKey, inr } from '@/lib/pinene';
 import { useCart } from '@/lib/CartContext';
@@ -21,7 +21,7 @@ const SORTS = [
 
 function BooksStore() {
   const params = useSearchParams();
-  const { items: books, loading, isSample } = useBooks();
+  const { items: books, loading, error, reload } = useBooks();
   const { itemCount, subtotal } = useCart();
   const [chip, setChip] = useState('All');
   const [q, setQ] = useState('');
@@ -143,7 +143,6 @@ function BooksStore() {
             </Link>
           </div>
 
-          <SampleNote show={isSample && !loading} />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate">
@@ -171,6 +170,8 @@ function BooksStore() {
             <div className="grid place-items-center py-20">
               <Spinner />
             </div>
+          ) : error ? (
+            <LoadError error={error} what="the books" onRetry={reload} />
           ) : list.length ? (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
               {list.map((b) => (

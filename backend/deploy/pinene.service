@@ -5,8 +5,8 @@ After=network.target postgresql.service
 
 [Service]
 User=pinene
-WorkingDirectory=/srv/pinene/backend
-EnvironmentFile=/srv/pinene/backend/.env
+WorkingDirectory=/srv/pinene/app/backend
+EnvironmentFile=/srv/pinene/app/backend/.env
 ExecStart=/srv/pinene/venv/bin/gunicorn pinene.wsgi:application \
     --bind 127.0.0.1:8000 --workers 3 --threads 4 --worker-class gthread \
     --timeout 30 --graceful-timeout 20 --max-requests 2000 --max-requests-jitter 200 \

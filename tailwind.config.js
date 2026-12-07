@@ -52,8 +52,6 @@ module.exports = {
         pop: '0 24px 60px -20px rgba(15,27,45,.35)',
       },
       keyframes: {
-        'accordion-down': { from: { height: '0' }, to: { height: 'var(--radix-accordion-content-height)' } },
-        'accordion-up': { from: { height: 'var(--radix-accordion-content-height)' }, to: { height: '0' } },
         'book-rise': {
           from: { transform: 'translateY(28px) rotate(var(--tilt, 0deg))', opacity: '0' },
           to: { transform: 'translateY(0) rotate(var(--tilt, 0deg))', opacity: '1' },
@@ -61,8 +59,6 @@ module.exports = {
         pulse2: { '0%,100%': { opacity: '1' }, '50%': { opacity: '.35' } },
       },
       animation: {
-        'accordion-down': 'accordion-down 0.2s ease-out',
-        'accordion-up': 'accordion-up 0.2s ease-out',
         'book-rise': 'book-rise .7s cubic-bezier(.2,.8,.2,1) both',
         blink: 'pulse2 1.6s ease-in-out infinite',
       },

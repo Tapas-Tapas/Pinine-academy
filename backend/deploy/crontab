@@ -1,5 +1,5 @@
 # crontab -u pinene deploy/crontab
 # Scheduled jobs: open/close exams, auto-submit, grade, notices, reminders, emails (each is locked and safe to re-run)
-* * * * * cd /srv/pinene/backend && set -a && . ./.env && set +a && /srv/pinene/venv/bin/python manage.py run_jobs >> /var/log/pinene/jobs.log 2>&1
+* * * * * cd /srv/pinene/app/backend && set -a && . ./.env && set +a && /srv/pinene/venv/bin/python manage.py run_jobs >> /var/log/pinene/jobs.log 2>&1
 # Daily database backup at 02:30 IST (server clock in UTC: 21:00)
-0 21 * * * /srv/pinene/backend/deploy/backup.sh >> /var/log/pinene/backup.log 2>&1
+0 21 * * * /srv/pinene/app/backend/deploy/backup.sh >> /var/log/pinene/backup.log 2>&1

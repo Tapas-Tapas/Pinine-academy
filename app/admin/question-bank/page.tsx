@@ -10,9 +10,9 @@ import { AdminQuestion } from '@/components/pa/QuestionEditor';
 import { Spinner } from '@/components/pa/Section';
 
 export default function QuestionBankPage() {
-  const { items: exams } = useList<ApiExam>('/admin/exams?page_size=100', null);
+  const { items: exams } = useList<ApiExam>('/admin/exams?page_size=100');
   const [exam, setExam] = useState('');
-  const { items: all, loading, error } = useList<AdminQuestion>(`/admin/questions${exam ? `?exam=${exam}` : ''}`, null);
+  const { items: all, loading, error } = useList<AdminQuestion>(`/admin/questions${exam ? `?exam=${exam}` : ''}`);
   const [subject, setSubject] = useState('All');
   const [q, setQ] = useState('');
 
