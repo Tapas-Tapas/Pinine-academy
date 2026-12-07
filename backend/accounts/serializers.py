@@ -64,3 +64,7 @@ class ResetConfirmSerializer(serializers.Serializer):
 
 class GoogleSerializer(serializers.Serializer):
     id_token = serializers.CharField()
+    # Only needed the first time, when the Google account has no Pinene account yet.
+    student_class = serializers.ChoiceField(choices=User.StudentClass.choices, required=False)
+    target_exam = serializers.ChoiceField(choices=User.Target.choices, required=False)
+    consent = serializers.BooleanField(required=False, default=False)

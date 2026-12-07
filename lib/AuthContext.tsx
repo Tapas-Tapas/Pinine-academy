@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import apiClient, { errorCode, errorMessage, onAccessTokenChange, refreshAccess, setAccessToken } from './apiClient';
+import apiClient, { apiError, errorCode, errorMessage, onAccessTokenChange, refreshAccess, setAccessToken } from './apiClient';
 
 /** The signed-in user, as GET /me returns it. */
 export interface User {
@@ -46,6 +46,13 @@ export interface RegisterInput {
   consent: boolean;
 }
 
+/** Asked the first time someone signs in with Google, like on the email sign-up form. */
+export interface GoogleDetails {
+  student_class: string;
+  target_exam: string;
+  consent: boolean;
+}
+
 type Result<T = {}> = { success: boolean; message?: string; code?: string } & Partial<T>;
 
 interface AuthContextType {
@@ -53,7 +60,10 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoadingAuth: boolean;
   login: (email: string, password: string) => Promise<Result<{ user: User }>>;
-  register: (data: RegisterInput) => Promise<Result<{ user: User; next: 'verify_email' | 'resend_code' }>>;
+  /** Creates the account and emails a code. Not signed in until verifyOtp(email, 'verify', code). */
+  register: (data: RegisterInput) => Promise<Result<{ next: 'verify_email' | 'resend_code' }>>;
+  /** `code: 'google_details_needed'` means a new account: ask for GoogleDetails and call again with the same credential. */
+  googleSignIn: (credential: string, details?: GoogleDetails) => Promise<Result<{ user: User; email: string; name: string }>>;
   requestOtp: (email: string, purpose: OtpPurpose) => Promise<Result>;
   verifyOtp: (email: string, purpose: 'verify' | 'login', code: string) => Promise<Result<{ user: User }>>;
   resetPassword: (email: string, code: string, newPassword: string) => Promise<Result>;
@@ -121,9 +131,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register: AuthContextType['register'] = async (data) => {
     try {
       const r = await apiClient.post('/auth/register', { ...data, email: data.email.trim() });
-      return { success: true, user: signedIn(r.data), next: r.data.next as "verify_email" | "resend_code" };
+      return { success: true, next: r.data.next as 'verify_email' | 'resend_code' };
     } catch (err) {
       return fail(err, 'Could not create the account. Check the details and try again.');
+    }
+  };
+
+  const googleSignIn: AuthContextType['googleSignIn'] = async (credential, details) => {
+    try {
+      const r = await apiClient.post('/auth/google', { id_token: credential, ...details });
+      return { success: true, user: signedIn(r.data) };
+    } catch (err) {
+      const f = apiError(err)?.fields as { email?: string; full_name?: string } | undefined;
+      return { ...fail(err, 'Google sign-in failed. Try again.'), email: f?.email, name: f?.full_name };
     }
   };
 
@@ -180,6 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoadingAuth,
         login,
         register,
+        googleSignIn,
         requestOtp,
         verifyOtp,
         resetPassword,

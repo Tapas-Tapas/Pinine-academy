@@ -39,10 +39,10 @@ class RegisterView(APIView):
         try:
             services.issue_otp(user.email, "verify")
         except AppError:
-            next_step = "resend_code"  # account exists; the student taps "Send code again"
-        resp = Response({"user": MeSerializer(user).data, "next": next_step}, status=status.HTTP_201_CREATED)
-        # Signed in straight away, but exam registration and orders wait for email verification.
-        return services.issue_tokens(resp, user)
+            next_step = "resend_code"  # account exists; the student taps "Send a new code"
+        # Not signed in yet: the account can be used only after the emailed code is entered
+        # (POST auth/otp/verify with purpose "verify", which then signs the student in).
+        return Response({"email": user.email, "next": next_step}, status=status.HTTP_201_CREATED)
 
 
 class LoginView(APIView):
@@ -53,6 +53,20 @@ class LoginView(APIView):
         ser = LoginSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         user = services.authenticate_password(ser.validated_data["email"], ser.validated_data["password"])
+        if not user.email_verified:
+            # Right password, unverified email: no session. Send a fresh code so the next step
+            # is simply "enter the code". Only reachable with the right password, so it
+            # reveals nothing about which emails have accounts.
+            try:
+                services.issue_otp(user.email, "verify")
+            except AppError:
+                pass  # a code was sent moments ago; the student can use that one
+            raise AppError(
+                "email_not_verified",
+                f"Verify your email first. We sent a 6-digit code to {user.email}.",
+                403,
+                {"email": user.email},
+            )
         return services.issue_tokens(Response({"user": MeSerializer(user).data}), user)
 
 
@@ -63,7 +77,8 @@ class GoogleLoginView(APIView):
     def post(self, request):
         ser = GoogleSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        user = services.google_user(ser.validated_data["id_token"])
+        data = dict(ser.validated_data)
+        user = services.google_user(data.pop("id_token"), data)
         return services.issue_tokens(Response({"user": MeSerializer(user).data}), user)
 
 
@@ -129,7 +144,8 @@ class RefreshView(APIView):
             raise AppError("not_signed_in", "Please sign in again.", 401)
         try:
             old = RefreshToken(raw)
-            user = User.objects.get(pk=old["user_id"], is_active=True)
+            # Unverified accounts get no session (covers anyone signed in before this rule).
+            user = User.objects.get(pk=old["user_id"], is_active=True, email_verified=True)
             old.blacklist()  # rotation: each refresh token works once
         except (TokenError, User.DoesNotExist):
             resp = Response({"error": {"code": "not_signed_in", "message": "Please sign in again."}}, status=401)

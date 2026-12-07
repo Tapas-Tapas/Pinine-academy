@@ -82,6 +82,29 @@ npm run dev
 Fill in `.env.local` (the WhatsApp number and contact details shown on the site), then open
 http://localhost:3000. Restart `npm run dev` after changing `.env.local`.
 
+### How sign-in works
+- **Email and password:** after sign-up the site emails a 6-digit code. The account cannot sign in until
+  that code is entered. If an unverified account signs in with the right password, the site sends a new
+  code and shows the code box instead. The code is asked for once; after that the password is enough.
+- **Google:** Google has already checked the email, so no code is needed.
+- **Forgot password:** a code is emailed; entering it also verifies the email.
+
+### Google sign-in (optional)
+The "Continue with Google" button appears only when a Google client ID is set.
+1. https://console.cloud.google.com → create a project (e.g. "Pinene Academy").
+2. **APIs & Services → OAuth consent screen**: user type **External**, app name, your support email.
+   Leave it in "Testing" while you develop, and add your own Gmail under **Test users**.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → type **Web application**.
+   Under **Authorised JavaScript origins** add `http://localhost` and `http://localhost:3000`
+   (later also `https://yourdomain.in` and `https://www.yourdomain.in`). No redirect URI is needed.
+4. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into both files:
+   `GOOGLE_OAUTH_CLIENT_ID=` in `backend\.env` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID=` in `.env.local`.
+   The client ID is not a secret; you don't need the client secret at all.
+5. Restart the backend and `npm run dev`.
+
+The first time someone uses Google, the site asks for their class, target exam and the privacy consent
+before it creates the account. If an account with the same email already exists, Google signs into it.
+
 ### Checks before you push
 ```powershell
 npm run typecheck
@@ -103,6 +126,7 @@ and in `backend` with the venv active: `python manage.py test tests`.
 | Contact phone, email and address | shown in the footer and on Contact. Until set, the site shows `[YOUR PHONE]` etc. | `NEXT_PUBLIC_CONTACT_*` |
 | Off-server backups: Backblaze B2, Cloudflare R2 or S3, via `rclone` | a copy of the database that survives losing the server | `BACKUP_REMOTE` |
 | UptimeRobot (free) | tells you when the site or the job runner stops | monitors `https://yourdomain/healthz?deep=1` |
+| Google sign-in (optional): an OAuth client ID with your domain added | the "Continue with Google" button | `GOOGLE_OAUTH_CLIENT_ID` (backend) **and** `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (website) |
 | Sentry (optional, free tier) | emails you about server errors | `SENTRY_DSN` |
 
 ---
@@ -152,7 +176,7 @@ sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python ma
 ```
 
 **6. Website settings.** Create `/srv/pinene/app/.env.production` with `NEXT_PUBLIC_WHATSAPP_NUMBER` and
-the `NEXT_PUBLIC_CONTACT_*` values. These are built into the pages, so rebuild after changing them.
+the `NEXT_PUBLIC_CONTACT_*` values (and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` if you use Google sign-in). These are built into the pages, so rebuild after changing them.
 
 ```bash
 # 7. Website build

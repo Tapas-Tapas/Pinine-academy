@@ -108,7 +108,12 @@ def authenticate_password(email, password):
 
 
 # ---------- Google sign-in --------------------------------------------------------
-def google_user(id_token_str):
+def google_user(id_token_str, details=None):
+    """Sign in with a Google ID token. An existing account with the same Google id or
+    email is signed in (and linked). A new account is created only when `details`
+    carries the class, target exam and consent that email sign-up also asks for;
+    otherwise `google_details_needed` tells the site to ask for them and try again."""
+    details = details or {}
     if not settings.GOOGLE_OAUTH_CLIENT_ID:
         raise AppError("google_disabled", "Google sign-in is not set up.", 503)
     from google.auth.transport import requests as g_requests
@@ -128,7 +133,22 @@ def google_user(id_token_str):
             if user:
                 user.google_sub = sub
             else:
-                user = User(email=email, google_sub=sub, full_name=info.get("name", "")[:120])
+                name = info.get("name", "")[:120]
+                if not (details.get("student_class") and details.get("target_exam") and details.get("consent")):
+                    raise AppError(
+                        "google_details_needed",
+                        "Tell us your class and exam to finish creating your account.",
+                        400,
+                        {"email": email, "full_name": name},
+                    )
+                user = User(
+                    email=email,
+                    google_sub=sub,
+                    full_name=name,
+                    student_class=details["student_class"],
+                    target_exam=details["target_exam"],
+                    parental_consent_at=timezone.now(),
+                )
                 user.set_unusable_password()
         user.email_verified = True
         user.save()
