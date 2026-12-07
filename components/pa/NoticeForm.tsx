@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Paperclip } from 'lucide-react';
+import { ImagePlus, Paperclip, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient, { listOf } from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
@@ -32,6 +32,8 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
   const [busy, setBusy] = useState<'' | 'draft' | 'publish'>('');
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const posterRef = useRef<HTMLInputElement>(null);
+  const [posterBusy, setPosterBusy] = useState(false);
   const [f, setF] = useState({
     type: notice?.type || 'general',
     title: notice?.title || '',
@@ -41,6 +43,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
     audience_value: notice?.audience_value || '',
     linked_exam: notice?.linked_exam ? String(notice.linked_exam) : '',
     attachment_url: notice?.attachment_url || '',
+    image_url: notice?.image_url || '',
     cta_label: notice?.cta_label || '',
     cta_link: notice?.cta_link || '',
     when: notice?.status === 'scheduled' ? 'later' : 'now',
@@ -51,6 +54,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
     publish_results: !!notice?.publish_results,
     notify_in_app: notice?.notify_in_app ?? true,
     notify_email: !!notice?.notify_email,
+    show_on_home: !!notice?.show_on_home,
   });
   const [exams, setExams] = useState<ApiExam[]>([]);
   const [preview, setPreview] = useState(false);
@@ -84,6 +88,19 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
     }
   };
 
+  const addPoster = async (file: File) => {
+    if (!file.type.startsWith('image/')) return toast.error('Choose a JPG, PNG or WebP image.');
+    setPosterBusy(true);
+    try {
+      const { url } = await uploadImage(file, 'notice');
+      setF((x) => ({ ...x, image_url: url }));
+    } catch (e) {
+      toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the poster.'));
+    } finally {
+      setPosterBusy(false);
+    }
+  };
+
   const save = async (publish: boolean) => {
     if (!f.title.trim()) return toast.error('Add a title.');
     if (!f.summary.trim()) return toast.error('Add a short summary.');
@@ -103,9 +120,11 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
       audience_value: f.audience === 'class' || f.audience === 'target' ? f.audience_value : '',
       linked_exam: f.linked_exam ? Number(f.linked_exam) : null,
       attachment_url: f.attachment_url.trim(),
+      image_url: f.image_url,
       cta_label: f.cta_label.trim(),
       cta_link: f.cta_link.trim(),
       ...opts,
+      show_on_home: opts.show_on_home && !!f.image_url,
       publish_results: opts.publish_results && !!f.linked_exam,
     };
     try {
@@ -127,15 +146,15 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
   const { day, month } = dayMonth(f.when === 'later' ? new Date(f.publish_at).toISOString() : new Date().toISOString());
 
   const actions = published ? (
-    <button onClick={() => save(false)} disabled={!!busy || uploading} className="btn btn-teal">
+    <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="btn btn-teal">
       {busy ? 'Saving…' : 'Save changes'}
     </button>
   ) : (
     <>
-      <button onClick={() => save(false)} disabled={!!busy || uploading} className="btn btn-ghost">
+      <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="btn btn-ghost">
         {busy === 'draft' ? 'Saving…' : 'Save as draft'}
       </button>
-      <button onClick={() => save(true)} disabled={!!busy || uploading} className="btn btn-teal">
+      <button onClick={() => save(true)} disabled={!!busy || uploading || posterBusy} className="btn btn-teal">
         {busy === 'publish' ? 'Publishing…' : f.when === 'later' ? 'Schedule notice' : 'Publish now'}
       </button>
     </>
@@ -183,6 +202,70 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                 {preview ? 'Hide preview' : 'Preview the full notice'}
               </button>
             </div>
+          </FormCard>
+
+          <FormCard title="Poster image">
+            <input
+              ref={posterRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) addPoster(file);
+              }}
+            />
+            {f.image_url ? (
+              <div className="grid gap-4 sm:grid-cols-[220px_1fr] sm:items-start">
+                <div className="overflow-hidden rounded-xl border border-line bg-paper-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={f.image_url} alt="Poster preview" className="aspect-[16/9] w-full object-contain" />
+                </div>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-ghost" disabled={posterBusy} onClick={() => posterRef.current?.click()}>
+                      <ImagePlus className="h-4 w-4" /> {posterBusy ? 'Uploading…' : 'Replace'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost text-live"
+                      onClick={() => {
+                        setF((x) => ({ ...x, image_url: '' }));
+                        setOpts((o) => ({ ...o, show_on_home: false }));
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" /> Remove
+                    </button>
+                  </div>
+                  <Check label="Show this poster on the home page" checked={opts.show_on_home} onChange={(v) => setOpts({ ...opts, show_on_home: v })} />
+                  <p className="ml-7 text-[12px] text-slate">
+                    {opts.show_on_home
+                      ? f.audience === 'public'
+                        ? 'It appears under the next live test once published. If several notices have this ticked, the newest one shows.'
+                        : 'Only students in this notice’s audience will see it on the home page. Choose “Everyone” for all visitors.'
+                      : 'Without this, the poster shows only at the top of the notice.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={posterBusy}
+                onClick={() => posterRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) addPoster(file);
+                }}
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-line bg-paper px-4 py-7 text-center hover:border-teal"
+              >
+                <ImagePlus className="h-6 w-6 text-teal" />
+                <span className="text-sm font-semibold">{posterBusy ? 'Uploading…' : 'Add a poster (optional)'}</span>
+                <span className="text-[12px] text-slate">JPG, PNG or WebP. A wide 16:9 image, such as 1600 × 900, fits best.</span>
+              </button>
+            )}
           </FormCard>
 
           <FormCard title="Exam, file and button">

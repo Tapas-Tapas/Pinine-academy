@@ -2,7 +2,7 @@ import apiClient from './apiClient';
 
 /** Upload an image straight to Cloudinary with a short-lived signature from the backend.
  * Returns the hosted URL and public id. Throws with a readable message on failure. */
-export async function uploadImage(file: File, kind: 'cover' | 'notice' | 'question'): Promise<{ url: string; public_id: string }> {
+export async function uploadImage(file: File, kind: 'cover' | 'notice' | 'question' | 'topper'): Promise<{ url: string; public_id: string }> {
   const { data: s } = await apiClient.post('/admin/uploads/sign', { kind });
   if (file.size > s.max_bytes) throw new Error(`The file is larger than ${Math.round(s.max_bytes / 1048576)} MB.`);
   const fd = new FormData();

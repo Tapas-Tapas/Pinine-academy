@@ -6,7 +6,7 @@ from rest_framework.routers import SimpleRouter
 from accounts.views import MeView
 from books.views import BookViewSet
 from core import admin_api
-from core.views import ContactView, healthz, home_stats
+from core.views import ContactView, healthz, home_stats, toppers_list
 from exams.views import ExamViewSet
 from notices.views import NoticeViewSet, NotificationReadView, NotificationsView
 from orders.views import OrderViewSet
@@ -35,6 +35,7 @@ adm.register("books", admin_api.BookAdminViewSet, basename="admin-books")
 adm.register("chapters", admin_api.ChapterAdminViewSet, basename="admin-chapters")
 adm.register("orders", admin_api.OrderAdminViewSet, basename="admin-orders")
 adm.register("contact-messages", admin_api.ContactAdminViewSet, basename="admin-contact")
+adm.register("weekly-toppers", admin_api.WeeklyToppersAdminViewSet, basename="admin-weekly-toppers")
 
 admin_urls = [
     path("dashboard", admin_api.DashboardView.as_view()),
@@ -50,6 +51,7 @@ api_v1 = [
     path("me", MeView.as_view()),
     path("contact", ContactView.as_view()),
     path("home-stats", home_stats),
+    path("weekly-toppers", toppers_list),
     path("notifications", NotificationsView.as_view()),
     path("notifications/read-all", NotificationReadView.as_view()),
     path("notifications/<int:pk>/read", NotificationReadView.as_view()),

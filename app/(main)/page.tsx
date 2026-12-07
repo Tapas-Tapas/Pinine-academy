@@ -8,8 +8,9 @@ import { BookShelf } from '@/components/pa/BookShelf';
 import { Countdown, ExamBadge, ExamCard, useExamAction } from '@/components/pa/exam';
 import { Kicker } from '@/components/pa/Section';
 import { StatsBand } from '@/components/pa/StatsBand';
-import { useBooks, useExams, useHomeStats, useNotices, usePYQs } from '@/lib/data';
-import { Exam, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
+import { PublicWeek, STREAMS, TopperAvatar, sundayLabel } from '@/components/pa/toppers';
+import { useBooks, useExams, useHomeNotice, useHomeStats, useNotices, usePYQs, useWeeklyToppers } from '@/lib/data';
+import { Exam, Notice, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
 import { cn } from '@/lib/utils';
 
 const PREPARING = ['JEE Main', 'JEE Advanced', 'NEET', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
@@ -19,7 +20,9 @@ export default function HomePage() {
   const { items: pyqs } = usePYQs();
   const { items: books } = useBooks();
   const { items: notices } = useNotices();
+  const { notice: poster } = useHomeNotice();
   const { items: stats, loading: statsLoading } = useHomeStats();
+  const { latest: topWeek, loading: toppersLoading } = useWeeklyToppers();
   const action = useExamAction();
   const [prep, setPrep] = useState('JEE Main');
   const [tab, setTab] = useState<'live' | 'pyq' | 'done'>('live');
@@ -78,11 +81,15 @@ export default function HomePage() {
 
         <div className="relative">
           {featured && <FeaturedTest exam={featured} onRegister={() => action.go(featured)} label={action.label(featured)} />}
-          <div className="mt-6 hidden items-end justify-center gap-3 md:flex" aria-hidden>
-            <HeroBook title="Mastering Physics" tone="ink" label="Pinene · Class 11" delay={0} />
-            <HeroBook title="Ace Biology" tone="teal" label="Pinene · NEET" delay={120} tall />
-            <HeroBook title="JEE Maths" tone="mustard" label="Pinene · JEE" delay={240} />
-          </div>
+          {poster ? (
+            <NoticePoster notice={poster} className={featured ? 'mt-4' : ''} />
+          ) : (
+            <div className="mt-6 hidden items-end justify-center gap-3 md:flex" aria-hidden>
+              <HeroBook title="Mastering Physics" tone="ink" label="Pinene · Class 11" delay={0} />
+              <HeroBook title="Ace Biology" tone="teal" label="Pinene · NEET" delay={120} tall />
+              <HeroBook title="JEE Maths" tone="mustard" label="Pinene · JEE" delay={240} />
+            </div>
+          )}
         </div>
       </section>
 
@@ -204,7 +211,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------------- Notices + toppers ---------------- */}
-      <section className="container grid gap-5 pb-16 md:grid-cols-2 md:pb-24">
+      <section className={cn('container grid gap-5 pb-16 md:pb-24', (toppersLoading || topWeek) && 'md:grid-cols-2')}>
         <div className="pa-card p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">Notice board</h2>
@@ -231,29 +238,47 @@ export default function HomePage() {
             })}
           </ul>
         </div>
-        <div className="rounded-2xl bg-ink p-6 text-white">
-          <h2 className="font-display text-xl font-bold text-white">Our toppers</h2>
-          <p className="mt-1 text-sm text-white/60">Real students, real ranks, with photos and written permission.</p>
-          <ul className="mt-5 space-y-3">
-            {[
-              ['A', 'JEE Main [YEAR]'],
-              ['B', 'NEET [YEAR]'],
-              ['C', 'CBSE Class 12 [YEAR]'],
-            ].map(([i, exam]) => (
-              <li key={i} className="flex items-center gap-3 rounded-xl bg-white/5 p-3.5">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-sm font-semibold">{i}</span>
-                <span className="flex-1">
-                  <span className="block text-sm font-semibold">[STUDENT NAME]</span>
-                  <span className="text-[12px] text-white/55">{exam}</span>
-                </span>
-                <span className="font-display font-semibold text-mustard">[RANK]</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {(toppersLoading || topWeek) && <ToppersCard week={topWeek} loading={toppersLoading} />}
       </section>
       {action.dialog}
     </>
+  );
+}
+
+/** The two 1st places (JEE and NEET) from the latest published Sunday test. */
+function ToppersCard({ week, loading }: { week: PublicWeek | null; loading: boolean }) {
+  return (
+    <div className="flex flex-col rounded-2xl bg-ink p-6 text-white">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-white">Sunday test toppers</h2>
+          <p className="mt-1 text-sm text-white/60">{week ? `Test on ${sundayLabel(week.test_date, false)}` : 'This week\u2019s 1st places'}</p>
+        </div>
+        <Link href="/toppers" className="shrink-0 text-sm font-semibold text-brand-light">
+          See the top 3 →
+        </Link>
+      </div>
+      <ul className="mt-5 grid flex-1 gap-3 sm:grid-cols-2" aria-busy={loading || undefined}>
+        {loading || !week
+          ? [0, 1].map((i) => <li key={i} className="h-[148px] animate-pulse rounded-xl bg-white/5 motion-reduce:animate-none" />)
+          : STREAMS.map((s) => {
+              const t = week[s.key].find((x) => x.place === 1);
+              return (
+                <li key={s.key} className="flex flex-col items-center rounded-xl bg-white/5 px-3 py-5 text-center">
+                  {t ? (
+                    <>
+                      <TopperAvatar name={t.name} photo={t.photo_url} size={72} className="ring-4 ring-mustard" />
+                      <p className="mt-3 w-full break-words font-semibold leading-tight">{t.name}</p>
+                    </>
+                  ) : (
+                    <p className="my-auto text-sm text-white/55">No topper this week</p>
+                  )}
+                  <p className="mt-1 text-[13px] text-white/60">{s.label} 1st place</p>
+                </li>
+              );
+            })}
+      </ul>
+    </div>
   );
 }
 
@@ -282,6 +307,27 @@ function FeaturedTest({ exam, onRegister, label }: { exam: Exam; onRegister: () 
         {label === 'Register' ? 'Register for this test' : label}
       </button>
     </div>
+  );
+}
+
+/** The poster an admin chose for the home page, from a published notice. */
+function NoticePoster({ notice, className }: { notice: Notice; className?: string }) {
+  const t = noticeType(notice.category);
+  return (
+    <Link
+      href={`/notices/${notice.id}`}
+      className={cn('pa-card group block overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal', className)}
+    >
+      <div className="bg-paper-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={notice.image_url} alt={notice.title} className="aspect-[16/9] w-full object-contain" loading="eager" />
+      </div>
+      <div className="flex items-center gap-3 border-t border-line px-4 py-3">
+        <span className={cn('tag shrink-0', t.cls)}>{t.label}</span>
+        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{notice.title}</span>
+        <span className="shrink-0 text-[13px] font-semibold text-teal group-hover:underline">Read notice</span>
+      </div>
+    </Link>
   );
 }
 

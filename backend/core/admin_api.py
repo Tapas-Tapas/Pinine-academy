@@ -30,8 +30,8 @@ from orders.views import OrderSerializer
 
 from .audit import audit
 from .exceptions import AppError
-from . import home_stats
-from .models import AuditLog, ContactMessage, HomeStat
+from . import home_stats, toppers
+from .models import AuditLog, ContactMessage, HomeStat, ToppersWeek, WeeklyTopper
 from .permissions import IsAdminRole
 
 User = get_user_model()
@@ -402,6 +402,13 @@ class NoticeAdminSerializer(serializers.ModelSerializer):
         exclude = ["created_by", "fanned_out_at"]
         read_only_fields = ["status", "published_at", "last_error"]
 
+    def validate(self, data):
+        image = data.get("image_url", getattr(self.instance, "image_url", ""))
+        home = data.get("show_on_home", getattr(self.instance, "show_on_home", False))
+        if home and not image:
+            raise serializers.ValidationError({"show_on_home": "Add a poster image to show this notice on the home page."})
+        return data
+
 
 class NoticeAdminViewSet(AuditedModelViewSet):
     serializer_class = NoticeAdminSerializer
@@ -473,7 +480,7 @@ class UploadSignView(APIView):
     """Short-lived signature so the browser uploads straight to Cloudinary."""
 
     permission_classes = [IsAdminRole]
-    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions"}
+    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions", "topper": "pinene/toppers"}
 
     def post(self, request):
         kind = request.data.get("kind")
@@ -602,6 +609,159 @@ class HomeStatsAdminView(APIView):
                 audit(request.user, "home_stat.update", s, before=before, after=after)
         home_stats.clear_cache()
         return Response(self._payload())
+
+
+# ---------- weekly toppers ---------------------------------------------------------
+class WeeklyTopperSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(max_length=60, trim_whitespace=True)
+
+    class Meta:
+        model = WeeklyTopper
+        fields = ["stream", "place", "student_name", "photo_public_id", "photo_url"]
+        extra_kwargs = {"place": {"min_value": 1, "max_value": 3}}
+        validators = []  # the week is set by the view; duplicates are checked there
+
+    def validate(self, attrs):
+        if bool(attrs.get("photo_public_id")) != bool(attrs.get("photo_url")):
+            raise serializers.ValidationError({"photo_url": "The photo didn't finish uploading. Upload it again."})
+        return attrs
+
+
+class ToppersWeekSerializer(serializers.ModelSerializer):
+    toppers = WeeklyTopperSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ToppersWeek
+        fields = ["id", "test_date", "status", "permission_confirmed", "created_at", "updated_at", "toppers"]
+        read_only_fields = ["status", "permission_confirmed", "created_at", "updated_at"]
+
+    def validate_test_date(self, d):
+        if d.weekday() != 6:
+            raise serializers.ValidationError("Choose a Sunday, the day the weekly test is held.")
+        if d > timezone.localdate():
+            raise serializers.ValidationError("That Sunday hasn't happened yet.")
+        qs = ToppersWeek.objects.filter(test_date=d)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("That Sunday already has toppers. Open it from the list instead.")
+        return d
+
+
+def _week_snapshot(w):
+    return {"test_date": w.test_date.isoformat(), "status": w.status,
+            "toppers": [f"{t.stream}{t.place}:{t.student_name}" for t in w.toppers.all()]}
+
+
+class WeeklyToppersAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+                                mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Sunday test toppers: up to 3 for JEE and 3 for NEET per week. Saving sends the whole
+    week (every place) with the updated_at it started from; a mismatch is a 409."""
+
+    permission_classes = [IsAdminRole]
+    serializer_class = ToppersWeekSerializer
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        return ToppersWeek.objects.prefetch_related("toppers").order_by("-test_date")[:60]
+
+    def _locked(self, pk):
+        w = ToppersWeek.objects.select_for_update().filter(pk=pk).first()
+        if w is None:
+            raise AppError("not_found", "This week no longer exists. Reload the list.", 404)
+        return w
+
+    def _fresh(self, w):
+        return self.get_serializer(ToppersWeek.objects.prefetch_related("toppers").get(pk=w.pk)).data
+
+    def perform_create(self, ser):
+        with transaction.atomic():
+            w = ser.save(created_by=self.request.user)
+            audit(self.request.user, "toppers_week.create", w, after=_week_snapshot(w))
+        toppers.clear_cache()
+
+    def partial_update(self, request, pk=None):
+        try:
+            started_from = serializers.DateTimeField().to_internal_value(request.data.get("updated_at") or "")
+        except serializers.ValidationError:
+            raise AppError("edit_token_missing", "Reload the week and try again.")
+        rows = WeeklyTopperSerializer(data=request.data.get("toppers", []), many=True)
+        rows.is_valid(raise_exception=True)
+        seen = set()
+        for r in rows.validated_data:
+            key = (r["stream"], r["place"])
+            if key in seen:
+                raise AppError("duplicate_place", "Each place can have only one student.")
+            seen.add(key)
+
+        with transaction.atomic():
+            w = self._locked(pk)
+            if started_from != w.updated_at:
+                raise AppError("stale_edit", "Someone else changed this week. Reload it and make your change again.", 409)
+            if "test_date" in request.data:
+                ser = self.get_serializer(w, data={"test_date": request.data["test_date"]}, partial=True)
+                ser.is_valid(raise_exception=True)
+                w.test_date = ser.validated_data["test_date"]
+            if w.status == ToppersWeek.Status.PUBLISHED and not rows.validated_data:
+                raise AppError("empty_published", "A week on the site needs at least one student. Unpublish it first.")
+            before = _week_snapshot(w)
+            old_photos = set(w.toppers.exclude(photo_public_id="").values_list("photo_public_id", flat=True))
+            w.toppers.all().delete()
+            WeeklyTopper.objects.bulk_create([WeeklyTopper(week=w, **r) for r in rows.validated_data])
+            w.save()  # bumps updated_at
+            audit(request.user, "toppers_week.update", w, before=before, after=_week_snapshot(w))
+            gone = old_photos - {r.get("photo_public_id") for r in rows.validated_data}
+            for pid in gone:
+                transaction.on_commit(lambda pid=pid: toppers.destroy_photo(pid))
+        toppers.clear_cache()
+        return Response(self._fresh(w))
+
+    def update(self, request, *args, **kwargs):
+        return self.partial_update(request, pk=kwargs.get("pk"))
+
+    @action(detail=True, methods=["post"])
+    def publish(self, request, pk=None):
+        with transaction.atomic():
+            w = self._locked(pk)
+            if w.status != ToppersWeek.Status.PUBLISHED:
+                if request.data.get("permission_confirmed") is not True:
+                    raise AppError("permission_required", "Confirm that these students or their parents agreed to be shown.")
+                if not w.toppers.exists():
+                    raise AppError("no_toppers", "Add at least one student before publishing.")
+                w.permission_confirmed = True
+                w.status = ToppersWeek.Status.PUBLISHED
+                w.save(update_fields=["permission_confirmed", "status", "updated_at"])
+                audit(request.user, "toppers_week.publish", w)
+        toppers.clear_cache()
+        return Response(self._fresh(w))
+
+    @action(detail=True, methods=["post"])
+    def unpublish(self, request, pk=None):
+        with transaction.atomic():
+            w = self._locked(pk)
+            if w.status != ToppersWeek.Status.DRAFT:
+                w.status = ToppersWeek.Status.DRAFT
+                w.save(update_fields=["status", "updated_at"])
+                audit(request.user, "toppers_week.unpublish", w)
+        toppers.clear_cache()
+        return Response(self._fresh(w))
+
+    def destroy(self, request, pk=None):
+        with transaction.atomic():
+            w = self._locked(pk)
+            photos = list(w.toppers.exclude(photo_public_id="").values_list("photo_public_id", flat=True))
+            # Keep the audit row free of the students' names.
+            audit(request.user, "toppers_week.delete", w, before={"test_date": w.test_date.isoformat(),
+                                                                  "students": w.toppers.count(), "status": w.status})
+            w.delete()
+            for pid in photos:
+                transaction.on_commit(lambda pid=pid: toppers.destroy_photo(pid))
+        toppers.clear_cache()
+        toppers.log.info("toppers_week.deleted", extra={"week_id": pk, "actor_id": request.user.pk, "photos": len(photos)})
+        return Response(status=204)
+
+
 
 
 class AuditLogView(APIView):

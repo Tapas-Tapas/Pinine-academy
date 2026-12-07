@@ -12,7 +12,7 @@ class NoticeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notice
         fields = [
-            "id", "type", "title", "summary", "body", "attachment_url", "cta_label", "cta_link",
+            "id", "type", "title", "summary", "body", "attachment_url", "image_url", "show_on_home", "cta_label", "cta_link",
             "pinned", "published_at", "linked_exam_id",
         ]
 
@@ -22,11 +22,15 @@ class NoticeViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = [AllowAny]
     serializer_class = NoticeSerializer
-    filterset_fields = ["type"]
+    filterset_fields = ["type", "show_on_home"]
     search_fields = ["title", "summary"]
 
     def get_queryset(self):
-        return services.visible_notices(self.request.user).order_by("-pinned", "-published_at")
+        qs = services.visible_notices(self.request.user)
+        if self.request.query_params.get("show_on_home") in ("true", "1", "True"):
+            # The home page shows the newest poster, pinned or not.
+            return qs.order_by("-published_at")
+        return qs.order_by("-pinned", "-published_at")
 
 
 class NotificationSerializer(serializers.ModelSerializer):
