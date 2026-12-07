@@ -412,6 +412,8 @@ export interface Notice {
   expiry_date?: string | null;
   pinned?: boolean;
   attachment_url?: string;
+  image_url?: string;
+  show_on_home?: boolean;
   cta_label?: string;
   cta_link?: string;
   linked_exam_id?: number | null;
@@ -425,6 +427,8 @@ export interface ApiNotice {
   summary: string;
   body: string;
   attachment_url: string;
+  image_url?: string;
+  show_on_home?: boolean;
   cta_label: string;
   cta_link: string;
   pinned: boolean;
@@ -452,6 +456,8 @@ export function fromApiNotice(n: ApiNotice): Notice {
     status: n.status,
     pinned: n.pinned,
     attachment_url: n.attachment_url || undefined,
+    image_url: n.image_url || undefined,
+    show_on_home: !!n.show_on_home,
     cta_label: n.cta_label || undefined,
     cta_link: n.cta_link || undefined,
     linked_exam_id: n.linked_exam_id ?? n.linked_exam ?? null,

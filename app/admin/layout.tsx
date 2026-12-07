@@ -24,6 +24,7 @@ const NAV: { href: string; label: string; count?: keyof Counts }[] = [
   { href: '/admin/orders', label: 'Orders', count: 'orders' },
   { href: '/admin/messages', label: 'Messages', count: 'messages' },
   { href: '/admin/notifications', label: 'Email & activity', count: 'activity' },
+  { href: '/admin/toppers', label: 'Weekly toppers' },
   { href: '/admin/home-numbers', label: 'Home page numbers' },
 ];
 

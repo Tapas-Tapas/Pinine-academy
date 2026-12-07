@@ -72,8 +72,35 @@ export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'prac
 export const useNotices = (type?: string) =>
   useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice);
 
+/** The newest published notice an admin chose to show on the home page (it always has a poster). */
+export const useHomeNotice = () => {
+  const r = useList<Notice, ApiNotice>(`/notices${qs({ show_on_home: 'true', page_size: 1 })}`, fromApiNotice);
+  return { notice: r.items[0], loading: r.loading };
+};
+
 /** Numbers for the home page band (only the ones that should show). */
 export const useHomeStats = () => useList<{ key: string; value: string; label: string }>('/home-stats');
+
+/** Sunday test toppers: the latest published week and a few before it. */
+export function useWeeklyToppers() {
+  const [data, setData] = useState<import('@/components/pa/toppers').WeeklyToppers>({ latest: null, previous: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<any>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    apiClient
+      .get('/weekly-toppers')
+      .then((res) => alive && (setData({ latest: res.data?.latest ?? null, previous: res.data?.previous ?? [] }), setError(null)))
+      .catch((e) => alive && setError(e))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
+  return { ...data, loading, error, reload: () => setTick((t) => t + 1) };
+}
 
 /** The signed-in student's own orders. */
 export const useMyOrders = (enabled = true) => useList<Order>(enabled ? `/orders${qs({ page_size: 100 })}` : null);

@@ -42,7 +42,14 @@ export default function NoticeDetailPage() {
         <ChevronLeft className="h-4 w-4" /> Notice board
       </Link>
       {n ? (
-        <article className="pa-card mt-4 p-6 md:p-8">
+        <article className="pa-card mt-4 overflow-hidden">
+          {n.image_url && (
+            <a href={n.image_url} target="_blank" rel="noreferrer" className="block border-b border-line bg-paper-2" aria-label="Open the full poster">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={n.image_url} alt="" className="max-h-[70vh] w-full object-contain" />
+            </a>
+          )}
+          <div className="p-6 md:p-8">
           <div className="flex items-center gap-3 text-[13px] text-slate">
             <span className={cn('tag', noticeType(n.category).cls)}>{noticeType(n.category).label}</span>
             {new Date(n.publish_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -64,6 +71,7 @@ export default function NoticeDetailPage() {
               )}
             </div>
           )}
+          </div>
         </article>
       ) : (
         <div className="pa-card mt-4 p-10 text-center">

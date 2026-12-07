@@ -30,6 +30,8 @@ class Notice(models.Model):
     audience_value = models.CharField(max_length=20, blank=True, help_text="Class (9–12) or target (jee/neet)")
     linked_exam = models.ForeignKey("exams.Exam", null=True, blank=True, on_delete=models.SET_NULL, related_name="notices")
     attachment_url = models.URLField(max_length=500, blank=True)
+    image_url = models.URLField(max_length=500, blank=True, help_text="Poster shown at the top of the notice")
+    show_on_home = models.BooleanField(default=False, help_text="Show the poster on the home page")
     cta_label = models.CharField(max_length=40, blank=True)
     cta_link = models.CharField(max_length=200, blank=True)
     pinned = models.BooleanField(default=False)
@@ -57,6 +59,7 @@ class Notice(models.Model):
             models.CheckConstraint(
                 condition=~Q(status="scheduled", publish_at__isnull=True), name="notice_scheduled_needs_time"
             ),
+            models.CheckConstraint(condition=~Q(show_on_home=True, image_url=""), name="notice_home_needs_image"),
         ]
 
     def __str__(self):

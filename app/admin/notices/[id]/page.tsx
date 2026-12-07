@@ -59,6 +59,7 @@ export default function AdminNoticeDetail() {
             <span className={cn('tag', t.cls)}>{t.label}</span>
             <StatusPill status={n.status} />
             {n.pinned && <span className="tag bg-live-soft text-live">Pinned</span>}
+            {n.show_on_home && <span className="tag bg-mustard-soft text-mustard-dark">On the home page</span>}
           </span>
         }
       >
@@ -86,7 +87,12 @@ export default function AdminNoticeDetail() {
             </div>
           ))}
         </dl>
-        <article className="pa-card p-6">
+        <article className="pa-card overflow-hidden">
+          {n.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={n.image_url} alt="Poster" className="max-h-[360px] w-full border-b border-line bg-paper-2 object-contain" />
+          )}
+          <div className="p-6">
           <p className="font-semibold">{n.summary}</p>
           <div className="mt-3 max-w-[70ch] leading-relaxed">
             <MathText>{n.body}</MathText>
@@ -101,6 +107,7 @@ export default function AdminNoticeDetail() {
               {n.cta_label && <span className="btn btn-teal btn-sm pointer-events-none">{n.cta_label}</span>}
             </div>
           )}
+          </div>
         </article>
         <button onClick={() => setDel(true)} className="text-sm font-semibold text-live">
           Delete this notice

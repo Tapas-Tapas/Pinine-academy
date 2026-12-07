@@ -72,3 +72,11 @@ def home_stats(request):
     from .home_stats import public_stats
 
     return Response({"items": public_stats()})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def toppers_list(request):
+    from .toppers import public_toppers
+
+    return Response(public_toppers())

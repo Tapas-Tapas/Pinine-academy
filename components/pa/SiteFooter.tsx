@@ -9,6 +9,7 @@ const COLS = [
       { href: '/examinations', label: 'Mock tests & PYQ papers' },
       { href: '/books', label: 'Books' },
       { href: '/notices', label: 'Notices' },
+      { href: '/toppers', label: 'Sunday test toppers' },
       { href: '/sign-in', label: 'Student login' },
       { href: '/sign-in?as=admin', label: 'Admin login' },
     ],

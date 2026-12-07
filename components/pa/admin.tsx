@@ -137,6 +137,11 @@ const ACTION_WORDS: Record<string, string> = {
   'question.update': 'Question edited',
   'question.delete': 'Question deleted',
   'home_stat.update': 'Home page number changed',
+  'toppers_week.create': 'Toppers week added',
+  'toppers_week.update': 'Weekly toppers edited',
+  'toppers_week.publish': 'Weekly toppers published',
+  'toppers_week.unpublish': 'Weekly toppers unpublished',
+  'toppers_week.delete': 'Toppers week deleted',
 };
 
 export const activityText = (a: { action: string; target_type?: string; target_id?: string }) =>

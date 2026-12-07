@@ -97,3 +97,63 @@ class HomeStat(models.Model):
 
     def __str__(self):
         return self.label
+
+
+
+class ToppersWeek(models.Model):
+    """The Sunday test's toppers: up to 3 for JEE and 3 for NEET, chosen by an admin.
+    Visitors see a week only once it is published, which needs the admin to confirm
+    that the students (or their parents) agreed to be shown."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
+    test_date = models.DateField(unique=True, help_text="The Sunday the test was held")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    permission_confirmed = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-test_date"]
+        indexes = [models.Index(fields=["status", "-test_date"])]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=["draft", "published"]), name="week_status_valid"),
+            models.CheckConstraint(
+                condition=~models.Q(status="published") | models.Q(permission_confirmed=True), name="week_published_needs_permission"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Toppers {self.test_date}"
+
+
+class WeeklyTopper(models.Model):
+    class Stream(models.TextChoices):
+        JEE = "jee", "JEE"
+        NEET = "neet", "NEET"
+
+    week = models.ForeignKey(ToppersWeek, on_delete=models.CASCADE, related_name="toppers")
+    stream = models.CharField(max_length=4, choices=Stream.choices)
+    place = models.PositiveSmallIntegerField()
+    student_name = models.CharField(max_length=60)
+    photo_public_id = models.CharField(max_length=200, blank=True)
+    photo_url = models.URLField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["stream", "place"]
+        constraints = [
+            models.UniqueConstraint(fields=["week", "stream", "place"], name="weekly_topper_one_per_place"),
+            models.CheckConstraint(condition=models.Q(place__gte=1, place__lte=3), name="weekly_topper_place_1_to_3"),
+            models.CheckConstraint(condition=models.Q(stream__in=["jee", "neet"]), name="weekly_topper_stream_valid"),
+            models.CheckConstraint(condition=~models.Q(student_name=""), name="weekly_topper_has_name"),
+            models.CheckConstraint(
+                condition=(models.Q(photo_public_id="") & models.Q(photo_url="")) | (~models.Q(photo_public_id="") & ~models.Q(photo_url="")),
+                name="weekly_topper_photo_complete",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_stream_display()} #{self.place} {self.student_name}"
