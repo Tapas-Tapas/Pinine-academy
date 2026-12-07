@@ -7,16 +7,17 @@ import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { STUDENT_CLASSES, TARGET_EXAMS, useAuth } from '@/lib/AuthContext';
 import { BookCover } from './BookCover';
+import { GOOGLE_CLIENT_ID, GoogleButton, SHOW_GOOGLE } from './GoogleButton';
 import { Logo } from './Logo';
 import { isAdminUser } from './SiteHeader';
 
-type Step = 'form' | 'otp-login' | 'otp-login-code' | 'reset' | 'reset-code' | 'verify';
+type Step = 'form' | 'otp-login' | 'otp-login-code' | 'reset' | 'reset-code' | 'verify' | 'google-details';
 
 export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get('next');
-  const { user, login, register, requestOtp, verifyOtp, resetPassword } = useAuth();
+  const { user, login, register, googleSignIn, requestOtp, verifyOtp, resetPassword } = useAuth();
   const [step, setStep] = useState<Step>(params.get('step') === 'verify' ? 'verify' : 'form');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
@@ -24,6 +25,8 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [f, setF] = useState({
     email: '', password: '', name: '', whatsapp: '', student_class: '12', target_exam: 'jee', consent: false, code: '', newPassword: '',
   });
+  // A new Google user: the ID token is kept for one more try once they've added their class and exam.
+  const [google, setGoogle] = useState<{ credential: string; email: string; name: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
 
@@ -53,6 +56,10 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     if (!f.email.trim() || !f.password) return setError('Enter your email and your password.');
     run(async () => {
       const r = await login(f.email, f.password);
+      if (r.code === 'email_not_verified') {
+        toast.message('Verify your email to sign in', { description: `We sent a 6-digit code to ${f.email.trim()}.` });
+        return go('verify');
+      }
       if (!r.success) return setError(r.message);
       toast.success('Signed in');
       goAfter(r.user);
@@ -71,8 +78,48 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         target_exam: f.target_exam, whatsapp: f.whatsapp.trim(), consent: f.consent,
       });
       if (!r.success) return setError(r.message);
-      toast.success('Account created', { description: `We sent a 6-digit code to ${f.email.trim()}.` });
+      toast.success('Account created', {
+        description:
+          r.next === 'resend_code'
+            ? 'Tap "Send a new code" to get your 6-digit code.'
+            : `We sent a 6-digit code to ${f.email.trim()}.`,
+      });
       go('verify');
+    });
+  };
+
+  const onGoogle = (credential: string) =>
+    run(async () => {
+      const r = await googleSignIn(credential);
+      if (r.success) {
+        toast.success('Signed in');
+        return goAfter(r.user);
+      }
+      if (r.code === 'google_details_needed') {
+        setGoogle({ credential, email: r.email || '', name: r.name || '' });
+        setF((x) => ({ ...x, consent: false }));
+        return go('google-details');
+      }
+      setError(r.message);
+    });
+
+  const onGoogleDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!google) return go('form');
+    if (!f.consent) return setError('Tick the box to accept the privacy policy.');
+    run(async () => {
+      const r = await googleSignIn(google.credential, { student_class: f.student_class, target_exam: f.target_exam, consent: true });
+      if (r.success) {
+        toast.success('Account created');
+        return goAfter(r.user);
+      }
+      if (r.code === 'google_invalid') {
+        // Google's sign-in token lasts about an hour.
+        setGoogle(null);
+        go('form');
+        return setError('Your Google sign-in expired. Press "Continue with Google" again.');
+      }
+      setError(r.message);
     });
   };
 
@@ -117,6 +164,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     reset: 'Reset your password',
     'reset-code': 'Choose a new password',
     verify: 'Verify your email',
+    'google-details': 'Finish creating your account',
   };
 
   const emailField = (
@@ -140,6 +188,53 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <span className="field-hint">Sent to {f.email.trim() || 'your email'}. It expires in 10 minutes.</span>
     </label>
   );
+  const classFields = (
+    <div className="grid grid-cols-2 gap-3">
+      <label className="block">
+        <span className="field-label">Class</span>
+        <select className="field" value={f.student_class} onChange={set('student_class')}>
+          {STUDENT_CLASSES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="field-label">Preparing for</span>
+        <select className="field" value={f.target_exam} onChange={set('target_exam')}>
+          {TARGET_EXAMS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.short}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+  const consentField = (
+    <label className="flex items-start gap-2.5 text-[13px] text-slate">
+      <input type="checkbox" className="check mt-0.5" checked={f.consent} onChange={set('consent')} />
+      <span>
+        I accept the <Link href="/contact#privacy" className="underline">privacy policy</Link>. If I am under 18, a parent or guardian agrees too.
+      </span>
+    </label>
+  );
+  const googleBlock = SHOW_GOOGLE ? (
+    <div className="mb-5 space-y-4">
+      <div>
+        <GoogleButton text={mode === 'sign-up' ? 'signup_with' : 'continue_with'} onCredential={onGoogle} onError={setError} />
+        {mode === 'sign-up' && GOOGLE_CLIENT_ID && (
+          <p className="mt-2 text-center text-xs text-slate">Quickest way in: no password to remember and no email code.</p>
+        )}
+      </div>
+      <div className="flex items-center gap-3 text-[12px] text-slate">
+        <span className="h-px flex-1 bg-line" />
+        or use your email
+        <span className="h-px flex-1 bg-line" />
+      </div>
+    </div>
+  ) : null;
   const back = (to: Step, label = 'Back') => (
     <button type="button" onClick={() => go(to)} className="text-[13px] font-semibold text-teal">
       {label}
@@ -185,7 +280,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           <h2 className="mt-7 font-display text-2xl font-bold">{heading[step]}</h2>
           {step === 'verify' && (
             <p className="mt-1.5 text-sm text-slate">
-              You need a verified email to register for exams and to order books.
+              Enter the code we emailed you. You can sign in once your email is verified.
             </p>
           )}
 
@@ -196,6 +291,8 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           )}
 
           <div className="mt-5">
+            {step === 'form' && googleBlock}
+
             {step === 'form' && mode === 'sign-in' && (
               <form onSubmit={onSignIn} className="space-y-4" noValidate>
                 {emailField}
@@ -226,35 +323,9 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   <input className="field" inputMode="tel" autoComplete="tel" placeholder="98XXXXXXXX" value={f.whatsapp} onChange={set('whatsapp')} />
                   <span className="field-hint">For order updates and exam reminders.</span>
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="field-label">Class</span>
-                    <select className="field" value={f.student_class} onChange={set('student_class')}>
-                      {STUDENT_CLASSES.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="field-label">Preparing for</span>
-                    <select className="field" value={f.target_exam} onChange={set('target_exam')}>
-                      {TARGET_EXAMS.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.short}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+                {classFields}
                 <PasswordField value={f.password} onChange={set('password')} show={show} setShow={setShow} autoComplete="new-password" />
-                <label className="flex items-start gap-2.5 text-[13px] text-slate">
-                  <input type="checkbox" className="check mt-0.5" checked={f.consent} onChange={set('consent')} />
-                  <span>
-                    I accept the <Link href="/contact#privacy" className="underline">privacy policy</Link>. If I am under 18, a parent or guardian agrees too.
-                  </span>
-                </label>
+                {consentField}
                 <button disabled={busy} className="btn btn-teal btn-lg w-full">
                   {busy ? 'Creating account…' : 'Create account'}
                 </button>
@@ -315,6 +386,20 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               </form>
             )}
 
+            {step === 'google-details' && google && (
+              <form onSubmit={onGoogleDetails} className="space-y-4" noValidate>
+                <p className="text-sm text-slate">
+                  Signing up with Google as <b className="text-ink">{google.email}</b>. Two more things and you&apos;re in.
+                </p>
+                {classFields}
+                {consentField}
+                <button disabled={busy} className="btn btn-teal btn-lg w-full">
+                  {busy ? 'Creating account…' : 'Create account'}
+                </button>
+                {back('form', 'Use a different account')}
+              </form>
+            )}
+
             {step === 'verify' && (
               <form onSubmit={onCode('verify')} className="space-y-4" noValidate>
                 {codeField}
@@ -322,9 +407,13 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   {busy ? 'Checking…' : 'Verify email'}
                 </button>
                 <div className="flex justify-between">
-                  <button type="button" onClick={() => goAfter(user)} className="text-[13px] font-semibold text-slate">
-                    Do this later
-                  </button>
+                  {user ? (
+                    <button type="button" onClick={() => goAfter(user)} className="text-[13px] font-semibold text-slate">
+                      Do this later
+                    </button>
+                  ) : (
+                    back('form', mode === 'sign-up' ? 'Back' : 'Back to sign in')
+                  )}
                   <button type="button" disabled={busy} onClick={() => sendCode('verify')} className="text-[13px] font-semibold text-teal">
                     Send a new code
                   </button>

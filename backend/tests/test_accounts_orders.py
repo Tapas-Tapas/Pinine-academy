@@ -25,15 +25,43 @@ class AccountTests(TestCase):
             "target_exam": "jee", "consent": True,
         }, format="json")
 
-    def test_register_sends_code_and_verify_marks_verified(self):
+    def test_register_sends_code_and_only_verify_signs_in(self):
         r = self.register()
         self.assertEqual(r.status_code, 201)
-        self.assertIn("access", r.data)
-        self.assertIn("pa_refresh", r.cookies)
+        self.assertEqual(r.data["next"], "verify_email")
+        self.assertNotIn("access", r.data)
+        self.assertNotIn("pa_refresh", r.cookies)
         self.assertFalse(User.objects.get(email="new@example.com").email_verified)
         r = self.c.post("/api/v1/auth/otp/verify", {"email": "new@example.com", "purpose": "verify", "code": last_code()}, format="json")
         self.assertEqual(r.status_code, 200)
+        self.assertIn("access", r.data)
+        self.assertIn("pa_refresh", r.cookies)
         self.assertTrue(User.objects.get(email="new@example.com").email_verified)
+
+    def test_unverified_password_login_refused_and_sends_code(self):
+        make_user("u@example.com", verified=False)
+        r = self.c.post("/api/v1/auth/login", {"email": "u@example.com", "password": "Str0ng-pass!"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.data["error"]["code"], "email_not_verified")
+        self.assertNotIn("pa_refresh", r.cookies)
+        self.assertEqual(mail.outbox[-1].to, ["u@example.com"])
+        r = self.c.post("/api/v1/auth/otp/verify", {"email": "u@example.com", "purpose": "verify", "code": last_code()}, format="json")
+        self.assertEqual(r.status_code, 200)
+        r = self.c.post("/api/v1/auth/login", {"email": "u@example.com", "password": "Str0ng-pass!"}, format="json")
+        self.assertEqual(r.status_code, 200)
+
+    def test_unverified_wrong_password_says_nothing_about_verification(self):
+        make_user("u2@example.com", verified=False)
+        r = self.c.post("/api/v1/auth/login", {"email": "u2@example.com", "password": "wrong-pass"}, format="json")
+        self.assertEqual(r.data["error"]["code"], "login_failed")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_refresh_refused_for_unverified_account(self):
+        u = make_user("r@example.com")
+        self.c.post("/api/v1/auth/login", {"email": "r@example.com", "password": "Str0ng-pass!"}, format="json")
+        User.objects.filter(pk=u.pk).update(email_verified=False)
+        r = self.c.post("/api/v1/auth/refresh")
+        self.assertEqual(r.status_code, 401)
 
     def test_duplicate_email_any_case(self):
         self.register("Dup@Example.com")
