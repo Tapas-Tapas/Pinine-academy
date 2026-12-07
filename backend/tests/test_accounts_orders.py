@@ -103,6 +103,20 @@ class AccountTests(TestCase):
         r = self.c.post("/api/v1/auth/login", {"email": "p@example.com", "password": "N3w-strong-pass"}, format="json")
         self.assertEqual(r.status_code, 200)
 
+    def test_password_reset_signs_out_other_devices(self):
+        make_user("p@example.com")
+        other = APIClient()  # e.g. a stolen session on another device
+        other.post("/api/v1/auth/login", {"email": "p@example.com", "password": "Str0ng-pass!"}, format="json")
+        self.c.post("/api/v1/auth/otp/request", {"email": "p@example.com", "purpose": "reset"}, format="json")
+        r = self.c.post("/api/v1/auth/password/reset-confirm",
+                        {"email": "p@example.com", "code": last_code(), "new_password": "N3w-strong-pass"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(other.post("/api/v1/auth/refresh").status_code, 401)
+        # signing in again afterwards works normally
+        r = self.c.post("/api/v1/auth/login", {"email": "p@example.com", "password": "N3w-strong-pass"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.c.post("/api/v1/auth/refresh").status_code, 200)
+
 
 DETAILS = {"name": "Aarav", "whatsapp": "+91 98765 43210", "address": "Flat 12, Green Park", "pin_code": "751001",
            "city": "Bhubaneswar"}

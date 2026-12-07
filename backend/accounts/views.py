@@ -128,9 +128,11 @@ class ResetConfirmView(APIView):
         user = User.objects.filter(email=email, is_active=True).first()
         if not user:
             raise AppError("otp_invalid", "This code has expired. Ask for a new one.")
-        user.set_password(ser.validated_data["new_password"])
-        user.email_verified = True  # they proved they own the inbox
-        user.save(update_fields=["password", "email_verified"])
+        with transaction.atomic():
+            user.set_password(ser.validated_data["new_password"])
+            user.email_verified = True  # they proved they own the inbox
+            user.save(update_fields=["password", "email_verified"])
+            services.end_all_sessions(user)  # a stolen session must not survive a reset
         return Response({"status": "password_changed"})
 
 

@@ -81,6 +81,18 @@ class GoogleSignInTests(TestCase):
         self.assertEqual(u.google_sub, "google-sub-1")
         self.assertTrue(u.has_usable_password())
 
+    def test_unverified_account_loses_its_password_when_google_links_it(self):
+        # Someone else signed up with this email and a password of their own but never verified it.
+        # When the real owner signs in with Google, that password must stop working.
+        u = make_user(email="g@example.com", verified=False, password="Attacker-pw-1!")
+        with mock.patch(VERIFY, return_value=google_info()):
+            self.assertEqual(self.post().status_code, 200)
+        u.refresh_from_db()
+        self.assertTrue(u.email_verified)
+        self.assertFalse(u.has_usable_password())
+        r = self.c.post("/api/v1/auth/login", {"email": "g@example.com", "password": "Attacker-pw-1!"}, format="json")
+        self.assertEqual(r.status_code, 401)
+
     def test_disabled_account_is_refused(self):
         make_user(email="g@example.com", is_active=False)
         with mock.patch(VERIFY, return_value=google_info()):

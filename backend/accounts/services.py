@@ -132,6 +132,12 @@ def google_user(id_token_str, details=None):
             user = User.objects.select_for_update().filter(email=email).first()
             if user:
                 user.google_sub = sub
+                if not user.email_verified:
+                    # Nobody ever proved they own this inbox, so the password may belong to
+                    # someone who signed up with this email first. Google just proved the
+                    # owner: drop that password (they can set one later with "Forgot password").
+                    user.set_unusable_password()
+                    log.warning("google_link_dropped_unverified_password", extra={"user": user.pk})
             else:
                 name = info.get("name", "")[:120]
                 if not (details.get("student_class") and details.get("target_exam") and details.get("consent")):
@@ -158,6 +164,17 @@ def google_user(id_token_str, details=None):
 
 
 # ---------- Tokens -------------------------------------------------------------
+def end_all_sessions(user):
+    """Blacklist every refresh token this user holds, so no device can stay signed in.
+    Access tokens already handed out still expire on their own within minutes."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    live = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()).exclude(blacklistedtoken__isnull=False)
+    n = len(BlacklistedToken.objects.bulk_create([BlacklistedToken(token=t) for t in live], ignore_conflicts=True))
+    log.info("sessions_ended", extra={"user": user.pk, "count": n})
+    return n
+
+
 def issue_tokens(response, user):
     refresh = RefreshToken.for_user(user)
     set_refresh_cookie(response, str(refresh))
