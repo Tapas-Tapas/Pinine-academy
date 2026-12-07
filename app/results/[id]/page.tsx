@@ -103,7 +103,7 @@ export default function ResultPage() {
         <header className="bg-ink text-white">
           <div className="container flex h-16 items-center justify-between">
             <span className="font-display text-[17px] font-bold">
-              Pinene <span className="text-[#5FD3C1]">Academy</span>
+              Pinene <span className="text-brand-light">Academy</span>
             </span>
             <Link href="/dashboard/results" className="text-sm font-semibold">
               My results
@@ -167,7 +167,7 @@ export default function ResultPage() {
             <ChevronLeft className="h-5 w-5 shrink-0" /> <span className="truncate">{r.exam_title}</span>
           </Link>
           <span className="hidden font-display text-[17px] font-bold md:inline">
-            Pinene <span className="text-[#5FD3C1]">Academy</span>
+            Pinene <span className="text-brand-light">Academy</span>
           </span>
           <Link href="/dashboard/results" className="hidden text-sm font-semibold md:inline">
             Back to my results

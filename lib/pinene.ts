@@ -67,14 +67,14 @@ export interface Book {
 export type CoverTone = 'ink' | 'mustard' | 'teal' | 'beige' | 'indigo' | 'violet' | 'maroon' | 'mint' | 'navy';
 
 export const COVER_TONES: Record<CoverTone, { bg: string; fg: string; spine: string; label: string }> = {
-  ink: { bg: '#111C2E', fg: '#FFFFFF', spine: '#0A1220', label: 'rgba(255,255,255,.7)' },
+  ink: { bg: '#161A47', fg: '#FFFFFF', spine: '#0E1133', label: 'rgba(255,255,255,.7)' },
   mustard: { bg: '#F2B33D', fg: '#1B1408', spine: '#D9962A', label: 'rgba(27,20,8,.65)' },
-  teal: { bg: '#0E7466', fg: '#FFFFFF', spine: '#0A5D52', label: 'rgba(255,255,255,.7)' },
+  teal: { bg: '#02834B', fg: '#FFFFFF', spine: '#016A3C', label: 'rgba(255,255,255,.7)' },
   beige: { bg: '#E8E2D4', fg: '#1B2433', spine: '#CFC6B2', label: 'rgba(27,36,51,.6)' },
-  indigo: { bg: '#2E3A8C', fg: '#FFFFFF', spine: '#232D70', label: 'rgba(255,255,255,.7)' },
+  indigo: { bg: '#2E338F', fg: '#FFFFFF', spine: '#232772', label: 'rgba(255,255,255,.7)' },
   violet: { bg: '#5B3FE0', fg: '#FFFFFF', spine: '#4630B8', label: 'rgba(255,255,255,.7)' },
   maroon: { bg: '#7A2730', fg: '#FFFFFF', spine: '#5E1D25', label: 'rgba(255,255,255,.7)' },
-  mint: { bg: '#CFE8E1', fg: '#13342D', spine: '#B5D8CF', label: 'rgba(19,52,45,.6)' },
+  mint: { bg: '#D5EEDF', fg: '#0F3A24', spine: '#B7DEC8', label: 'rgba(15,58,36,.6)' },
   navy: { bg: '#1D3550', fg: '#FFFFFF', spine: '#152A40', label: 'rgba(255,255,255,.7)' },
 };
 
@@ -459,7 +459,7 @@ export function fromApiNotice(n: ApiNotice): Notice {
 }
 
 export const NOTICE_TYPES = [
-  { value: 'EXAMINATION', label: 'Exam', hint: 'Schedules, changes', cls: 'bg-[#E9ECF8] text-[#2E3A8C]' },
+  { value: 'EXAMINATION', label: 'Exam', hint: 'Schedules, changes', cls: 'bg-brand-blue-soft text-brand-blue' },
   { value: 'RESULT', label: 'Result', hint: 'Publishes results', cls: 'bg-teal-soft text-teal' },
   { value: 'OTHER', label: 'Books', hint: 'New titles, stock', cls: 'bg-mustard-soft text-mustard-dark' },
   { value: 'GENERAL', label: 'General', hint: 'Anything else', cls: 'bg-paper-2 text-ink' },

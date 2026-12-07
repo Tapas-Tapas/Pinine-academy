@@ -45,9 +45,9 @@ export function StatusPill({ status }: { status: string }) {
     DRAFT: ['Draft', 'bg-paper-2 text-ink'],
     PUBLISHED: ['Published', 'bg-teal-soft text-teal'],
     ACTIVE: ['Published', 'bg-teal-soft text-teal'],
-    COMPLETED: ['Completed', 'bg-[#E9ECF8] text-[#2E3A8C]'],
+    COMPLETED: ['Completed', 'bg-brand-blue-soft text-brand-blue'],
     EXPIRED: ['Expired', 'bg-paper-2 text-slate'],
-    CLOSED: ['Closed', 'bg-[#E9ECF8] text-[#2E3A8C]'],
+    CLOSED: ['Closed', 'bg-brand-blue-soft text-brand-blue'],
     RESULTS: ['Results out', 'bg-teal-soft text-teal'],
   };
   const [label, cls] = map[s] || [status, 'bg-paper-2 text-ink'];

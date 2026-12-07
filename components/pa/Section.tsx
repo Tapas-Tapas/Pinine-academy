@@ -6,7 +6,7 @@ export function Kicker({ children, tone = 'teal', className }: { children: React
   const cls = {
     teal: 'bg-teal-soft text-teal',
     mustard: 'bg-mustard-soft text-mustard-dark',
-    onDark: 'bg-white/10 text-[#7FE0D0]',
+    onDark: 'bg-white/10 text-brand-light-2',
   }[tone];
   return <span className={cn('inline-block rounded-md px-2 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em]', cls, className)}>{children}</span>;
 }

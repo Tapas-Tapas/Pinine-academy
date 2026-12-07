@@ -45,11 +45,11 @@ export function useRegistrations() {
 /* ---------------- small labels ---------------- */
 
 export function TypeTag({ type, className }: { type: string; className?: string }) {
-  return <span className={cn('tag bg-[#E9ECF8] uppercase text-[#2E3A8C]', className)}>{type}</span>;
+  return <span className={cn('tag bg-brand-blue-soft uppercase text-brand-blue', className)}>{type}</span>;
 }
 
 export function StatusLabel({ exam }: { exam: Exam }) {
-  if (exam.kind === 'PYQ') return <span className="text-[12px] font-semibold text-[#2E3A8C]">PYQ</span>;
+  if (exam.kind === 'PYQ') return <span className="text-[12px] font-semibold text-brand-blue">PYQ</span>;
   if (exam.kind === 'PRACTICE') return <span className="text-[12px] font-semibold text-teal">Practice</span>;
   if (exam.current_status === 'ONGOING')
     return (
@@ -64,7 +64,7 @@ export function StatusLabel({ exam }: { exam: Exam }) {
 const TONE: Record<string, string> = {
   red: 'bg-live-soft text-live',
   amber: 'bg-mustard-soft text-mustard-dark',
-  blue: 'bg-[#E9ECF8] text-[#2E3A8C]',
+  blue: 'bg-brand-blue-soft text-brand-blue',
   teal: 'bg-teal-soft text-teal',
 };
 

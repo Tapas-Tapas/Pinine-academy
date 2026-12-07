@@ -89,7 +89,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-paper md:grid md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-white p-4 md:flex">
         <Link href="/admin" className="flex items-center gap-2.5 px-1">
-          <LogoMark dark />
+          <LogoMark className="h-10 w-10" />
           <span>
             <span className="block font-display text-[15px] font-bold leading-tight">Pinene Admin</span>
             <span className="text-[12px] text-slate">Control panel</span>
@@ -115,7 +115,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="min-w-0 pb-24 md:pb-10">
         <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
           <Link href="/admin" className="flex items-center gap-2 font-display font-bold">
-            <LogoMark dark className="h-7 w-7 text-[13px]" /> Pinene Admin
+            <LogoMark className="h-8 w-8" /> Pinene Admin
           </Link>
           <Link href="/" className="text-[13px] font-semibold text-teal">
             View site

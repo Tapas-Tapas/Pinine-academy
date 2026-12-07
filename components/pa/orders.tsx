@@ -78,8 +78,8 @@ export const studentCanCancel = (s: OrderStatus) => s === 'pending' || s === 'co
 export function OrderStatusPill({ status }: { status: string }) {
   const cls: Record<string, string> = {
     pending: 'bg-mustard-soft text-mustard-dark',
-    contacted: 'bg-[#E9ECF8] text-[#2E3A8C]',
-    confirmed: 'bg-[#E9ECF8] text-[#2E3A8C]',
+    contacted: 'bg-brand-blue-soft text-brand-blue',
+    confirmed: 'bg-brand-blue-soft text-brand-blue',
     packed: 'bg-teal-soft text-teal',
     shipped: 'bg-teal-soft text-teal',
     delivered: 'bg-teal-soft text-teal',

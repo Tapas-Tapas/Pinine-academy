@@ -112,7 +112,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <span className="font-display text-[17px] font-bold">
-            Pinene <span className="text-[#5FD3C1]">Academy</span>
+            Pinene <span className="text-brand-light">Academy</span>
           </span>
         </div>
       </header>
@@ -327,7 +327,7 @@ function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useEx
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <span className="hidden font-display text-[17px] font-bold md:inline">
-            Pinene <span className="text-[#5FD3C1]">Academy</span>
+            Pinene <span className="text-brand-light">Academy</span>
           </span>
           <span className="hidden h-6 w-px bg-white/15 md:block" />
           <div className="min-w-0">

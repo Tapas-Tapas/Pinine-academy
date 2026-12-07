@@ -34,10 +34,10 @@ export default function AboutPage() {
           online tests, so students can check their preparation chapter by chapter in the same format as the real exam.
         </p>
         <div className="mt-12 flex items-end justify-center gap-2 md:gap-5" aria-hidden>
-          <BookCover book={{ id: 0, title: '', subject: '' }} tone="beige" label="" size="md" className="h-[132px] w-[84px] md:h-[170px] md:w-[110px]" />
-          <BookCover book={{ id: 0, title: '', subject: '' }} tone="teal" label="" size="md" className="h-[160px] w-[100px] md:h-[200px] md:w-[130px]" />
-          <BookCover book={{ id: 0, title: '', subject: '' }} tone="ink" label="" size="md" className="h-[188px] w-[116px] md:h-[240px] md:w-[150px]" />
-          <BookCover book={{ id: 0, title: '', subject: '' }} tone="mustard" label="" size="md" className="max-sm:hidden h-[160px] w-[100px] md:h-[180px] md:w-[120px]" />
+          <BookCover book={{ id: 0, title: 'Biology', subject: 'Biology', classLevel: 'Class 11' }} tone="beige" label="" size="md" className="h-[120px] w-[90px] md:h-[172px] md:w-[129px]" />
+          <BookCover book={{ id: 0, title: 'Mathematics', subject: 'Mathematics', classLevel: 'Class 11' }} tone="teal" label="" size="md" className="h-[144px] w-[108px] md:h-[204px] md:w-[153px]" />
+          <BookCover book={{ id: 0, title: 'Physics', subject: 'Physics', classLevel: 'Class 11' }} tone="ink" label="" size="md" className="h-[168px] w-[126px] md:h-[240px] md:w-[180px]" />
+          <BookCover book={{ id: 0, title: 'Chemistry', subject: 'Chemistry', classLevel: 'Class 11' }} tone="mustard" label="" size="md" className="max-sm:hidden h-[144px] w-[108px] md:h-[184px] md:w-[138px]" />
         </div>
       </section>
 

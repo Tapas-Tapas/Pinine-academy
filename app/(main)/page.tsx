@@ -4,15 +4,14 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { BookCover } from '@/components/pa/BookCover';
-import { BookCard } from '@/components/pa/BookCard';
+import { BookShelf } from '@/components/pa/BookShelf';
 import { Countdown, ExamBadge, ExamCard, useExamAction } from '@/components/pa/exam';
 import { Kicker } from '@/components/pa/Section';
 import { useBooks, useExams, useNotices, usePYQs } from '@/lib/data';
-import { Exam, bookFilterKey, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
+import { Exam, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
 import { cn } from '@/lib/utils';
 
 const PREPARING = ['JEE Main', 'JEE Advanced', 'NEET', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
-const BOOK_FILTERS = ['All', 'Class 9–10', 'Class 11–12', 'JEE', 'NEET'];
 
 export default function HomePage() {
   const { items: exams } = useExams();
@@ -22,7 +21,6 @@ export default function HomePage() {
   const action = useExamAction();
   const [prep, setPrep] = useState('JEE Main');
   const [tab, setTab] = useState<'live' | 'pyq' | 'done'>('live');
-  const [bookFilter, setBookFilter] = useState('All');
 
   const upcoming = exams.filter((e) => e.current_status !== 'COMPLETED');
   const featured: Exam | undefined =
@@ -36,8 +34,6 @@ export default function HomePage() {
     const up = exams.filter((e) => e.current_status === 'UPCOMING');
     return [...live, ...up, ...pyqs].slice(0, 3);
   }, [tab, exams, pyqs]);
-
-  const shownBooks = books.filter((b) => bookFilter === 'All' || bookFilterKey(b).includes(bookFilter)).slice(0, 4);
 
   return (
     <>
@@ -161,24 +157,19 @@ export default function HomePage() {
       </section>
 
       {/* ---------------- Books ---------------- */}
-      <section className="container pb-14 md:pb-20">
-        <Kicker tone="mustard">Publications</Kicker>
-        <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <h2 className="font-display text-[28px] font-bold leading-tight md:text-[34px]">Books for every class and exam</h2>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0">
-            {BOOK_FILTERS.map((f) => (
-              <button key={f} data-active={bookFilter === f} onClick={() => setBookFilter(f)} className="chip shrink-0">
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-          {shownBooks.map((b) => (
-            <BookCard key={b.id} book={b} variant="home" />
-          ))}
-        </div>
-      </section>
+      {books.length > 0 && (
+        <section className="container pb-14 md:pb-20">
+          <BookShelf
+            books={books.filter((b) => b.inStock !== false).slice(0, 8)}
+            title={
+              <>
+                <Kicker tone="mustard">Publications</Kicker>
+                <h2 className="mt-3 font-display text-[28px] font-bold leading-tight md:text-[34px]">Books for every class and exam</h2>
+              </>
+            }
+          />
+        </section>
+      )}
 
       {/* ---------------- Analysis band ---------------- */}
       <section className="container pb-14 md:pb-20">
