@@ -7,7 +7,8 @@ import { BookCover } from '@/components/pa/BookCover';
 import { BookShelf } from '@/components/pa/BookShelf';
 import { Countdown, ExamBadge, ExamCard, useExamAction } from '@/components/pa/exam';
 import { Kicker } from '@/components/pa/Section';
-import { useBooks, useExams, useNotices, usePYQs } from '@/lib/data';
+import { StatsBand } from '@/components/pa/StatsBand';
+import { useBooks, useExams, useHomeStats, useNotices, usePYQs } from '@/lib/data';
 import { Exam, dayMonth, examMeta, fmtDuration, noticeType } from '@/lib/pinene';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +19,7 @@ export default function HomePage() {
   const { items: pyqs } = usePYQs();
   const { items: books } = useBooks();
   const { items: notices } = useNotices();
+  const { items: stats, loading: statsLoading } = useHomeStats();
   const action = useExamAction();
   const [prep, setPrep] = useState('JEE Main');
   const [tab, setTab] = useState<'live' | 'pyq' | 'done'>('live');
@@ -85,22 +87,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------------- Stats band ---------------- */}
-      <section className="bg-ink text-white">
-        <dl className="container grid grid-cols-2 gap-y-6 py-7 md:grid-cols-4">
-          {[
-            ['[X]+', 'students registered'],
-            ['[X]', 'mock tests conducted'],
-            ['[X]', 'titles published'],
-            ['[YEAR]–2026', 'previous-year papers'],
-          ].map(([v, l]) => (
-            <div key={l}>
-              <dt className="sr-only">{l}</dt>
-              <dd className="font-display text-[26px] font-semibold leading-none">{v}</dd>
-              <dd className="mt-1.5 text-[13px] text-white/60">{l}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <StatsBand items={stats} loading={statsLoading} />
 
       {/* ---------------- Mock tests ---------------- */}
       <section className="container py-14 md:py-20">
