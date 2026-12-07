@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
-import { Spinner } from '@/components/pa/Section';
-import { ApiNotice, Notice, SAMPLE_NOTICES, fromApiNotice, noticeType } from '@/lib/pinene';
+import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
+import { ApiNotice, Notice, fromApiNotice, noticeType } from '@/lib/pinene';
 import { MathText } from '@/components/pa/MathText';
 import { cn } from '@/lib/utils';
 
@@ -14,12 +14,16 @@ export default function NoticeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [n, setN] = useState<Notice | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     apiClient
       .get<ApiNotice>(`/notices/${id}`)
       .then((r) => setN(fromApiNotice(r.data)))
-      .catch((err) => setN(!err?.response ? SAMPLE_NOTICES.find((x) => String(x.id) === id) || null : null))
+      .catch((err) => {
+        setN(null);
+        setFailed(isUnreachable(err));
+      })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -29,6 +33,8 @@ export default function NoticeDetailPage() {
         <Spinner />
       </div>
     );
+
+  if (failed) return <Unreachable what="this notice" />;
 
   return (
     <div className="container max-w-[720px] pb-24 pt-8 md:pt-12">

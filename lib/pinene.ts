@@ -1,11 +1,6 @@
 /**
- * Pinene Academy – shared site config, view-model helpers and sample data.
- *
- * The Django backend stores books, examinations, notices, orders and users.
- * It does not (yet) store questions, attempts or results, so the test
- * interface, result analysis and question bank use the sample data below.
- * Lists fall back to sample data when the API is unreachable or empty so the
- * site always renders.
+ * Pinene Academy – shared site config and helpers that turn API responses
+ * into the shapes the pages use. All content comes from the Django API.
  */
 
 /* ------------------------------------------------------------------ */
@@ -131,7 +126,7 @@ export function coverTone(book: Pick<Book, 'subject' | 'title' | 'id'> & { cover
 
 export function hasRealCover(book: Pick<Book, 'image_url'>) {
   const u = book.image_url || '';
-  return !!u && !u.includes('unsplash.com');
+  return !!u;
 }
 
 export function bookClassLabel(b: Book) {
@@ -152,18 +147,6 @@ export function bookFilterKey(b: Book): string[] {
   if (b.group === 'Solved papers' || text.includes('solved')) keys.push('Solved papers');
   return keys;
 }
-
-export const SAMPLE_BOOKS: Book[] = [
-  { id: 1, title: 'Mastering Physics', subtitle: 'Mechanics, waves and thermodynamics', category: 'Class 11', subject: 'Physics', usefulFor: 'Class 11 · JEE and NEET', price: 599, mrp: 699, rating: 4.7, is_bestseller: true, badge: 'Bestseller', inStock: true, stock_quantity: 120, pages: 640, description: 'Theory, solved examples and graded exercises for Class 11 Physics, written to serve both the board exam and JEE / NEET preparation. Each chapter ends with a linked online chapter test.' },
-  { id: 2, title: 'Organic Chemistry', subtitle: 'Organic and inorganic chemistry', category: 'Class 12', subject: 'Chemistry', usefulFor: 'Class 12 · JEE and NEET', price: 649, mrp: 749, rating: 4.6, badge: 'New edition', inStock: true, stock_quantity: 80, pages: 580, description: 'Reaction mechanisms, named reactions and inorganic chemistry for Class 12, updated to the 2026 syllabus.' },
-  { id: 3, title: 'Ace Biology', subtitle: 'Cell biology and botany', category: 'Class 11', subject: 'Biology', usefulFor: 'Class 11 · NEET', price: 579, mrp: 649, rating: 4.8, inStock: true, stock_quantity: 64, pages: 512, description: 'NCERT-line-by-line coverage of Class 11 Biology with diagrams, mnemonics and NEET-pattern questions.' },
-  { id: 4, title: 'JEE Mathematics', subtitle: 'Theory and 2,000+ problems', category: 'JEE Prep', subject: 'Mathematics', usefulFor: 'JEE Main and Advanced', price: 749, mrp: 849, rating: 4.7, inStock: true, stock_quantity: 40, pages: 820, description: 'Complete JEE Mathematics with 2,000+ problems graded from Main to Advanced level.' },
-  { id: 5, title: 'Mathematics', subtitle: 'Geometry and algebra', category: 'Class 10', subject: 'Mathematics', usefulFor: 'Class 10 · Boards', price: 549, mrp: 599, rating: 4.5, inStock: true, stock_quantity: 90, pages: 420, description: 'Board-focused Class 10 Mathematics aligned with NCERT, with board-pattern practice papers.' },
-  { id: 6, title: 'Science Explorer', subtitle: 'Physics, chemistry and biology', category: 'Class 9', subject: 'Physics', usefulFor: 'Class 9 · Boards', price: 499, mrp: 549, rating: 4.4, badge: 'Out of stock', inStock: false, stock_quantity: 0, pages: 460, description: 'Class 9 Science in one volume, aligned with NCERT.' },
-  { id: 7, title: 'JEE Main Solved Papers', subtitle: 'Shift-wise papers with solutions', category: 'JEE Prep', subject: 'Mathematics', usefulFor: 'Previous year papers · 2019–2025', group: 'Solved papers', price: 449, mrp: 499, rating: 4.8, inStock: true, stock_quantity: 70, pages: 700, description: 'Every JEE Main shift from 2019 to 2025 with detailed solutions.' },
-  { id: 8, title: 'NEET Solved Papers', subtitle: 'Year-wise papers with solutions', category: 'Class 12', subject: 'Biology', usefulFor: 'Previous year papers · 2016–2025', group: 'Solved papers', price: 449, mrp: 499, rating: 4.7, inStock: true, stock_quantity: 70, pages: 640, description: 'NEET papers from 2016 to 2025 with year-wise solutions.' },
-  { id: 9, title: 'Physics Part 2', subtitle: 'Electrostatics to modern physics', category: 'Class 12', subject: 'Physics', usefulFor: 'Class 12 · Boards', price: 599, mrp: 649, rating: 4.6, inStock: true, stock_quantity: 55, pages: 540, description: 'Complete Class 12 Physics with solved examples, exercises and chapter-wise JEE and NEET PYQs.' },
-];
 
 /* ---- Books from the API -------------------------------------------- */
 
@@ -233,22 +216,6 @@ export function fromApiBook(b: ApiBook): Book {
 
 /** Path to a book's page. */
 export const bookHref = (b: Pick<Book, 'id' | 'slug'>) => `/books/${b.slug || b.id}`;
-
-/** Enrich an API book with design-only fields from the matching sample, if any. */
-export function enrichBook(b: Book): Book {
-  const s = SAMPLE_BOOKS.find((x) => x.title.toLowerCase() === b.title.toLowerCase());
-  const price = Number(b.price);
-  return {
-    ...s,
-    ...b,
-    price,
-    mrp: b.mrp ?? s?.mrp,
-    subtitle: b.subtitle ?? s?.subtitle ?? b.description?.split('.')[0],
-    usefulFor: b.usefulFor ?? s?.usefulFor,
-    rating: b.rating ?? s?.rating,
-    badge: b.inStock === false ? 'Out of stock' : b.is_bestseller ? 'Bestseller' : s?.badge,
-  };
-}
 
 /* ------------------------------------------------------------------ */
 /* Examinations                                                         */
@@ -428,57 +395,6 @@ export function examWhen(e: Exam) {
   return `${fmtDay(start)} · ${fmtTime(start)}`;
 }
 
-function at(daysFromNow: number, hour: number, minute = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + daysFromNow);
-  d.setHours(hour, minute, 0, 0);
-  return d;
-}
-
-function mkExam(id: number, title: string, start: Date, minutes: number, status?: ExamStatus, kind?: 'PYQ'): Exam {
-  const end = new Date(start.getTime() + minutes * 60000);
-  const now = Date.now();
-  const derived: ExamStatus = now < start.getTime() ? 'UPCOMING' : now < end.getTime() ? 'ONGOING' : 'COMPLETED';
-  return {
-    id,
-    title,
-    description: 'The test has 3 sections. Each MCQ has one correct answer. Numerical answers have no negative marking. Do not refresh the page during the test.',
-    exam_date: start.toISOString().slice(0, 10),
-    start_time: start.toTimeString().slice(0, 8),
-    duration_minutes: minutes,
-    start_datetime: start.toISOString(),
-    end_datetime: end.toISOString(),
-    current_status: status || derived,
-    is_available: (status || derived) === 'ONGOING' || kind === 'PYQ',
-    is_published: true,
-    publication_status: 'PUBLISHED',
-    kind,
-  };
-}
-
-export function sampleExams(): Exam[] {
-  const liveStart = at(0, 9);
-  return [
-    { ...mkExam(104, 'JEE Main Full Mock Test – 04', liveStart, 180, 'ONGOING'), end_datetime: at(0, 21).toISOString() },
-    mkExam(202, 'NEET Full Syllabus Mock – 02', at(7, 10), 200, 'UPCOMING'),
-    mkExam(301, 'JEE Advanced Paper 1 – Mock 01', at(14, 9), 180, 'UPCOMING'),
-    mkExam(410, 'Class 10 Maths – Half-yearly Practice Test', at(13, 11), 180, 'UPCOMING'),
-    mkExam(105, 'JEE Main Full Mock Test – 05', at(2, 10), 180, 'UPCOMING'),
-    mkExam(103, 'JEE Main Full Mock Test – 03', at(-6, 9), 180, 'COMPLETED'),
-  ];
-}
-
-export function samplePYQs(): Exam[] {
-  const old = at(-30, 9);
-  return [
-    mkExam(901, 'Class 10 Science – Board Paper 2025', old, 180, 'COMPLETED', 'PYQ'),
-    mkExam(902, 'JEE Main 2025 – 22 Jan Shift 1', old, 180, 'COMPLETED', 'PYQ'),
-    mkExam(903, 'JEE Main 2024 – Shift 1', old, 180, 'COMPLETED', 'PYQ'),
-    mkExam(904, 'NEET 2025 Question Paper', old, 200, 'COMPLETED', 'PYQ'),
-    mkExam(905, 'JEE Advanced 2024 – Paper 1', old, 180, 'COMPLETED', 'PYQ'),
-  ].map((e) => ({ ...e, current_status: 'ONGOING' as ExamStatus }));
-}
-
 /* ------------------------------------------------------------------ */
 /* Notices                                                              */
 /* ------------------------------------------------------------------ */
@@ -557,24 +473,8 @@ export function noticeType(category: string) {
   return { label: t.label, cls: t.cls, filter: t.label === 'Exam' ? 'Exams' : t.label === 'Result' ? 'Results' : t.label };
 }
 
-function daysAgo(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  d.setHours(10, 0, 0, 0);
-  return d.toISOString();
-}
-
-export const SAMPLE_NOTICES: Notice[] = [
-  { id: 1, title: 'Result published: JEE Main Mock Test 03', short_description: 'Scores, ranks and topic analysis are on your dashboard.', content: 'Results for JEE Main Mock Test 03 are now published. Sign in to see your score, rank, subject-wise accuracy and the chapters to revise. The toppers list is attached as a PDF.', category: 'RESULT', publish_date: daysAgo(1) },
-  { id: 2, title: 'JEE Main Mock Test 05 schedule released', short_description: 'Sunday 10:00 AM to 1:00 PM. Registration is open.', content: 'JEE Main Full Mock Test 05 runs this Sunday from 10:00 AM to 1:00 PM. The test covers the full syllabus: Physics, Chemistry and Mathematics, 75 questions, 300 marks. Register from the Mock Tests page to get a WhatsApp reminder one hour before it opens.', category: 'EXAMINATION', publish_date: daysAgo(2) },
-  { id: 3, title: 'Result published: NEET Full Syllabus Mock 01', short_description: 'Top 10 students and cut-off analysis.', content: 'Results for NEET Full Syllabus Mock 01 are live on your dashboard, with the top 10 students and a cut-off analysis.', category: 'RESULT', publish_date: daysAgo(4) },
-  { id: 4, title: 'New edition: Class 12 Organic Chemistry', short_description: 'Updated to the 2026 syllabus, now shipping.', content: 'The new edition of Organic Chemistry for Class 12 is updated to the 2026 syllabus and is now shipping. Orders placed today ship within 24 hours.', category: 'OTHER', publish_date: daysAgo(5) },
-  { id: 5, title: 'Class 10 board practice papers added', short_description: 'Science and Maths, full-length, with marking scheme.', content: 'Full-length board-pattern practice papers for Class 10 Science and Mathematics are now available under PYQ papers, with the official marking scheme.', category: 'EXAMINATION', publish_date: daysAgo(8) },
-  { id: 6, title: 'Office closed on 25 December', short_description: 'Orders placed that day ship on 26 December.', content: 'Our office and warehouse are closed on 25 December. Orders placed that day ship on 26 December. Mock tests run as scheduled.', category: 'GENERAL', publish_date: daysAgo(11) },
-];
-
 /* ------------------------------------------------------------------ */
-/* Test interface + results (sample – no backend model yet)             */
+/* Admin notices                                                        */
 /* ------------------------------------------------------------------ */
 
 /** Notice as the admin API sends it. */

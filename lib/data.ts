@@ -3,22 +3,17 @@
 import { useEffect, useState } from 'react';
 import apiClient, { listOf } from './apiClient';
 import { Order } from '@/components/pa/orders';
-import {
-  ApiBook, ApiExam, ApiNotice, Book, Exam, Notice, SAMPLE_BOOKS, SAMPLE_NOTICES,
-  fromApiBook, fromApiExam, fromApiNotice, sampleExams, samplePYQs,
-} from './pinene';
+import { ApiBook, ApiExam, ApiNotice, Book, Exam, Notice, fromApiBook, fromApiExam, fromApiNotice } from './pinene';
 
 export { errorMessage } from './apiClient';
 
 /**
- * Fetch a list from the API. When `fallback` is given and the server can't be
- * reached, sample data is shown instead and `isSample` is true so the page can
- * say so. An empty list from the server stays empty.
+ * Fetch a list from the API. If the request fails, the list is empty and
+ * `error` is set, so the page can say what went wrong and offer `reload`.
  */
-export function useList<T, R = any>(path: string | null, fallback: (() => T[]) | null, map?: (x: R) => T) {
+export function useList<T, R = any>(path: string | null, map?: (x: R) => T) {
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isSample, setIsSample] = useState(false);
   const [error, setError] = useState<any>(null);
   const [tick, setTick] = useState(0);
 
@@ -26,7 +21,7 @@ export function useList<T, R = any>(path: string | null, fallback: (() => T[]) |
     let alive = true;
     if (!path) {
       setItems([]);
-      setIsSample(false);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -37,15 +32,12 @@ export function useList<T, R = any>(path: string | null, fallback: (() => T[]) |
         if (!alive) return;
         const list = listOf<R>(res.data);
         setItems(map ? list.map(map) : (list as unknown as T[]));
-        setIsSample(false);
         setError(null);
       })
       .catch((err) => {
         if (!alive) return;
         setError(err);
-        const offline = !err?.response || err.response.status >= 502;
-        setItems(fallback && offline ? fallback() : []);
-        setIsSample(!!fallback && offline);
+        setItems([]);
       })
       .finally(() => alive && setLoading(false));
     return () => {
@@ -54,7 +46,7 @@ export function useList<T, R = any>(path: string | null, fallback: (() => T[]) |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, tick]);
 
-  return { items, setItems, loading, isSample, error, reload: () => setTick((t) => t + 1) };
+  return { items, setItems, loading, error, reload: () => setTick((t) => t + 1) };
 }
 
 export const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
@@ -63,25 +55,25 @@ export const qs = (params: Record<string, string | number | boolean | undefined 
 };
 
 /** Public store. */
-export const useBooks = () => useList<Book, ApiBook>(`/books${qs({ page_size: 100 })}`, () => SAMPLE_BOOKS, fromApiBook);
+export const useBooks = () => useList<Book, ApiBook>(`/books${qs({ page_size: 100 })}`, fromApiBook);
 
 /** Live mock tests that have not closed yet. */
-export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, sampleExams, fromApiExam);
+export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, fromApiExam);
 
 /** Every non-draft exam, including closed and published ones. */
-export const useAllExams = () => useList<Exam, ApiExam>(`/exams${qs({ page_size: 100 })}`, sampleExams, fromApiExam);
+export const useAllExams = () => useList<Exam, ApiExam>(`/exams${qs({ page_size: 100 })}`, fromApiExam);
 
 /** Previous-year papers. */
-export const usePYQs = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'pyq', page_size: 100 })}`, samplePYQs, fromApiExam);
+export const usePYQs = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'pyq', page_size: 100 })}`, fromApiExam);
 
 /** Practice and chapter tests. */
-export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'practice', page_size: 100 })}`, null, fromApiExam);
+export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'practice', page_size: 100 })}`, fromApiExam);
 
 export const useNotices = (type?: string) =>
-  useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, () => SAMPLE_NOTICES, fromApiNotice);
+  useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice);
 
 /** The signed-in student's own orders. */
-export const useMyOrders = (enabled = true) => useList<Order>(enabled ? `/orders${qs({ page_size: 100 })}` : null, null);
+export const useMyOrders = (enabled = true) => useList<Order>(enabled ? `/orders${qs({ page_size: 100 })}` : null);
 
 /* ---- Student exam history -------------------------------------------- */
 
@@ -111,8 +103,8 @@ export interface MyRegistration {
   created_at: string;
 }
 
-export const useMyAttempts = (enabled = true) => useList<MyAttempt>(enabled ? '/me/attempts' : null, null);
-export const useMyRegistrations = (enabled = true) => useList<MyRegistration>(enabled ? '/me/registrations' : null, null);
+export const useMyAttempts = (enabled = true) => useList<MyAttempt>(enabled ? '/me/attempts' : null);
+export const useMyRegistrations = (enabled = true) => useList<MyRegistration>(enabled ? '/me/registrations' : null);
 
 /* ---- Notifications ------------------------------------------------------ */
 

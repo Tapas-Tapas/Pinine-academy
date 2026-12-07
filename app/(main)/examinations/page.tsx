@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { ExamBadge, ExamMetaLine, StatusLabel, TypeTag, useExamAction } from '@/components/pa/exam';
-import { Kicker, SampleNote, Spinner } from '@/components/pa/Section';
+import { Kicker, LoadError, Spinner } from '@/components/pa/Section';
 import { useExams, usePYQs, usePractice } from '@/lib/data';
 import { Exam, examMeta, examWhen } from '@/lib/pinene';
 import { useAuth } from '@/lib/AuthContext';
@@ -17,9 +17,9 @@ type Tab = 'live' | 'pyq' | 'practice';
 function MockTests() {
   const params = useSearchParams();
   const { isAuthenticated } = useAuth();
-  const { items: exams, loading, isSample } = useExams();
-  const { items: pyqs, loading: pyqLoading } = usePYQs();
-  const { items: practice, loading: practiceLoading } = usePractice();
+  const { items: exams, loading, error, reload } = useExams();
+  const { items: pyqs, loading: pyqLoading, error: pyqError, reload: pyqReload } = usePYQs();
+  const { items: practice, loading: practiceLoading, error: practiceError, reload: practiceReload } = usePractice();
   const action = useExamAction();
   const [tab, setTab] = useState<Tab>('live');
   const [type, setType] = useState('All');
@@ -46,6 +46,7 @@ function MockTests() {
     });
   }, [tab, pyqs, practice, live, type, q]);
   const busy = tab === 'live' ? loading : tab === 'pyq' ? pyqLoading : practiceLoading;
+  const [failed, retry] = tab === 'live' ? [error, reload] : tab === 'pyq' ? [pyqError, pyqReload] : [practiceError, practiceReload];
 
   return (
     <>
@@ -92,11 +93,12 @@ function MockTests() {
         </div>
 
         <div className="mt-5 space-y-3">
-          {tab === 'live' && <SampleNote show={isSample && !loading} />}
           {busy ? (
             <div className="grid place-items-center py-16">
               <Spinner />
             </div>
+          ) : failed ? (
+            <LoadError error={failed} what="the tests" onRetry={retry} />
           ) : list.length ? (
             list.map((e) => <ExamRow key={e.id} exam={e} onAction={() => action.go(e)} label={action.label(e)} />)
           ) : (

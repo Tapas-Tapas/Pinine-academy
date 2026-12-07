@@ -14,7 +14,7 @@ import { Spinner } from '@/components/pa/Section';
 const TABS = ['All', 'Drafts', 'Scheduled', 'Live', 'Results due', 'Results out', 'Practice & PYQ'] as const;
 
 export default function AdminExamsPage() {
-  const { items, setItems, loading, error, reload } = useList<Exam, ApiExam>('/admin/exams?page_size=100', null, fromApiExam);
+  const { items, setItems, loading, error, reload } = useList<Exam, ApiExam>('/admin/exams?page_size=100', fromApiExam);
   const [tab, setTab] = useState<(typeof TABS)[number]>('All');
   const [q, setQ] = useState('');
   const [deleting, setDeleting] = useState<Exam | null>(null);

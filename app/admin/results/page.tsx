@@ -137,7 +137,7 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
 function ResultsInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const { items, loading, reload } = useList<ApiExam>('/admin/exams?page_size=100', null);
+  const { items, loading, reload } = useList<ApiExam>('/admin/exams?page_size=100');
   const exams = items.filter((e) => e.status !== 'draft');
   const selected = params.get('exam');
   const exam = exams.find((e) => String(e.id) === selected);

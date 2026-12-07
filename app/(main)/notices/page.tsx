@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Minus, Plus } from 'lucide-react';
-import { SampleNote, Spinner } from '@/components/pa/Section';
+import { LoadError, Spinner } from '@/components/pa/Section';
 import { useExams, useNotices } from '@/lib/data';
 import { Notice, dayMonth, fmtTime, noticeType, whatsappLink } from '@/lib/pinene';
 import { cn } from '@/lib/utils';
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 const FILTERS = ['All notices', 'Exams', 'Results', 'Books', 'General'];
 
 export default function NoticesPage() {
-  const { items: notices, loading, isSample } = useNotices();
+  const { items: notices, loading, error, reload } = useNotices();
   const { items: exams } = useExams();
   const [filter, setFilter] = useState('All notices');
   const [open, setOpen] = useState<number | null>(null);
@@ -60,11 +60,12 @@ export default function NoticesPage() {
       </div>
 
       <div className="mt-5 space-y-3">
-        <SampleNote show={isSample && !loading} />
         {loading ? (
           <div className="grid place-items-center py-16">
             <Spinner />
           </div>
+        ) : error ? (
+          <LoadError error={error} what="the notices" onRetry={reload} />
         ) : list.length ? (
           <ul className="pa-card divide-y divide-line overflow-hidden">
             {list.map((n) => (

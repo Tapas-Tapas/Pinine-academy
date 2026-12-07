@@ -90,14 +90,14 @@ class OrderTests(TestCase):
     def order(self, items, key="key-00000001", c=None, **extra):
         return (c or self.c).post("/api/v1/orders", {"idempotency_key": key, "items": items, **DETAILS, **extra}, format="json")
 
-    @override_settings(OWNER_WHATSAPP_NUMBER="919876543210")
+    @override_settings(OWNER_WHATSAPP_NUMBER="910000000000")
     def test_server_prices_and_free_delivery(self):
         r = self.order([{"book_id": self.b1.pk, "quantity": 1}, {"book_id": self.b2.pk, "quantity": 1}],
                        total="1", discount="9999", price="1")
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.data["total"], "1248.00")
         self.assertEqual(r.data["shipping_fee"], "0.00")
-        self.assertIn("wa.me/919876543210", r.data["whatsapp_url"])
+        self.assertIn("wa.me/910000000000", r.data["whatsapp_url"])
         self.assertEqual(r.data["status"], "pending")
 
     def test_shipping_below_threshold(self):

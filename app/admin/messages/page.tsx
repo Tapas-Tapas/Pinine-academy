@@ -37,7 +37,7 @@ const toWa = (p: string) => {
 
 export default function MessagesPage() {
   const [show, setShow] = useState<'false' | 'true' | ''>('false');
-  const { items, setItems, loading, error } = useList<Message>(`/admin/contact-messages?page_size=100${show ? `&handled=${show}` : ''}`, null);
+  const { items, setItems, loading, error } = useList<Message>(`/admin/contact-messages?page_size=100${show ? `&handled=${show}` : ''}`);
 
   const mark = async (m: Message, handled: boolean) => {
     try {

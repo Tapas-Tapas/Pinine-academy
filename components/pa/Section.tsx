@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { errorMessage } from '@/lib/apiClient';
 
 /** Small rounded label used above section headings in the design. */
 export function Kicker({ children, tone = 'teal', className }: { children: React.ReactNode; tone?: 'teal' | 'mustard' | 'onDark'; className?: string }) {
@@ -22,12 +23,35 @@ export function PageTitle({ title, lead, children, className }: { title: string;
   );
 }
 
-export function SampleNote({ show, children }: { show: boolean; children?: React.ReactNode }) {
-  if (!show) return null;
+/** True when the server couldn't be reached or failed, as opposed to answering "not found". */
+export const isUnreachable = (err: any) => !err?.response || err.response.status >= 500;
+
+/** Full-page message when a single item couldn't be loaded because the server is unreachable. */
+export function Unreachable({ what }: { what: string }) {
   return (
-    <p className="rounded-lg border border-dashed border-mustard/60 bg-mustard-soft/60 px-3 py-2 text-[12px] text-mustard-dark">
-      {children || 'Showing sample data – the server returned nothing for this list.'}
-    </p>
+    <div className="container py-20 text-center">
+      <h1 className="font-display text-2xl font-bold">We couldn&apos;t load {what}</h1>
+      <p className="mt-2 text-slate">Check your internet connection and try again.</p>
+      <button type="button" onClick={() => window.location.reload()} className="btn btn-teal mt-5">
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/** Shown in place of a list when it couldn't be loaded. */
+export function LoadError({ error, what, onRetry }: { error: any; what: string; onRetry: () => void }) {
+  if (!error) return null;
+  return (
+    <div className="pa-card px-6 py-10 text-center">
+      <p className="font-display text-lg font-semibold">We couldn&apos;t load {what}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-slate">
+        {isUnreachable(error) ? 'Check your internet connection and try again.' : errorMessage(error, 'Try again in a moment.')}
+      </p>
+      <button type="button" onClick={onRetry} className="btn btn-teal mt-4">
+        Try again
+      </button>
+    </div>
   );
 }
 

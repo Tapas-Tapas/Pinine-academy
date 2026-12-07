@@ -25,7 +25,7 @@ const when = (n: AdminNotice) => {
 };
 
 export default function AdminNoticesPage() {
-  const { items, setItems, loading, error } = useList<AdminNotice>('/admin/notices?page_size=100', null);
+  const { items, setItems, loading, error } = useList<AdminNotice>('/admin/notices?page_size=100');
   const [tab, setTab] = useState<string>('');
   const [q, setQ] = useState('');
   const [deleting, setDeleting] = useState<AdminNotice | null>(null);
