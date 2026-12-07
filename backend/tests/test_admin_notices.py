@@ -1,3 +1,4 @@
+import csv
 import io
 from datetime import timedelta
 
@@ -9,7 +10,7 @@ from rest_framework.test import APIClient
 
 from core.jobs import run_all
 from exams import services as exam_services
-from exams.models import Question
+from exams.models import Attempt, Question, Result
 from notices.models import Notice, Notification
 
 from .helpers import client_for, close_exam, make_exam, make_user, open_exam
@@ -122,6 +123,38 @@ class ResultNoticeTests(TestCase):
         self.assertEqual(titles, ["Public"])
 
 
+class NoticeLinkTests(TestCase):
+    def test_button_link_must_be_on_site_or_https(self):
+        admin = client_for(make_user("admin@example.com", role="admin"))
+        base = {"title": "T", "summary": "S", "body": "B", "type": "general", "cta_label": "Open"}
+        for good in ["/books", "/examinations?type=NEET", "https://wa.me/911234567890", ""]:
+            r = admin.post("/api/v1/admin/notices", {**base, "cta_link": good}, format="json")
+            self.assertEqual(r.status_code, 201, (good, r.data))
+        for bad in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "//evil.example",
+                    "/\\evil.example", "http://plain-http.example", "vbscript:x"]:
+            r = admin.post("/api/v1/admin/notices", {**base, "cta_link": bad}, format="json")
+            self.assertEqual(r.status_code, 400, bad)
+
+
+class ResultsCsvTests(TestCase):
+    def test_formulas_typed_by_students_stay_plain_text(self):
+        admin = client_for(make_user("admin@example.com", role="admin"))
+        exam = make_exam()
+        names = ['=HYPERLINK("https://evil.example","Click")', "+1+2", "-3+4", "@SUM(A1)", "Riya Das"]
+        for i, name in enumerate(names):
+            u = make_user(f"s{i}@example.com")
+            exam.registrations.create(user=u, reg_code=f"R{i}", name_on_result=name)
+            a = Attempt.objects.create(user=u, exam=exam, attempt_no=1, status="graded", started_at=timezone.now(),
+                                       deadline=timezone.now(), seed=1, session_token=f"t{i}")
+            Result.objects.create(attempt=a, score=-2 if i == 0 else 4, max_score=12, correct=1, wrong=0,
+                                  unattempted=2, accuracy=100, weak_topics=[])
+        body = admin.get(f"/api/v1/admin/exams/{exam.pk}/results?export=csv").content.decode()
+        rows = list(csv.DictReader(io.StringIO(body)))
+        got = {r["name"] for r in rows}
+        self.assertEqual(got, {"'" + n if n[0] in "=+-@" else n for n in names})
+        self.assertIn("-2", {r["score"] for r in rows})  # a real negative score is not touched
+
+
 class SmokeTests(TestCase):
     """Every list endpoint answers 200 with some data in place (catches query bugs early)."""
 
@@ -151,3 +184,12 @@ class SmokeTests(TestCase):
         for url in ["me", "me/attempts", "me/registrations", "notifications", "orders"]:
             self.assertEqual(sc.get(f"/api/v1/{url}").status_code, 200, url)
         self.assertEqual(APIClient().get("/healthz").status_code, 200)
+
+
+class ExcelImportSafetyTests(TestCase):
+    def test_excel_files_are_read_with_defusedxml(self):
+        # Without defusedxml, openpyxl parses .xlsx XML unprotected and a crafted file could
+        # freeze the server ("billion laughs"). It is in requirements.txt; this keeps it there.
+        from openpyxl.xml import DEFUSEDXML
+
+        self.assertTrue(DEFUSEDXML, "Install defusedxml (pip install -r requirements.txt)")

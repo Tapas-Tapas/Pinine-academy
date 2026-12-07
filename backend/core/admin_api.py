@@ -220,7 +220,7 @@ class ExamAdminViewSet(AuditedModelViewSet):
             if data:
                 w = csv.DictWriter(resp, fieldnames=list(data[0].keys()))
                 w.writeheader()
-                w.writerows(data)
+                w.writerows({k: csv_safe(v) for k, v in row.items()} for row in data)
             return resp
         return Response({"counts": exam_services.exam_counts(exam), "results": data})
 
@@ -238,6 +238,18 @@ class ExamAdminViewSet(AuditedModelViewSet):
         dry_run = str(request.data.get("dry_run", "true")).lower() != "false"
         result = import_questions_xlsx(exam, upload, dry_run, request.user)
         return Response(result, status=200 if dry_run or not result["errors"] else 400)
+
+
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """Students type their own name, so a cell could start with "=" and run as a formula
+    when an admin opens the file in Excel. Prefix such text with ' so it stays plain text.
+    Numbers (scores can be negative) are left alone."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
 
 
 class AttemptAdminView(APIView):
@@ -401,6 +413,17 @@ class NoticeAdminSerializer(serializers.ModelSerializer):
         model = Notice
         exclude = ["created_by", "fanned_out_at"]
         read_only_fields = ["status", "published_at", "last_error"]
+
+    def validate_cta_link(self, value):
+        """The button link is shown to every student, so only a page on this site ("/books")
+        or an https:// address is allowed: never javascript: or another scheme."""
+        value = (value or "").strip()
+        if not value:
+            return ""
+        on_site = value.startswith("/") and not value.startswith("//") and "\\" not in value
+        if not (on_site or value.lower().startswith("https://")) or any(ord(c) < 32 for c in value):
+            raise serializers.ValidationError("Use a page on this site like /books, or a full https:// link.")
+        return value
 
     def validate(self, data):
         image = data.get("image_url", getattr(self.instance, "image_url", ""))

@@ -10,13 +10,14 @@ import { BookCover } from './BookCover';
 import { GOOGLE_CLIENT_ID, GoogleButton, SHOW_GOOGLE } from './GoogleButton';
 import { Logo } from './Logo';
 import { isAdminUser } from './SiteHeader';
+import { safeNext } from '@/lib/safeNext';
 
 type Step = 'form' | 'otp-login' | 'otp-login-code' | 'reset' | 'reset-code' | 'verify' | 'google-details';
 
 export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get('next');
+  const next = safeNext(params.get('next')); // only a path on this site (see lib/safeNext.ts)
   const { user, login, register, googleSignIn, requestOtp, verifyOtp, resetPassword } = useAuth();
   const [step, setStep] = useState<Step>(params.get('step') === 'verify' ? 'verify' : 'form');
   const [busy, setBusy] = useState(false);
