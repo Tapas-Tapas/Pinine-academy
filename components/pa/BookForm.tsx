@@ -46,7 +46,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
     stock: book?.stock !== undefined ? String(book.stock) : '100',
     cover_url: book?.cover_url || '',
     cover_public_id: (book as any)?.cover_public_id || '',
-    cover_color: book?.cover_color || '#0F1B2D',
+    cover_color: book?.cover_color || '#161A47',
   });
   const [flags, setFlags] = useState({ is_active: book?.is_active ?? true, is_featured: !!book?.is_featured });
   const [slugTouched, setSlugTouched] = useState(editing);
@@ -95,7 +95,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
       stock: Number(f.stock) || 0,
       cover_url: f.cover_url.trim(),
       cover_public_id: f.cover_public_id,
-      cover_color: /^#[0-9a-f]{6}$/i.test(f.cover_color) ? f.cover_color : '#0F1B2D',
+      cover_color: /^#[0-9a-f]{6}$/i.test(f.cover_color) ? f.cover_color : '#161A47',
       ...flags,
     };
     try {

@@ -5,24 +5,24 @@
 @layer base {
   :root {
     --background: 60 9% 95%;
-    --foreground: 215 50% 12%;
+    --foreground: 236 52% 18%;
     --card: 0 0% 100%;
-    --card-foreground: 215 50% 12%;
+    --card-foreground: 236 52% 18%;
     --popover: 0 0% 100%;
-    --popover-foreground: 215 50% 12%;
-    --primary: 172 78% 25%;
+    --popover-foreground: 236 52% 18%;
+    --primary: 154 98% 24%;
     --primary-foreground: 0 0% 100%;
     --secondary: 60 6% 92%;
-    --secondary-foreground: 215 50% 12%;
+    --secondary-foreground: 236 52% 18%;
     --muted: 60 6% 92%;
     --muted-foreground: 215 11% 40%;
-    --accent: 168 36% 92%;
-    --accent-foreground: 172 78% 20%;
+    --accent: 146 44% 92%;
+    --accent-foreground: 154 97% 20%;
     --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
     --border: 60 6% 89%;
     --input: 60 6% 86%;
-    --ring: 172 78% 25%;
+    --ring: 154 98% 24%;
     --radius: 0.75rem;
   }
 
@@ -45,7 +45,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #0E7466;
+    outline: 2px solid #017A45;
     outline-offset: 2px;
   }
 
@@ -73,7 +73,7 @@
   .btn-lg { @apply px-5 py-3 text-[15px]; }
   .btn-teal { @apply bg-teal text-white hover:bg-teal-dark; }
   .btn-ink { @apply bg-ink text-white hover:bg-ink-2; }
-  .btn-soft { @apply bg-teal-soft text-teal hover:bg-[#d3eae5]; }
+  .btn-soft { @apply bg-teal-soft text-teal hover:bg-[#D2ECDD]; }
   .btn-outline { @apply border border-ink/80 bg-white text-ink hover:bg-paper; }
   .btn-ghost { @apply border border-line bg-white text-ink hover:bg-paper; }
   .btn-wa { @apply bg-wa text-white hover:bg-wa-dark; }

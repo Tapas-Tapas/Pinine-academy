@@ -51,7 +51,7 @@ export default function AdminDashboard() {
         d.results_waiting > 0 && { tone: 'bg-mustard', text: `${plural(d.results_waiting, 'exam')} closed, results not published`, href: '/admin/results' },
         d.emails_failed > 0 && { tone: 'bg-live', text: `${plural(d.emails_failed, 'email')} failed to send`, href: '/admin/notifications' },
         d.books_low_stock > 0 && { tone: 'bg-mustard', text: `${plural(d.books_low_stock, 'book')} with fewer than 10 copies`, href: '/admin/books' },
-        d.contact_unhandled > 0 && { tone: 'bg-[#2E3A8C]', text: `${plural(d.contact_unhandled, 'message')} to answer`, href: '/admin/messages' },
+        d.contact_unhandled > 0 && { tone: 'bg-brand-blue', text: `${plural(d.contact_unhandled, 'message')} to answer`, href: '/admin/messages' },
       ].filter(Boolean) as { tone: string; text: string; href: string }[])
     : [];
 

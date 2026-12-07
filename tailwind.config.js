@@ -14,9 +14,12 @@ module.exports = {
         display: ['var(--font-outfit)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
       },
       colors: {
-        // Pinene brand tokens (sampled from the redesign PDF)
-        ink: { DEFAULT: '#0F1B2D', 2: '#1B2A3F', 3: '#24344B' },
-        teal: { DEFAULT: '#0E7466', dark: '#0A5D52', soft: '#E2F1EE', mid: '#A9D8CF' },
+        // Pinene brand tokens, taken from the logo (public/brand): green #02834B and blue #2E338F.
+        // The site green is a shade darker than the logo green so small text stays readable (4.9:1 on paper).
+        // `teal` is the main action colour (now the logo green); `ink` is a deep version of the logo blue.
+        ink: { DEFAULT: '#161A47', 2: '#20255E', 3: '#2A3074' },
+        teal: { DEFAULT: '#017A45', dark: '#016A3C', soft: '#E3F3EA', mid: '#A6DABE' },
+        brand: { blue: '#2E338F', 'blue-soft': '#E9EAF6', light: '#4DD08C', 'light-2': '#8EE6B5' },
         mustard: { DEFAULT: '#F2B33D', soft: '#FDF1D8', dark: '#9A6A0C' },
         paper: { DEFAULT: '#F4F4F1', 2: '#ECECE7' },
         line: '#E5E5E0',
@@ -47,9 +50,9 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)',
       },
       boxShadow: {
-        book: '0 18px 30px -14px rgba(15,27,45,.45), 0 4px 10px -4px rgba(15,27,45,.2)',
-        card: '0 1px 2px rgba(15,27,45,.04)',
-        pop: '0 24px 60px -20px rgba(15,27,45,.35)',
+        book: '0 18px 30px -14px rgba(22,26,71,.45), 0 4px 10px -4px rgba(22,26,71,.2)',
+        card: '0 1px 2px rgba(22,26,71,.04)',
+        pop: '0 24px 60px -20px rgba(22,26,71,.35)',
       },
       keyframes: {
         'book-rise': {
