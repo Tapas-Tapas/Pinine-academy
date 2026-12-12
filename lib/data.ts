@@ -7,13 +7,19 @@ import { ApiBook, ApiExam, ApiNotice, Book, Exam, Notice, fromApiBook, fromApiEx
 
 export { errorMessage } from './apiClient';
 
+/** Public lists already fetched in this tab, so going Back shows them at once (and at the same
+ * scroll position) while a fresh copy loads. Never used for anything tied to the signed-in user. */
+const keptLists = new Map<string, unknown[]>();
+
 /**
  * Fetch a list from the API. If the request fails, the list is empty and
  * `error` is set, so the page can say what went wrong and offer `reload`.
+ * With `keep`, the last copy is shown straight away on the next visit and quietly refreshed.
  */
-export function useList<T, R = any>(path: string | null, map?: (x: R) => T) {
-  const [items, setItems] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useList<T, R = any>(path: string | null, map?: (x: R) => T, { keep = false } = {}) {
+  const kept = keep && path ? (keptLists.get(path) as T[] | undefined) : undefined;
+  const [items, setItems] = useState<T[]>(kept || []);
+  const [loading, setLoading] = useState(!kept);
   const [error, setError] = useState<any>(null);
   const [tick, setTick] = useState(0);
 
@@ -25,17 +31,20 @@ export function useList<T, R = any>(path: string | null, map?: (x: R) => T) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!(keep && keptLists.has(path))) setLoading(true);
     apiClient
       .get(path)
       .then((res) => {
         if (!alive) return;
         const list = listOf<R>(res.data);
-        setItems(map ? list.map(map) : (list as unknown as T[]));
+        const mapped = map ? list.map(map) : (list as unknown as T[]);
+        if (keep) keptLists.set(path, mapped);
+        setItems(mapped);
         setError(null);
       })
       .catch((err) => {
         if (!alive) return;
+        if (keep && keptLists.has(path)) return; // keep showing the last good copy
         setError(err);
         setItems([]);
       })
@@ -55,44 +64,52 @@ export const qs = (params: Record<string, string | number | boolean | undefined 
 };
 
 /** Public store. */
-export const useBooks = () => useList<Book, ApiBook>(`/books${qs({ page_size: 100 })}`, fromApiBook);
+export const useBooks = () => useList<Book, ApiBook>(`/books${qs({ page_size: 400 })}`, fromApiBook, { keep: true });
 
 /** Live mock tests that have not closed yet. */
-export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, fromApiExam);
+export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, fromApiExam, { keep: true });
 
 /** Every non-draft exam, including closed and published ones. */
-export const useAllExams = () => useList<Exam, ApiExam>(`/exams${qs({ page_size: 100 })}`, fromApiExam);
+export const useAllExams = () => useList<Exam, ApiExam>(`/exams${qs({ page_size: 100 })}`, fromApiExam, { keep: true });
 
 /** Previous-year papers. */
-export const usePYQs = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'pyq', page_size: 100 })}`, fromApiExam);
+export const usePYQs = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'pyq', page_size: 100 })}`, fromApiExam, { keep: true });
 
 /** Practice and chapter tests. */
-export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'practice', page_size: 100 })}`, fromApiExam);
+export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'practice', page_size: 100 })}`, fromApiExam, { keep: true });
 
 export const useNotices = (type?: string) =>
-  useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice);
+  useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice, { keep: true });
 
 /** The newest published notice an admin chose to show on the home page (it always has a poster). */
 export const useHomeNotice = () => {
-  const r = useList<Notice, ApiNotice>(`/notices${qs({ show_on_home: 'true', page_size: 1 })}`, fromApiNotice);
+  const r = useList<Notice, ApiNotice>(`/notices${qs({ show_on_home: 'true', page_size: 1 })}`, fromApiNotice, { keep: true });
   return { notice: r.items[0], loading: r.loading };
 };
 
 /** Numbers for the home page band (only the ones that should show). */
-export const useHomeStats = () => useList<{ key: string; value: string; label: string }>('/home-stats');
+export const useHomeStats = () => useList<{ key: string; value: string; label: string }>('/home-stats', undefined, { keep: true });
 
 /** Sunday test toppers: the latest published week and a few before it. */
+let keptToppers: import('@/components/pa/toppers').WeeklyToppers | null = null;
+
 export function useWeeklyToppers() {
-  const [data, setData] = useState<import('@/components/pa/toppers').WeeklyToppers>({ latest: null, previous: [] });
-  const [loading, setLoading] = useState(true);
+  // Kept like the public lists, so the home page is full height at once when visitors come back.
+  const [data, setData] = useState<import('@/components/pa/toppers').WeeklyToppers>(keptToppers || { latest: null, previous: [] });
+  const [loading, setLoading] = useState(!keptToppers);
   const [error, setError] = useState<any>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    setLoading(true);
+    if (!keptToppers) setLoading(true);
     apiClient
       .get('/weekly-toppers')
-      .then((res) => alive && (setData({ latest: res.data?.latest ?? null, previous: res.data?.previous ?? [] }), setError(null)))
+      .then((res) => {
+        if (!alive) return;
+        keptToppers = { latest: res.data?.latest ?? null, previous: res.data?.previous ?? [] };
+        setData(keptToppers);
+        setError(null);
+      })
       .catch((e) => alive && setError(e))
       .finally(() => alive && setLoading(false));
     return () => {

@@ -4,7 +4,7 @@
 """
 import logging
 
-from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError as DjangoValidationError
 from django.http import Http404
 from rest_framework import exceptions, status
 from rest_framework.response import Response
@@ -43,7 +43,8 @@ def api_exception_handler(exc, context):
     if isinstance(exc, DjangoValidationError):
         fields = exc.message_dict if hasattr(exc, "message_dict") else {"non_field_errors": exc.messages}
         return _error("invalid", "Some fields are not valid.", 400, fields)
-    if isinstance(exc, Http404):
+    # A record looked up by id in a service (order, attempt...) that does not exist is a 404, not a crash.
+    if isinstance(exc, (Http404, ObjectDoesNotExist)):
         return _error("not_found", "Not found.", 404)
     if isinstance(exc, PermissionDenied):
         return _error("forbidden", "You do not have access to this.", 403)

@@ -93,7 +93,12 @@ class OTPRequestView(APIView):
         user = User.objects.filter(email=email, is_active=True).first()
         should_send = user is not None and not (purpose == "verify" and user.email_verified)
         if should_send:
-            services.issue_otp(email, purpose)
+            try:
+                services.issue_otp(email, purpose)
+            except AppError as e:
+                if e.code != "otp_limit":
+                    raise
+                # Over the limit: say nothing different, or the reply would show the account exists.
         # Same reply either way, so this can't be used to find out who has an account.
         return Response({"status": "sent_if_account_exists"})
 

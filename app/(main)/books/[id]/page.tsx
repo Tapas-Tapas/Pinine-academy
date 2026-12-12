@@ -9,7 +9,8 @@ import { BookCover, CoverTile } from '@/components/pa/BookCover';
 import { BookCard, useAddBook } from '@/components/pa/BookCard';
 import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
 import { useBooks } from '@/lib/data';
-import { ApiBook, Book, SITE, bookClassLabel, fromApiBook, inr } from '@/lib/pinene';
+import { ApiBook, Book, SITE, bookClassLabel, countModules, fromApiBook, inr, moduleRange, seriesSegments } from '@/lib/pinene';
+import { ModuleMap } from '@/components/pa/ModuleMap';
 
 export default function BookDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,7 +58,15 @@ export default function BookDetailPage() {
     );
 
   const out = book.inStock === false;
-  const related = all.filter((b) => b.id !== book.id && (b.subject === book.subject || b.category === book.category)).slice(0, 3);
+  // The book itself comes from the detail request, so it's in the map even if the list is still loading.
+  const segments = book.series && book.module ? seriesSegments([book, ...all.filter((b) => b.series === book.series && b.id !== book.id)]) : [];
+  const total = countModules(segments);
+  const inSeries = segments.find((s) => s.book.id === book.id) || { label: '' };
+  const related = all
+    .filter((b) => b.id !== book.id && (!book.series || b.series !== book.series) && (b.subject === book.subject || b.category === book.category))
+    // Same class first, so a Class 11 module suggests other Class 11 books.
+    .sort((a, b) => Number(b.classLevel === book.classLevel) - Number(a.classLevel === book.classLevel))
+    .slice(0, 3);
 
   return (
     <div className="container pb-24 pt-6 md:pb-20 md:pt-10">
@@ -84,6 +93,19 @@ export default function BookDetailPage() {
             )}
           </div>
           <p className={`mt-2 text-sm font-semibold ${out ? 'text-live' : 'text-ok'}`}>{out ? 'Out of stock' : 'In stock'}</p>
+
+          {segments.length > 1 && (
+            <section aria-labelledby="series-map" className="mt-6 max-w-[520px] rounded-2xl bg-white p-4 ring-1 ring-line">
+              <h2 id="series-map" className="text-[14px] font-semibold">
+                {book.series} has {total} modules in {segments.length} books
+              </h2>
+              <p className="mt-0.5 text-[13px] text-slate">
+                This book is {moduleRange(book).toLowerCase()}
+                {inSeries.label && inSeries.label !== book.title ? ` (${inSeries.label})` : ''}. Pick another part below.
+              </p>
+              <ModuleMap series={book.series!} segments={segments} currentId={book.id} className="mt-3" />
+            </section>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-3">
             <button disabled={out} onClick={() => add(book)} className="btn btn-teal btn-lg">

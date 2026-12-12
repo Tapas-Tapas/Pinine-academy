@@ -143,6 +143,10 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ),
     "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
+    # Proxies in front of Django (nginx in production, Next.js in development). Request limits
+    # then use the address the nearest proxy saw, not an X-Forwarded-For the visitor wrote
+    # themselves. Add 1 for each extra proxy in front, such as Cloudflare.
+    "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT", "1")),
     "DEFAULT_THROTTLE_CLASSES": ("core.throttles.ScopedThrottle",),
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
@@ -198,6 +202,7 @@ DEFAULT_FROM_EMAIL = env("EMAIL_FROM", "Pinene Academy <no-reply@localhost>")
 OTP_HMAC_KEY = env("OTP_HMAC_KEY", required=True)
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
+OTP_SENDS_PER_HOUR = 5  # codes one email address can receive in an hour
 GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", "")
 OWNER_WHATSAPP_NUMBER = env("OWNER_WHATSAPP_NUMBER", "")  # digits with country code, e.g. 91 then the 10-digit number
 FREE_DELIVERY_THRESHOLD = int(env("FREE_DELIVERY_THRESHOLD", "500"))

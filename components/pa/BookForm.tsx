@@ -11,7 +11,7 @@ import { uploadImage } from '@/lib/upload';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
 import { BookCover, CoverTile } from './BookCover';
 
-const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Science', 'All subjects'];
+const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Social Science', 'Mental Ability', 'Social Studies', 'Science', 'All subjects'];
 const slugify = (s: string) =>
   s
     .toLowerCase()
@@ -47,6 +47,9 @@ export function BookForm({ book }: { book?: ApiBook }) {
     cover_url: book?.cover_url || '',
     cover_public_id: (book as any)?.cover_public_id || '',
     cover_color: book?.cover_color || '#161A47',
+    series: book?.series || '',
+    module: book?.module ? String(book.module) : '',
+    module_to: book?.module_to ? String(book.module_to) : '',
   });
   const [flags, setFlags] = useState({ is_active: book?.is_active ?? true, is_featured: !!book?.is_featured });
   const [slugTouched, setSlugTouched] = useState(editing);
@@ -96,6 +99,9 @@ export function BookForm({ book }: { book?: ApiBook }) {
       cover_url: f.cover_url.trim(),
       cover_public_id: f.cover_public_id,
       cover_color: /^#[0-9a-f]{6}$/i.test(f.cover_color) ? f.cover_color : '#161A47',
+      series: f.series.trim(),
+      module: f.series.trim() && f.module ? Number(f.module) : null,
+      module_to: f.series.trim() && f.module && f.module_to && Number(f.module_to) > Number(f.module) ? Number(f.module_to) : null,
       ...flags,
     };
     try {
@@ -183,6 +189,15 @@ export function BookForm({ book }: { book?: ApiBook }) {
               <Field label="Useful for" hint="e.g. JEE and NEET">
                 <input className="field" value={f.useful_for} onChange={set('useful_for')} />
               </Field>
+              <Field label="Series" hint="Modules of one series are shown together, e.g. JEE Physics">
+                <input className="field" value={f.series} onChange={set('series')} maxLength={80} placeholder="JEE Physics" />
+              </Field>
+              <Field label="First module" hint={f.series ? 'Where this book starts in the series: 1, 5…' : 'Set a series first'}>
+                <input className="field" inputMode="numeric" disabled={!f.series.trim()} value={f.module} onChange={(e) => setF({ ...f, module: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+              </Field>
+              <Field label="Last module" hint="For a book of several modules, e.g. 4 for modules 1–4. Empty for one module.">
+                <input className="field" inputMode="numeric" disabled={!f.module} value={f.module_to} onChange={(e) => setF({ ...f, module_to: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+              </Field>
               <Field label="Author">
                 <input className="field" value={f.author} onChange={set('author')} />
               </Field>
@@ -223,7 +238,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
             <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
               <Field label="Front cover image" hint="JPG or PNG up to 5 MB, ideally 1200 × 1600 px. Without one, a drawn cover in the colour on the right is used.">
                 <div className="flex gap-2">
-                  <input className="field" type="url" placeholder="https://…" value={f.cover_url} onChange={(e) => setF({ ...f, cover_url: e.target.value, cover_public_id: '' })} />
+                  <input className="field" placeholder="https://… or /books/covers/…" value={f.cover_url} onChange={(e) => setF({ ...f, cover_url: e.target.value, cover_public_id: '' })} />
                   <input
                     ref={fileRef}
                     type="file"

@@ -19,7 +19,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from books.models import Book, Chapter
+from books.models import Book, Chapter, module_label
 from exams import services as exam_services
 from exams.models import Attempt, Exam, Question, QuestionKey, Registration, Result
 from notices import services as notice_services
@@ -32,6 +32,7 @@ from .audit import audit
 from .exceptions import AppError
 from . import home_stats, toppers
 from .models import AuditLog, ContactMessage, HomeStat, ToppersWeek, WeeklyTopper
+from .pagination import CataloguePagination
 from .permissions import IsAdminRole
 
 User = get_user_model()
@@ -258,7 +259,10 @@ class AttemptAdminView(APIView):
     permission_classes = [IsAdminRole]
 
     def post(self, request, pk):
-        minutes = int(request.data.get("minutes", 0))
+        try:
+            minutes = int(request.data.get("minutes") or 0)
+        except (TypeError, ValueError):
+            minutes = 0
         if not 1 <= minutes <= 120:
             raise AppError("invalid", "Minutes must be between 1 and 120.")
         a = exam_services.extend_attempt(pk, minutes, request.user, reopen=bool(request.data.get("reopen")))
@@ -463,8 +467,33 @@ class BookAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
         fields = "__all__"
+        # The series/module uniqueness is checked in validate() with a readable message; DRF's
+        # generated validator would also make both fields required for every book.
+        validators = []
+        extra_kwargs = {"series": {"required": False}, "module": {"required": False}, "module_to": {"required": False}}
+
+    def validate_cover_url(self, value):
+        value = (value or "").strip()
+        if value and not (value.startswith("https://") or (value.startswith("/books/covers/") and ".." not in value)):
+            raise serializers.ValidationError("Use an https:// link or a /books/covers/ path.")
+        return value
 
     def validate(self, data):
+        series = data.get("series", getattr(self.instance, "series", ""))
+        module = data.get("module", getattr(self.instance, "module", None))
+        module_to = data.get("module_to", getattr(self.instance, "module_to", None))
+        if module_to and (not module or module_to < module):
+            raise serializers.ValidationError({"module_to": "The last module must be the first module or later."})
+        if module_to == module:
+            data["module_to"] = module_to = None  # one module: store it the simple way
+        if series and module:
+            last = module_to or module
+            others = Book.objects.filter(series=series, module__isnull=False).exclude(pk=getattr(self.instance, "pk", None))
+            for b in others:
+                if b.module <= last and (b.module_to or b.module) >= module:
+                    raise serializers.ValidationError(
+                        {"module": f"{series} already has {module_label(b.module, b.module_to).lower()} in “{b.title}”."}
+                    )
         price = data.get("price", getattr(self.instance, "price", None))
         mrp = data.get("mrp", getattr(self.instance, "mrp", None))
         if price is not None and mrp is not None and price > mrp:
@@ -474,9 +503,11 @@ class BookAdminSerializer(serializers.ModelSerializer):
 
 class BookAdminViewSet(AuditedModelViewSet):
     serializer_class = BookAdminSerializer
+    # The admin list loads every book at once, like the store, so none drops off the end.
+    pagination_class = CataloguePagination
     filterset_fields = ["category", "is_active"]
-    search_fields = ["title", "subject"]
-    queryset = Book.objects.order_by("title")
+    search_fields = ["title", "subject", "series"]
+    queryset = Book.objects.order_by("series", "module", "title")
 
     def perform_destroy(self, instance):
         # Books in past orders are kept; hide them instead.
