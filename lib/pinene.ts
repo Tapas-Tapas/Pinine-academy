@@ -62,6 +62,11 @@ export interface Book {
   rating?: number;
   badge?: string;
   group?: 'Solved papers';
+  /** e.g. "JEE Physics": modules of one series are shown together, in module order. */
+  series?: string;
+  /** First module in the book; a set of modules also has moduleTo (e.g. modules 1–4). */
+  module?: number | null;
+  moduleTo?: number | null;
 }
 
 export type CoverTone = 'ink' | 'mustard' | 'teal' | 'beige' | 'indigo' | 'violet' | 'maroon' | 'mint' | 'navy';
@@ -137,8 +142,10 @@ export function bookClassLabel(b: Book) {
 }
 
 export function bookFilterKey(b: Book): string[] {
+  // A book's own category decides its shelf, so a Class 9 foundation book "for IIT-JEE and NEET"
+  // stays out of the JEE and NEET filters. Matching words is only for books without one.
+  if (BOOK_CATEGORY_LABEL_SET.has(b.category)) return [b.category];
   const keys: string[] = [];
-  if (BOOK_CATEGORY_LABEL_SET.has(b.category)) keys.push(b.category);
   if (b.category === 'Class 9' || b.category === 'Class 10') keys.push('Class 9–10');
   if (b.category === 'Class 11' || b.category === 'Class 12') keys.push('Class 11–12');
   const text = `${b.usefulFor || ''} ${b.title} ${b.category}`.toLowerCase();
@@ -184,6 +191,9 @@ export interface ApiBook {
   stock?: number;
   is_active?: boolean;
   isbn?: string;
+  series?: string;
+  module?: number | null;
+  module_to?: number | null;
 }
 
 export function fromApiBook(b: ApiBook): Book {
@@ -211,7 +221,84 @@ export function fromApiBook(b: ApiBook): Book {
     is_bestseller: b.is_featured,
     badge: b.in_stock === false ? 'Out of stock' : b.is_featured ? 'Bestseller' : undefined,
     group: b.category === 'solved_papers' ? 'Solved papers' : undefined,
+    series: b.series || undefined,
+    module: b.module ?? null,
+    moduleTo: b.module_to ?? null,
   };
+}
+
+/** Series in the order the store shows them: Class 9 → 12, then JEE, then NEET. */
+const SERIES_RANK = [/^Class 9 /, /^Class 10 /, /^Class 11 /, /^Class 12 /, /^JEE /, /^NEET /];
+const SUBJECT_RANK = ['Foundation', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Social Studies', 'Mental Ability'];
+function seriesRank(s: string) {
+  const r = SERIES_RANK.findIndex((re) => re.test(s));
+  const sub = SUBJECT_RANK.findIndex((x) => s.includes(x));
+  return (r < 0 ? 99 : r) * 100 + (sub < 0 ? 50 : sub);
+}
+
+/** Last module in a book (its first, for a one-module book). */
+export const lastModule = (b: Pick<Book, 'module' | 'moduleTo'>) => b.moduleTo || b.module || 0;
+
+/** "Module 3" or "Modules 1–4". */
+export function moduleRange(b: Pick<Book, 'module' | 'moduleTo'>) {
+  if (!b.module) return '';
+  return b.moduleTo && b.moduleTo > b.module ? `Modules ${b.module}–${b.moduleTo}` : `Module ${b.module}`;
+}
+
+/** One book's run of modules on a series' module map. */
+export interface ModuleSegment {
+  book: Book;
+  first: number;
+  last: number;
+  /** What tells the books of the series apart: the class (JEE Physics) or the subject (Class 9 Foundation). */
+  label: string;
+  color: string;
+}
+
+export interface BookSeries {
+  name: string;
+  books: Book[];
+  /** Modules in the whole series, e.g. 8 for JEE Physics (counted, so a skipped number isn't one). */
+  total: number;
+  segments: ModuleSegment[];
+  /** e.g. "8 modules in 2 books". */
+  span: string;
+}
+
+/** Map of a series' modules, one segment per book, in module order. */
+export function seriesSegments(books: Book[]): ModuleSegment[] {
+  const sorted = books.filter((b) => b.module).sort((a, b) => (a.module ?? 0) - (b.module ?? 0));
+  const oneSubject = new Set(sorted.map((b) => b.subject)).size <= 1;
+  return sorted.map((b) => ({
+    book: b,
+    first: b.module!,
+    last: lastModule(b),
+    label: (oneSubject ? b.classLevel : b.subject) || b.title,
+    color: b.coverColor || '#161A47',
+  }));
+}
+
+/** How many modules a set of books holds. */
+export const countModules = (segments: ModuleSegment[]) => segments.reduce((n, s) => n + s.last - s.first + 1, 0);
+
+/** Group books by series, each in module order; books with no series go last under "More books". */
+export function groupBySeries(books: Book[]): BookSeries[] {
+  const map = new Map<string, Book[]>();
+  for (const b of books) {
+    const k = b.series || '';
+    if (!map.has(k)) map.set(k, []);
+    map.get(k)!.push(b);
+  }
+  return Array.from(map.entries())
+    .sort(([a], [b]) => (a ? seriesRank(a) : 1e6) - (b ? seriesRank(b) : 1e6) || a.localeCompare(b))
+    .map(([name, list]) => {
+      const sorted = [...list].sort((a, b) => (a.module ?? 999) - (b.module ?? 999) || a.title.localeCompare(b.title));
+      const segments = name ? seriesSegments(sorted) : [];
+      const total = countModules(segments);
+      const n = sorted.length;
+      const span = total > 1 ? `${total} modules in ${n} ${n === 1 ? 'book' : 'books'}` : '';
+      return { name: name || 'More books', books: sorted, total, segments, span };
+    });
 }
 
 /** Path to a book's page. */

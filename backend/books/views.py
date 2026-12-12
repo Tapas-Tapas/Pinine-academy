@@ -3,6 +3,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from core.pagination import CataloguePagination
+
 from .models import Book, Chapter
 
 
@@ -20,6 +22,7 @@ class BookSerializer(serializers.ModelSerializer):
         fields = [
             "id", "slug", "title", "subtitle", "category", "class_level", "subject", "useful_for", "author",
             "edition", "pages", "description", "price", "mrp", "in_stock", "cover_url", "cover_color", "is_featured",
+            "series", "module", "module_to",
         ]
 
     def get_in_stock(self, obj):
@@ -31,9 +34,10 @@ class BookViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = [AllowAny]
     serializer_class = BookSerializer
+    pagination_class = CataloguePagination
     lookup_field = "slug"
-    filterset_fields = ["category", "is_featured"]
-    search_fields = ["title", "subject", "class_level", "author"]
+    filterset_fields = ["category", "is_featured", "series"]
+    search_fields = ["title", "subject", "class_level", "author", "series"]
     ordering_fields = ["price", "title", "created_at"]
 
     def get_queryset(self):

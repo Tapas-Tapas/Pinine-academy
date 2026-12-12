@@ -1,22 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
-import { ApiBook, fromApiBook, inr } from '@/lib/pinene';
+import { ApiBook, fromApiBook, inr, moduleRange } from '@/lib/pinene';
 import { AdminBody, AdminHeader, Table, Td } from '@/components/pa/admin';
 import { BookCover } from '@/components/pa/BookCover';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Spinner } from '@/components/pa/Section';
 
 export default function AdminBooksPage() {
-  const { items, setItems, loading, error } = useList<ApiBook>('/admin/books?page_size=100');
+  const { items, setItems, loading, error } = useList<ApiBook>('/admin/books?page_size=400');
   const [q, setQ] = useState('');
+  // Books replaced by a newer set stay in the list for past orders; show the store's books first.
+  const [show, setShow] = useState<'live' | 'hidden' | 'all'>('live');
   const [hiding, setHiding] = useState<ApiBook | null>(null);
-  const list = items.filter((b) => !q || `${b.title} ${b.subject} ${b.class_level} ${b.category}`.toLowerCase().includes(q.toLowerCase()));
+  const counts = useMemo(() => {
+    const hidden = items.filter((b) => b.is_active === false).length;
+    return { live: items.length - hidden, hidden, all: items.length };
+  }, [items]);
+  const list = items.filter((b) => {
+    if (show === 'live' && b.is_active === false) return false;
+    if (show === 'hidden' && b.is_active !== false) return false;
+    return !q || `${b.title} ${b.series || ''} ${b.subject} ${b.class_level} ${b.category}`.toLowerCase().includes(q.toLowerCase());
+  });
 
   const setActive = async (b: ApiBook, is_active: boolean) => {
     try {
@@ -40,8 +50,19 @@ export default function AdminBooksPage() {
         <label className="relative block sm:w-72">
           <span className="sr-only">Search books</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-          <input className="field pl-9" placeholder="Search by title, subject or class" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="field pl-9" placeholder="Search by title, series, subject or class" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        <div role="group" aria-label="Which books to list" className="flex flex-wrap gap-2">
+          {([
+            ['live', 'On store'],
+            ['hidden', 'Hidden'],
+            ['all', 'All'],
+          ] as const).map(([v, label]) => (
+            <button key={v} data-active={show === v} aria-pressed={show === v} onClick={() => setShow(v)} className="chip">
+              {label} <span className="num ml-1 opacity-70">{counts[v]}</span>
+            </button>
+          ))}
+        </div>
         {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load books. Check that the backend is running.</p>}
         {loading ? (
           <div className="grid place-items-center py-16">
@@ -58,7 +79,9 @@ export default function AdminBooksPage() {
                       <BookCover book={book} size="xs" className="h-11 w-8" />
                       <span>
                         <span className="block font-semibold">{b.title}</span>
-                        <span className="text-[12px] text-slate">{[b.subject, b.class_level].filter(Boolean).join(' · ')}</span>
+                        <span className="text-[12px] text-slate">
+                          {b.series ? [b.series, moduleRange(book)].filter(Boolean).join(' · ') : [b.subject, b.class_level].filter(Boolean).join(' · ')}
+                        </span>
                       </span>
                     </span>
                   </Td>
@@ -91,7 +114,9 @@ export default function AdminBooksPage() {
             })}
             {!list.length && (
               <tr>
-                <Td className="py-10 text-center text-slate">{items.length ? 'No books match your search.' : 'No books yet. Add the first one.'}</Td>
+                <Td className="py-10 text-center text-slate">
+                  {!items.length ? 'No books yet. Add the first one.' : q ? 'No books match your search.' : show === 'hidden' ? 'No hidden books.' : 'No books on the store.'}
+                </Td>
               </tr>
             )}
           </Table>

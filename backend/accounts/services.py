@@ -34,6 +34,12 @@ def issue_otp(email, purpose):
     code = f"{secrets.randbelow(1_000_000):06d}"
     now = timezone.now()
     with transaction.atomic():
+        # Per inbox, whatever address the requests come from: stops inbox flooding, and
+        # caps the guesses an attacker gets (each new code allows OTP_MAX_ATTEMPTS more).
+        sent = EmailOTP.objects.filter(email=email, created_at__gte=now - timedelta(hours=1)).count()
+        if sent >= settings.OTP_SENDS_PER_HOUR:
+            log.warning("otp_send_limit", extra={"purpose": purpose})
+            raise AppError("otp_limit", "Too many codes sent to this email. Try again in an hour.", 429)
         EmailOTP.objects.filter(email=email, purpose=purpose, consumed_at__isnull=True).update(consumed_at=now)
         EmailOTP.objects.create(
             email=email,
