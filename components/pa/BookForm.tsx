@@ -8,6 +8,7 @@ import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { ApiBook, BOOK_CATEGORIES, bookCategoryLabel, fromApiBook, inr } from '@/lib/pinene';
 import { uploadImage } from '@/lib/upload';
+import { CROP, useImageCropper } from './ImageCropper';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
 import { BookCover, CoverTile } from './BookCover';
 
@@ -57,7 +58,11 @@ export function BookForm({ book }: { book?: ApiBook }) {
 
   const onTitle = (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, title: e.target.value, slug: slugTouched ? f.slug : slugify(e.target.value) });
 
-  const pickCover = async (file: File) => {
+  const { crop, dialog: cropDialog } = useImageCropper();
+
+  const pickCover = async (picked: File) => {
+    const file = await crop(picked, CROP.bookCover);
+    if (!file) return;
     setUploading(true);
     try {
       const { url, public_id } = await uploadImage(file, 'cover');
@@ -236,7 +241,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
 
           <FormCard title="Cover">
             <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-              <Field label="Front cover image" hint="JPG or PNG up to 5 MB, ideally 1200 × 1600 px. Without one, a drawn cover in the colour on the right is used.">
+              <Field label="Front cover image" hint="JPG, PNG or WebP. After choosing, you crop it to the book card’s shape. Without one, a drawn cover in the colour on the right is used.">
                 <div className="flex gap-2">
                   <input className="field" placeholder="https://… or /books/covers/…" value={f.cover_url} onChange={(e) => setF({ ...f, cover_url: e.target.value, cover_public_id: '' })} />
                   <input
@@ -285,6 +290,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
         </aside>
       </AdminBody>
       <MobileActions>{actions}</MobileActions>
+      {cropDialog}
     </>
   );
 }

@@ -1,8 +1,10 @@
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
+from django.utils.html import escape, linebreaks
 from django.db import transaction
 from django.utils import timezone
 
@@ -80,6 +82,51 @@ def fanout_notice(notice):
     return count
 
 
+def site_link(link):
+    """A full https:// address for a notification's link, so it works from an email."""
+    base = settings.SITE_URL.rstrip("/")
+    if not link:
+        return base
+    if link.startswith(("http://", "https://")):
+        return link
+    return base + (link if link.startswith("/") else "/" + link)
+
+
+def notification_email(n):
+    """The email for one notification: plain text plus a simple branded HTML version."""
+    url = site_link(n.link)
+    button = "Read the notice" if n.kind == "notice" else "Open Pinene Academy"
+    text = "\n\n".join(p for p in [n.body, f"{button}: {url}", "Pinene Academy"] if p)
+    body_html = linebreaks(escape(n.body)) if n.body else ""
+    html = f"""<!doctype html>
+<html><body style="margin:0;background:#F4F6F5;font-family:Arial,Helvetica,sans-serif;color:#161A47">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#161A47;padding:18px 28px;color:#ffffff;font-size:17px;font-weight:bold">Pinene Academy</td></tr>
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 12px;font-size:21px;line-height:1.3;color:#161A47">{escape(n.title)}</h1>
+<div style="font-size:15px;line-height:1.6;color:#3B4060">{body_html}</div>
+<p style="margin:24px 0 0"><a href="{escape(url)}" style="display:inline-block;background:#017A45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px">{button}</a></p>
+</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid #E3E6EA;font-size:12px;line-height:1.5;color:#6B7085">
+You get this email because you have a Pinene Academy account.
+</td></tr>
+</table></td></tr></table></body></html>"""
+    msg = EmailMultiAlternatives(n.title, text, None, [n.user.email])
+    msg.attach_alternative(html, "text/html")
+    return msg
+
+
+DAILY_LIMIT_WAIT = timedelta(hours=3)
+
+
+def is_daily_limit(exc):
+    """Gmail answers 550 5.4.5 "Daily user sending limit exceeded" once its cap is used up."""
+    text = str(exc).lower()
+    return "5.4.5" in text or "sending limit" in text
+
+
 def send_pending_emails():
     """Send queued notification emails in batches; back off and give up after 5 tries."""
     now = timezone.now()
@@ -93,11 +140,16 @@ def send_pending_emails():
         )
         for n in rows:
             try:
-                text = f"{n.body}\n\nOpen Pinene Academy to see more." if n.body else "Open Pinene Academy to see more."
-                send_mail(n.title, text, None, [n.user.email], fail_silently=False)
+                notification_email(n).send(fail_silently=False)
                 n.email_status = "sent"
                 sent += 1
-            except Exception:
+            except Exception as exc:
+                if is_daily_limit(exc):
+                    # Gmail's daily cap: not this email's fault. Keep it, and the rest, for later.
+                    n.email_next_try_at = now + DAILY_LIMIT_WAIT
+                    n.save(update_fields=["email_next_try_at"])
+                    log.warning("email_daily_limit_reached", extra={"sent_this_run": sent})
+                    break
                 n.email_attempts += 1
                 if n.email_attempts >= MAX_EMAIL_ATTEMPTS:
                     n.email_status = "failed"

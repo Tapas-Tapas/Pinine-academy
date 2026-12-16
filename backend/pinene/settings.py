@@ -204,7 +204,8 @@ OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_SENDS_PER_HOUR = 5  # codes one email address can receive in an hour
 GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", "")
-OWNER_WHATSAPP_NUMBER = env("OWNER_WHATSAPP_NUMBER", "")  # digits with country code, e.g. 91 then the 10-digit number
+# Every book order opens WhatsApp to this number: digits with country code (91 then the 10-digit number).
+OWNER_WHATSAPP_NUMBER = env("OWNER_WHATSAPP_NUMBER") or "919861247722"
 FREE_DELIVERY_THRESHOLD = int(env("FREE_DELIVERY_THRESHOLD", "500"))
 SHIPPING_FEE = int(env("SHIPPING_FEE", "49"))
 EXAM_GRACE_SECONDS = 5

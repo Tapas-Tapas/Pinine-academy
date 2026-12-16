@@ -248,7 +248,8 @@ export default function CheckoutPage() {
               <MessageCircle className="h-4 w-4" /> {busy ? 'Saving order…' : sendLabel}
             </button>
             <p className="mt-3 text-[12px] leading-relaxed text-slate">
-              This opens WhatsApp with your order already typed. Tap send, and we will reply within a few hours (10 AM–7 PM).
+              This opens WhatsApp to Pinene Academy (<span className="num whitespace-nowrap">{SITE.phone}</span>) with your order
+              already typed. Tap send, and we reply {SITE.replyTime} ({SITE.hours}).
             </p>
           </div>
 

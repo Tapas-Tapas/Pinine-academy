@@ -6,6 +6,7 @@ import { Plus, Upload, X } from 'lucide-react';
 import apiClient, { apiError } from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
 import { uploadImage } from '@/lib/upload';
+import { CROP, useImageCropper } from '@/components/pa/ImageCropper';
 import { AdminBody, AdminHeader } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Modal } from '@/components/pa/Modal';
@@ -69,7 +70,7 @@ export default function WeeklyToppersAdminPage() {
   return (
     <>
       <AdminHeader title="Weekly toppers" sub="The top 3 in JEE and NEET from each Sunday test. The home page shows the two 1st places.">
-        <button className="btn btn-ink" onClick={() => setAdding(true)}>
+        <button className="btn btn-teal" onClick={() => setAdding(true)}>
           <Plus className="h-4 w-4" /> Add a Sunday
         </button>
       </AdminHeader>
@@ -124,7 +125,7 @@ export default function WeeklyToppersAdminPage() {
             <p className="mx-auto mt-1 max-w-[46ch] text-sm text-slate">
               After each Sunday test, add the top 3 students for JEE and NEET. Until a week is published, the home page leaves the toppers card out.
             </p>
-            <button className="btn btn-ink mt-5" onClick={() => setAdding(true)}>
+            <button className="btn btn-teal mt-5" onClick={() => setAdding(true)}>
               <Plus className="h-4 w-4" /> Add last Sunday
             </button>
           </div>
@@ -188,7 +189,7 @@ function AddWeek({ onClose, onAdded }: { onClose: () => void; onAdded: (w: Week)
         <button className="btn btn-ghost btn-lg" onClick={onClose}>
           Cancel
         </button>
-        <button className="btn btn-ink btn-lg" disabled={busy || !isSunday} onClick={add}>
+        <button className="btn btn-teal btn-lg" disabled={busy || !isSunday} onClick={add}>
           {busy ? 'Adding…' : 'Add'}
         </button>
       </div>
@@ -210,6 +211,7 @@ function WeekEditor({
   const [slots, setSlots] = useState<Slots>(() => toSlots(week));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  const { crop, dialog: cropDialog } = useImageCropper();
   const [publishing, setPublishing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const published = week.status === 'published';
@@ -287,7 +289,9 @@ function WeekEditor({
                   slot={x}
                   uploading={uploading === `${st.key}${i}`}
                   onChange={(p) => update(st.key, i, p)}
-                  onUpload={async (file) => {
+                  onUpload={async (picked) => {
+                    const file = await crop(picked, CROP.topper);
+                    if (!file) return;
                     setUploading(`${st.key}${i}`);
                     try {
                       const { url, public_id } = await uploadImage(file, 'topper');
@@ -306,7 +310,7 @@ function WeekEditor({
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5">
-        <button className="btn btn-ink" disabled={!dirty || saving || !!uploading} onClick={save}>
+        <button className="btn btn-teal" disabled={!dirty || saving || !!uploading} onClick={save}>
           {saving ? 'Saving…' : 'Save changes'}
         </button>
         {published ? (
@@ -348,6 +352,7 @@ function WeekEditor({
         body="This removes this Sunday's toppers and their photos for good. To hide them for now, use Unpublish instead."
         onConfirm={remove}
       />
+      {cropDialog}
     </section>
   );
 }
@@ -388,7 +393,7 @@ function SlotRow({
           {uploading ? <Spinner /> : <Upload className="h-4 w-4" />}
         </span>
       </button>
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => (e.target.files?.[0] && onUpload(e.target.files[0]), (e.target.value = ''))} />
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => (e.target.files?.[0] && onUpload(e.target.files[0]), (e.target.value = ''))} />
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="mb-1 block text-[12px] font-semibold text-slate">
           {PLACE[place - 1]} place

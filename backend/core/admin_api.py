@@ -2,6 +2,7 @@
 Every change is written to the audit log in the same transaction."""
 import csv
 import hashlib
+import logging
 import time
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -34,6 +35,8 @@ from . import home_stats, toppers
 from .models import AuditLog, ContactMessage, HomeStat, ToppersWeek, WeeklyTopper
 from .pagination import CataloguePagination
 from .permissions import IsAdminRole
+
+log = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -79,13 +82,15 @@ class DashboardView(APIView):
             "exams": Exam.objects.count(),
             "exams_upcoming": Exam.objects.filter(status=Exam.Status.SCHEDULED).count(),
             "live_attempts": Attempt.objects.filter(status=Attempt.Status.IN_PROGRESS).count(),
-            "results_waiting": Exam.objects.filter(category="live", status=Exam.Status.CLOSED).count(),
+            # By the clock, like effective_status: a test whose time is up counts even before the job marks it closed.
+            "results_waiting": Exam.objects.filter(category="live", closes_at__lte=timezone.now())
+            .exclude(status__in=[Exam.Status.DRAFT, Exam.Status.PUBLISHED]).count(),
             "orders_pending": Order.objects.filter(status__in=["pending", "contacted"]).count(),
             "orders_pending_over_24h": Order.objects.filter(status="pending", created_at__lt=now - timedelta(hours=24)).count(),
             "books_low_stock": Book.objects.filter(is_active=True, stock__lt=10).count(),
             "contact_unhandled": ContactMessage.objects.filter(handled=False).count(),
             "emails_failed": Notification.objects.filter(email_status="failed").count(),
-            "recent_activity": list(AuditLog.objects.values("action", "target_type", "target_id", "created_at")[:10]),
+            "recent_activity": list(AuditLog.objects.values("action", "target_type", "target_id", "before", "after", "created_at")[:10]),
         })
 
 
@@ -823,13 +828,49 @@ class AuditLogView(APIView):
 
     def get(self, request):
         qs = AuditLog.objects.select_related("actor")
-        if request.query_params.get("target_type"):
-            qs = qs.filter(target_type=request.query_params["target_type"])
+        kind = request.query_params.get("target_type", "").strip().lower()
+        if kind:
+            # Entries store the model's full label ("books.Book"); the filter sends just "book".
+            qs = qs.filter(target_type__iendswith="." + kind)
         return Response([
             {"actor": a.actor.email if a.actor else None, "action": a.action, "target_type": a.target_type,
              "target_id": a.target_id, "before": a.before, "after": a.after, "created_at": a.created_at}
             for a in qs[:200]
         ])
+
+
+class EmailTestView(APIView):
+    """GET: which address emails come from and how they are sent. POST: send a test email to yourself."""
+
+    permission_classes = [IsAdminRole]
+
+    def _setup(self):
+        console = settings.EMAIL_BACKEND.endswith("console.EmailBackend")
+        return {
+            "from": settings.DEFAULT_FROM_EMAIL,
+            "sending": "console" if console else ("smtp" if settings.EMAIL_HOST else "not_set"),
+            "host": "" if console else settings.EMAIL_HOST,
+        }
+
+    def get(self, request):
+        return Response(self._setup())
+
+    def post(self, request):
+        from django.core.mail import send_mail
+
+        setup = self._setup()
+        if setup["sending"] == "not_set":
+            raise AppError("email_not_set", "Email sending is not set up. Add the EMAIL_* settings to backend/.env.")
+        try:
+            send_mail(
+                "Test email from Pinene Academy",
+                "This is a test. If you can read it, emails to students (notices, sign-in codes) will arrive.",
+                None, [request.user.email], fail_silently=False,
+            )
+        except Exception as exc:  # the SMTP server's reason helps the admin fix the settings
+            log.warning("email_test_failed", extra={"error": str(exc)[:200]})
+            raise AppError("email_failed", f"The email could not be sent: {str(exc)[:200]}", 502)
+        return Response({**setup, "to": request.user.email})
 
 
 class EmailHealthView(APIView):

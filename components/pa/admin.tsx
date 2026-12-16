@@ -142,10 +142,39 @@ const ACTION_WORDS: Record<string, string> = {
   'toppers_week.publish': 'Weekly toppers published',
   'toppers_week.unpublish': 'Weekly toppers unpublished',
   'toppers_week.delete': 'Toppers week deleted',
+  'homespotlight.update': 'Home page spotlight edited',
+  'homespotlight.create': 'Home page spotlight added',
 };
 
-export const activityText = (a: { action: string; target_type?: string; target_id?: string }) =>
-  `${ACTION_WORDS[a.action] || a.action.replace(/[._]/g, ' ')}${a.target_type ? ` · ${a.target_type} #${a.target_id}` : ''}`;
+/** What admins call each kind of record (entries store the code's name, like "books.Book"). */
+const TARGET_NOUN: Record<string, string> = {
+  user: 'Student',
+  book: 'Book',
+  exam: 'Exam',
+  question: 'Question',
+  notice: 'Notice',
+  order: 'Order',
+  attempt: 'Attempt',
+  toppersweek: 'Toppers week',
+  homespotlight: 'Spotlight',
+  homestat: 'Home page number',
+};
+
+const VERB: Record<string, string> = { create: 'added', update: 'edited', delete: 'deleted' };
+
+type Activity = { action: string; target_type?: string; target_id?: string; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null };
+
+/** "Book edited: Physics Module 1", or "Student account changed (#2)" when the entry holds no name. */
+export const activityText = (a: Activity) => {
+  const kind = (a.target_type || '').split('.').pop()!.toLowerCase();
+  const noun = TARGET_NOUN[kind] || kind;
+  const [obj, verb] = a.action.split('.');
+  const words = ACTION_WORDS[a.action] || (VERB[verb] ? `${TARGET_NOUN[obj.replace(/_/g, '')] || noun || obj} ${VERB[verb]}` : a.action.replace(/[._]/g, ' '));
+  const data = { ...(a.before || {}), ...(a.after || {}) };
+  const name = ['title', 'name', 'order_number', 'label'].map((k) => data[k]).find((v) => typeof v === 'string' && v);
+  if (name) return `${words}: ${name}`;
+  return a.target_id ? `${words} (#${a.target_id})` : words;
+};
 
 export const shortAgo = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 6e4));

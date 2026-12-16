@@ -138,7 +138,9 @@ function ResultsInner() {
   const params = useSearchParams();
   const router = useRouter();
   const { items, loading, reload } = useList<ApiExam>('/admin/exams?page_size=100');
-  const exams = items.filter((e) => e.status !== 'draft');
+  // Live tests that have closed but whose results students can't see yet come first: they need the admin.
+  const waiting = (e: ApiExam) => e.category === 'live' && (e.effective_status || e.status) === 'closed';
+  const exams = items.filter((e) => e.status !== 'draft').sort((a, b) => Number(waiting(b)) - Number(waiting(a)));
   const selected = params.get('exam');
   const exam = exams.find((e) => String(e.id) === selected);
 
@@ -158,11 +160,22 @@ function ResultsInner() {
                 <Td className="whitespace-nowrap">{e.closes_at ? fmtDay(new Date(e.closes_at)) : 'Any time'}</Td>
                 <Td className="num">{e.registration_count ?? '—'} registered</Td>
                 <Td>
-                  <ExamStatusPill exam={{ status: e.effective_status || e.status, category: e.category }} />
+                  {waiting(e) ? (
+                    <span className="tag bg-mustard-soft text-mustard-dark">Waiting to publish</span>
+                  ) : (
+                    <ExamStatusPill exam={{ status: e.effective_status || e.status, category: e.category }} />
+                  )}
                 </Td>
                 <Td className="text-right text-[13px] font-semibold">
-                  <button className="text-teal" onClick={() => router.replace(`/admin/results?exam=${e.id}`, { scroll: false })}>
-                    View
+                  <button
+                    className="text-teal hover:underline"
+                    onClick={() => {
+                      router.replace(`/admin/results?exam=${e.id}`, { scroll: false });
+                      // The results open under the list; bring them into view.
+                      setTimeout(() => document.getElementById('exam-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                    }}
+                  >
+                    {waiting(e) ? 'Review and publish' : 'View'}
                   </button>
                 </Td>
               </tr>
@@ -174,7 +187,11 @@ function ResultsInner() {
             )}
           </Table>
         )}
-        {exam && <ExamResults exam={exam} onPublished={reload} />}
+        {exam && (
+          <div id="exam-results" className="scroll-mt-6">
+            <ExamResults exam={exam} onPublished={reload} />
+          </div>
+        )}
       </AdminBody>
     </>
   );

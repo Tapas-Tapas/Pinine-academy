@@ -47,21 +47,24 @@ export default function AdminBooksPage() {
         </Link>
       </AdminHeader>
       <AdminBody>
-        <label className="relative block sm:w-72">
-          <span className="sr-only">Search books</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-          <input className="field pl-9" placeholder="Search by title, series, subject or class" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <div role="group" aria-label="Which books to list" className="flex flex-wrap gap-2">
-          {([
-            ['live', 'On store'],
-            ['hidden', 'Hidden'],
-            ['all', 'All'],
-          ] as const).map(([v, label]) => (
-            <button key={v} data-active={show === v} aria-pressed={show === v} onClick={() => setShow(v)} className="chip">
-              {label} <span className="num ml-1 opacity-70">{counts[v]}</span>
-            </button>
-          ))}
+        {/* Same layout as the other admin lists: filter tabs on the left, search on the right. */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div role="group" aria-label="Which books to list" className="seg max-w-full self-start overflow-x-auto">
+            {([
+              ['live', 'On store'],
+              ['hidden', 'Hidden'],
+              ['all', 'All'],
+            ] as const).map(([v, label]) => (
+              <button key={v} data-active={show === v} aria-pressed={show === v} onClick={() => setShow(v)}>
+                {label} <span className="num ml-1 opacity-60">{counts[v]}</span>
+              </button>
+            ))}
+          </div>
+          <label className="relative">
+            <span className="sr-only">Search books</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
+            <input className="field w-full pl-9 sm:w-72" placeholder="Search title, series, subject or class" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
         </div>
         {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load books. Check that the backend is running.</p>}
         {loading ? (

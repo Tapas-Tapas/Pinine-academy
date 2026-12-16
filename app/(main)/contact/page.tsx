@@ -2,15 +2,40 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { MapPin, MessageCircle, Minus, Plus } from 'lucide-react';
+import { Check, Copy, Mail, MapPin, MessageCircle, Minus, Phone, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { SITE, inr, whatsappLink } from '@/lib/pinene';
+import { SITE, inr, mapsHref, telHref, whatsappLink } from '@/lib/pinene';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { useAuth } from '@/lib/AuthContext';
 import { displayName } from '@/components/pa/SiteHeader';
 
 // Values match backend/core/models.py ContactMessage.TOPICS and ROLES.
+/** Copies a phone number or email: on a computer, tel: and mailto: links often do nothing. */
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setDone(true);
+      setTimeout(() => setDone(false), 1800);
+    } catch {
+      toast.error('Copy is blocked in this browser. Select the text instead.');
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={done ? `${label} copied` : `Copy ${label}`}
+      className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-teal hover:bg-teal-soft focus-visible:bg-teal-soft"
+    >
+      {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+      <span aria-live="polite">{done ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+}
+
 const TOPIC_OPTIONS = [
   { value: 'order', label: 'Book order or delivery' },
   { value: 'exam', label: 'Mock test or result' },
@@ -78,7 +103,7 @@ function Contact() {
       });
       setSent(true);
       setF((s) => ({ ...s, message: '', order: '' }));
-      toast.success('Message sent', { description: 'We reply within a working day (10 AM–7 PM).' });
+      toast.success('Message sent', { description: `We reply ${SITE.replyTime} (${SITE.hours}).` });
     } catch (err) {
       toast.error(errorMessage(err, 'Could not send your message. Try WhatsApp instead.'));
     } finally {
@@ -91,39 +116,79 @@ function Contact() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[1fr_1.25fr] md:gap-8">
         <div>
           <h1 className="font-display text-[32px] font-bold leading-tight md:text-[42px]">Get in touch</h1>
-          <p className="mt-3 max-w-[340px] text-[15px] leading-relaxed text-slate">
-            Questions about an order, a mock test or bulk orders for your school. We reply within one working day.
+          <p className="mt-3 max-w-[360px] text-[15px] leading-relaxed text-slate">
+            Questions about an order, a mock test or a bulk order for your school. We reply {SITE.replyTime}.
           </p>
-          <a href={whatsappLink('Hi Pinene Academy, I have a question.')} target="_blank" rel="noreferrer" className="mt-6 flex items-center gap-3 rounded-xl bg-wa p-4 text-white hover:bg-wa-dark">
-            <MessageCircle className="h-5 w-5" />
-            <span>
-              <span className="block font-semibold">Chat on WhatsApp</span>
-              <span className="text-[12px] text-white/85">Fastest for order and test queries</span>
+          {/* The quickest way to reach us, so it leads, with the number on show. */}
+          <a
+            href={whatsappLink('Hi Pinene Academy, I have a question.')}
+            target="_blank"
+            rel="noreferrer"
+            className="group mt-6 flex items-center gap-4 rounded-2xl bg-wa p-5 text-white transition-colors hover:bg-wa-dark"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
+              <MessageCircle className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[19px] font-semibold leading-tight">Chat on WhatsApp</span>
+              <span className="num mt-0.5 block text-[15px] text-white/90">{SITE.phone}</span>
+              <span className="mt-1 block text-[13px] text-white/80">Fastest for orders and test questions</span>
             </span>
           </a>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <a href={`tel:${SITE.phone}`} className="pa-card p-3.5">
-              <span className="block text-[12px] text-slate">Phone</span>
-              <span className="block font-semibold">{SITE.phone}</span>
-              <span className="block text-[11px] text-slate">Mon–Sat, 10 AM–6 PM</span>
-            </a>
-            <a href={`mailto:${SITE.email}`} className="pa-card p-3.5">
-              <span className="block text-[12px] text-slate">Email</span>
-              <span className="block break-all font-semibold">{SITE.email}</span>
-              <span className="block text-[11px] text-slate">Reply within 24 hours</span>
-            </a>
-          </div>
-          <div className="pa-card mt-3 overflow-hidden">
-            <div className="grid h-40 place-items-center bg-[#E6EAE7] text-sm text-slate">
-              <span className="flex flex-col items-center gap-1">
-                <MapPin className="h-6 w-6 fill-live text-live" /> Google Map of your office
-              </span>
-            </div>
-            <div className="p-3.5">
-              <span className="block text-[12px] text-slate">Office and warehouse</span>
-              <span className="font-semibold">{SITE.address}</span>
-            </div>
-          </div>
+
+          <section aria-labelledby="call-email" className="pa-card mt-4">
+            <h2 id="call-email" className="px-5 pt-4 font-display text-[16px] font-semibold">
+              Call or email
+            </h2>
+            <ul className="divide-y divide-line">
+              <li className="flex items-start gap-3 px-5 py-4">
+                <Phone className="mt-1 h-4 w-4 shrink-0 text-slate" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <a href={telHref(SITE.phone)} className="num block whitespace-nowrap font-semibold hover:text-teal">
+                    {SITE.phone}
+                  </a>
+                  <span className="block text-[13px] text-slate">{SITE.hours}</span>
+                </span>
+                <CopyButton value={SITE.phone} label="phone number" />
+              </li>
+              <li className="flex items-start gap-3 px-5 py-4">
+                <Mail className="mt-1 h-4 w-4 shrink-0 text-slate" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <a href={`mailto:${SITE.email}`} className="block font-semibold hover:text-teal">
+                    {SITE.email.split('@')[0]}
+                    <wbr />@{SITE.email.split('@')[1]}
+                  </a>
+                  <span className="block text-[13px] text-slate">We reply {SITE.replyTime}</span>
+                </span>
+                <CopyButton value={SITE.email} label="email address" />
+              </li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="offices" className="pa-card mt-4">
+            <h2 id="offices" className="px-5 pt-4 font-display text-[16px] font-semibold">
+              Visit us
+            </h2>
+            <ul className="grid divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              {SITE.offices.map((o) => (
+                <li key={o.label} className="flex flex-col px-5 py-4">
+                  <span className="flex items-center gap-1.5 text-[13px] text-slate">
+                    <MapPin className="h-3.5 w-3.5" aria-hidden /> {o.label}
+                  </span>
+                  <address className="mt-1 not-italic font-semibold leading-snug">{o.address}</address>
+                  <a
+                    href={mapsHref(o.address)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-auto pt-3 text-[13px] font-semibold text-teal hover:underline"
+                  >
+                    Get directions
+                    <span className="sr-only"> to the {o.label.toLowerCase()} (opens Google Maps)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
         <form onSubmit={submit} className="pa-card relative self-start p-5 md:p-7">
@@ -174,7 +239,7 @@ function Contact() {
             <button disabled={busy} className="btn btn-teal btn-lg">
               {busy ? 'Sending…' : 'Send message'}
             </button>
-            <span className="text-[12px] text-slate">{sent ? 'Sent. We will reply by phone or email.' : 'We reply within a working day.'}</span>
+            <span className="text-[12px] text-slate">{sent ? 'Sent. We will reply by phone or email.' : `We reply ${SITE.replyTime}.`}</span>
           </div>
         </form>
       </div>
