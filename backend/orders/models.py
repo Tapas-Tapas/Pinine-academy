@@ -34,6 +34,11 @@ class Order(models.Model):
     city = models.CharField(max_length=80)
     state = models.CharField(max_length=60, blank=True)
     note = models.CharField(max_length=500, blank=True)
+    # Filled in by the admin when the parcel is handed to a courier; the student sees them.
+    # db_default keeps inserts from older code (which doesn't know these columns) working during a deploy.
+    courier = models.CharField(max_length=60, blank=True, default="", db_default="")
+    tracking_number = models.CharField(max_length=60, blank=True, default="", db_default="")
+    tracking_url = models.URLField(max_length=300, blank=True, default="", db_default="")
     stock_decremented = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -65,7 +70,11 @@ class OrderItem(models.Model):
 
 
 class OrderEvent(models.Model):
-    """Status history: who moved the order, when, and why."""
+    """Status history: who moved the order, when, and why.
+
+    An event whose from_status equals to_status is an update the admin posted
+    without changing the status (for example "Courier delayed, arriving Monday").
+    """
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="events")
     from_status = models.CharField(max_length=12, blank=True)

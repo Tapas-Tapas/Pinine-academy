@@ -151,6 +151,49 @@ def _notify_student(order):
     if order.status in labels:
         notify_user(
             order.user, kind="order", title=f"{labels[order.status]} ({order.order_number})",
-            body=f"Total ₹{order.total:,.0f}.", link=f"/orders/{order.order_number}",
+            body=f"Total ₹{order.total:,.0f}.", link=f"/dashboard/orders/{order.order_number}",
             dedupe_key=f"order:{order.pk}:{order.status}", email=order.status in (S.CONFIRMED, S.SHIPPED),
         )
+
+
+TRACKING_FIELDS = ("courier", "tracking_number", "tracking_url")
+
+
+def post_update(order_id, actor, note="", tracking=None):
+    """Add a note to the order's history, and/or set its courier details, without changing its status.
+
+    The student sees the note on their order page and gets a notification. Saving
+    tracking details for the first time also sends an email.
+    """
+    from notices.services import notify_user
+
+    note = (note or "").strip()[:300]
+    tracking = {k: (v or "").strip() for k, v in (tracking or {}).items() if k in TRACKING_FIELDS}
+    url = tracking.get("tracking_url")
+    if url and not url.lower().startswith(("https://", "http://")):
+        raise AppError("invalid", "The tracking link must start with https://.")
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order_id)
+        before = {k: getattr(order, k) for k in tracking}
+        changed = {k: v for k, v in tracking.items() if before[k] != v}
+        if not note and not changed:
+            raise AppError("invalid", "Write an update or change the courier details.")
+        if order.status == S.CANCELLED:
+            raise AppError("invalid", "This order was cancelled.", 409)
+        had_tracking = bool(order.tracking_number or order.tracking_url)
+        for k, v in changed.items():
+            setattr(order, k, v)
+        if changed:
+            order.save(update_fields=[*changed, "updated_at"])
+        if not note and changed:
+            bits = [order.courier, order.tracking_number and f"tracking number {order.tracking_number}"]
+            note = "Courier details: " + ", ".join(b for b in bits if b) if any(bits) else "Courier details removed"
+        ev = OrderEvent.objects.create(order=order, from_status=order.status, to_status=order.status, note=note, actor=actor)
+        audit(actor, "order.update", order, before=before, after={**changed, "note": note})
+        first_tracking = not had_tracking and bool(order.tracking_number or order.tracking_url)
+        notify_user(
+            order.user, kind="order", title=f"Update on your order {order.order_number}", body=note,
+            link=f"/dashboard/orders/{order.order_number}", dedupe_key=f"order:{order.pk}:event:{ev.pk}",
+            email=first_tracking,
+        )
+    return Order.objects.prefetch_related("items", "events").select_related("user").get(pk=order.pk)

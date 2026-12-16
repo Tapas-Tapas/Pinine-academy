@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Copy, ExternalLink, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { inr, whatsappLink } from '@/lib/pinene';
 import { Panel } from '@/components/pa/dash';
-import { Order, OrderProgress, OrderStatusPill, lineTotal, studentCanCancel, ORDER_STATUS_LABEL } from '@/components/pa/orders';
+import { Order, OrderProgress, OrderStatusPill, OrderTimeline, lineTotal, studentCanCancel } from '@/components/pa/orders';
 import { Modal } from '@/components/pa/Modal';
 import { Spinner } from '@/components/pa/Section';
 
@@ -65,17 +65,35 @@ export default function OrderDetailPage() {
       </div>
       <Panel>
         <OrderProgress status={o.status} />
-        {o.events?.length > 0 && (
-          <ol className="mt-4 space-y-1 border-t border-line pt-3 text-[13px] text-slate">
-            {o.events.map((ev, i) => (
-              <li key={i}>
-                {new Date(ev.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} ·{' '}
-                <span className="font-semibold text-ink">{ORDER_STATUS_LABEL[ev.to_status] || ev.to_status}</span>
-                {ev.note && ` · ${ev.note}`}
-              </li>
-            ))}
-          </ol>
+        {(o.courier || o.tracking_number || o.tracking_url) && o.status !== 'cancelled' && (
+          <div className="mt-5 flex gap-3 rounded-xl bg-teal-soft p-4">
+            <Truck className="mt-0.5 h-5 w-5 shrink-0 text-teal" aria-hidden />
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-semibold">{o.courier ? `Sent with ${o.courier}` : 'Sent by courier'}</p>
+              {o.tracking_number && (
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-slate">
+                  Tracking number
+                  <span className="num break-all font-semibold text-ink">{o.tracking_number}</span>
+                  <button
+                    onClick={() => navigator.clipboard?.writeText(o.tracking_number).then(() => toast.success('Tracking number copied'))}
+                    className="rounded p-1 text-teal hover:bg-white"
+                    aria-label="Copy tracking number"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </p>
+              )}
+              {o.tracking_url && (
+                <a href={o.tracking_url} target="_blank" rel="noreferrer noopener" className="btn btn-teal btn-sm mt-3">
+                  Track parcel <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
+            </div>
+          </div>
         )}
+        <div className="mt-5 border-t border-line pt-4">
+          <OrderTimeline order={o} />
+        </div>
       </Panel>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Panel title="Books">
