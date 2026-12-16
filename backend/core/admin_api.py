@@ -581,6 +581,12 @@ class OrderAdminViewSet(viewsets.ReadOnlyModelViewSet):
         order = order_services.transition(pk, to, request.user, str(request.data.get("note", "")))
         return Response(OrderAdminSerializer(order).data)
 
+    @action(detail=True, methods=["post"], url_path="update")
+    def post_update(self, request, pk=None):
+        tracking = {k: str(request.data[k]) for k in order_services.TRACKING_FIELDS if k in request.data}
+        order = order_services.post_update(pk, request.user, str(request.data.get("note", "")), tracking)
+        return Response(OrderAdminSerializer(order).data)
+
     @action(detail=True, methods=["post"], url_path="mark-paid")
     def mark_paid(self, request, pk=None):
         with transaction.atomic():

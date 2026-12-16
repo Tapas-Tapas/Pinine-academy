@@ -41,6 +41,8 @@ const nextConfig = {
       { source: '/profile', destination: '/dashboard/profile', permanent: false },
       { source: '/student', destination: '/dashboard', permanent: false },
       { source: '/student/examinations/:path*', destination: '/dashboard/exams', permanent: false },
+      // Order notifications before Dec 2026 linked here.
+      { source: '/orders/:id', destination: '/dashboard/orders/:id', permanent: false },
       { source: '/student/orders/:id', destination: '/dashboard/orders/:id', permanent: false },
       { source: '/student/orders', destination: '/dashboard/orders', permanent: false },
       { source: '/student/notices', destination: '/dashboard/notices', permanent: false },

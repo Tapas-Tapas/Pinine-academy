@@ -7,7 +7,7 @@ import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { inr } from '@/lib/pinene';
 import { AdminBody, AdminHeader, Field, FormCard } from '@/components/pa/admin';
-import { ORDER_NEXT, ORDER_STATUS_LABEL, Order, OrderProgress, OrderStatus, OrderStatusPill, lineTotal } from '@/components/pa/orders';
+import { ORDER_NEXT, ORDER_STATUS_LABEL, Order, OrderProgress, OrderStatus, OrderStatusPill, OrderTimeline, lineTotal } from '@/components/pa/orders';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
 
@@ -38,11 +38,19 @@ export default function AdminOrderDetail() {
   const [error, setError] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [update, setUpdate] = useState('');
+  const [courier, setCourier] = useState({ courier: '', tracking_number: '', tracking_url: '' });
+
+  /** Courier fields are reset only on first load and after saving them, so typing there is never lost. */
+  const load = (data: Order, resetCourier = false) => {
+    setO(data);
+    if (resetCourier) setCourier({ courier: data.courier || '', tracking_number: data.tracking_number || '', tracking_url: data.tracking_url || '' });
+  };
 
   useEffect(() => {
     apiClient
       .get(`/admin/orders/${id}`)
-      .then((r) => setO(r.data))
+      .then((r) => load(r.data, true))
       .catch(() => setError(true));
   }, [id]);
 
@@ -54,7 +62,7 @@ export default function AdminOrderDetail() {
     setBusy(to);
     try {
       const { data } = await apiClient.post(`/admin/orders/${o.id}/transition`, { to_status: to, note: note.trim() });
-      setO(data);
+      load(data);
       setNote('');
       toast.success(`Order ${ORDER_STATUS_LABEL[to].toLowerCase()}`);
     } catch (e) {
@@ -68,7 +76,7 @@ export default function AdminOrderDetail() {
     setBusy('paid');
     try {
       const { data } = await apiClient.post(`/admin/orders/${o.id}/mark-paid`, { method: 'upi_manual' });
-      setO(data);
+      load(data);
       toast.success('Marked as paid');
     } catch (e) {
       toast.error(errorMessage(e, 'Could not mark it paid.'));
@@ -77,6 +85,25 @@ export default function AdminOrderDetail() {
     }
   };
 
+  const postUpdate = async (kind: 'note' | 'courier') => {
+    setBusy(kind);
+    try {
+      const body = kind === 'note' ? { note: update.trim() } : courier;
+      const { data } = await apiClient.post(`/admin/orders/${o.id}/update`, body);
+      load(data, kind === 'courier');
+      if (kind === 'note') setUpdate('');
+      toast.success(kind === 'note' ? 'Update sent to the student' : 'Courier details saved');
+    } catch (e) {
+      toast.error(errorMessage(e, 'Could not save the update.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const courierChanged =
+    courier.courier.trim() !== (o.courier || '') ||
+    courier.tracking_number.trim() !== (o.tracking_number || '') ||
+    courier.tracking_url.trim() !== (o.tracking_url || '');
   const next = ORDER_NEXT[o.status] || [];
   const msg = `Hi ${o.name}, this is Pinene Academy about your order ${o.order_number} (${o.items.map((i) => `${i.title} × ${i.quantity}`).join(', ')}). Total: ${inr(Number(o.total))}.`;
 
@@ -131,26 +158,8 @@ export default function AdminOrderDetail() {
               </div>
             </dl>
           </FormCard>
-          <FormCard title="History">
-            <ol className="space-y-2 text-sm">
-              {[...o.events].reverse().map((e, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-teal" />
-                  <span className="flex-1">
-                    <b>{ORDER_STATUS_LABEL[e.to_status] || e.to_status}</b>
-                    {e.note && <span className="text-slate"> – {e.note}</span>}
-                    <span className="block text-[12px] text-slate">{new Date(e.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                  </span>
-                </li>
-              ))}
-              {!o.events.some((e) => !e.from_status) && <li className="flex gap-3">
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-line" />
-                <span>
-                  <b>Placed</b>
-                  <span className="block text-[12px] text-slate">{new Date(o.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                </span>
-              </li>}
-            </ol>
+          <FormCard title="History" hint="The student sees this list on their order page.">
+            <OrderTimeline order={o} />
           </FormCard>
         </div>
         <div className="space-y-4">
@@ -173,6 +182,41 @@ export default function AdminOrderDetail() {
               <p className="text-sm text-slate">{o.status === 'delivered' ? 'This order is complete.' : 'This order was cancelled.'}</p>
             )}
           </FormCard>
+          {o.status !== 'cancelled' && (
+            <FormCard title="Post an update" hint="For news that isn't a status change. The student gets a notification.">
+              <div className="space-y-3">
+                <textarea
+                  className="field min-h-[84px]"
+                  value={update}
+                  onChange={(e) => setUpdate(e.target.value)}
+                  maxLength={300}
+                  placeholder="Book 3 is reprinting, so the set ships on Monday."
+                  aria-label="Update for the student"
+                />
+                <button onClick={() => postUpdate('note')} disabled={!!busy || !update.trim()} className="btn btn-teal w-full">
+                  {busy === 'note' ? 'Sending…' : 'Send update'}
+                </button>
+              </div>
+            </FormCard>
+          )}
+          {o.status !== 'cancelled' && (
+            <FormCard title="Courier details" hint="Shown to the student with a Track parcel button. Saving them the first time also emails the student.">
+              <div className="space-y-3">
+                <Field label="Courier">
+                  <input className="field" value={courier.courier} maxLength={60} placeholder="India Post, DTDC…" onChange={(e) => setCourier({ ...courier, courier: e.target.value })} />
+                </Field>
+                <Field label="Tracking number">
+                  <input className="field" value={courier.tracking_number} maxLength={60} onChange={(e) => setCourier({ ...courier, tracking_number: e.target.value })} />
+                </Field>
+                <Field label="Tracking link (optional)">
+                  <input className="field" type="url" inputMode="url" value={courier.tracking_url} maxLength={300} placeholder="https://" onChange={(e) => setCourier({ ...courier, tracking_url: e.target.value })} />
+                </Field>
+                <button onClick={() => postUpdate('courier')} disabled={!!busy || !courierChanged} className="btn btn-ghost w-full">
+                  {busy === 'courier' ? 'Saving…' : 'Save courier details'}
+                </button>
+              </div>
+            </FormCard>
+          )}
           <FormCard title="Deliver to">
             <p className="text-sm leading-relaxed">
               <b>{o.name}</b>

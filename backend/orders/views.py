@@ -29,7 +29,8 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "order_number", "status", "subtotal", "shipping_fee", "total", "payment_status", "payment_method",
-            "name", "whatsapp", "address", "pin_code", "city", "state", "note", "items", "events", "created_at",
+            "name", "whatsapp", "address", "pin_code", "city", "state", "note", "courier", "tracking_number", "tracking_url",
+            "items", "events", "created_at",
         ]
 
 
