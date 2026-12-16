@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import apiClient from '@/lib/apiClient';
+import { Mail } from 'lucide-react';
+import { toast } from 'sonner';
+import apiClient, { errorMessage } from '@/lib/apiClient';
 import { activityText, AdminBody, AdminHeader, Table, Td } from '@/components/pa/admin';
 import { StatTile } from '@/components/pa/dash';
 import { Spinner } from '@/components/pa/Section';
@@ -17,7 +19,68 @@ interface Entry {
   created_at: string;
 }
 
-const TYPES = ['', 'exam', 'question', 'notice', 'book', 'order', 'user', 'attempt'];
+interface Setup {
+  from: string;
+  sending: 'smtp' | 'console' | 'not_set';
+  host: string;
+}
+
+/** Where emails come from, and a way to check the settings work before a notice goes out. */
+function SendingFrom() {
+  const [setup, setSetup] = useState<Setup | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    apiClient.get('/admin/email-test').then((r) => setSetup(r.data)).catch(() => {});
+  }, []);
+  const test = async () => {
+    setBusy(true);
+    try {
+      const { data } = await apiClient.post('/admin/email-test');
+      toast.success('Test email sent', {
+        description: data.sending === 'console' ? 'Email is in test mode: it was printed in the backend terminal, not delivered.' : `Check the inbox of ${data.to}.`,
+      });
+    } catch (e) {
+      toast.error(errorMessage(e, 'The test email could not be sent.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!setup) return null;
+  const note =
+    setup.sending === 'smtp'
+      ? `Sent through ${setup.host}. Gmail allows about 500 emails a day; the rest go out the next day.`
+      : setup.sending === 'console'
+        ? 'Test mode: emails are printed in the backend terminal and not delivered. Set the EMAIL_* settings in backend/.env to send them.'
+        : 'Email is not set up. Add the EMAIL_* settings to backend/.env.';
+  return (
+    <section className="pa-card flex flex-wrap items-center gap-4 p-4">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-soft text-teal">
+        <Mail className="h-5 w-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] text-slate">Emails are sent from</p>
+        <p className="break-all font-semibold">{setup.from}</p>
+        <p className={setup.sending === 'smtp' ? 'mt-0.5 text-[12px] text-slate' : 'mt-0.5 text-[12px] font-semibold text-mustard-dark'}>{note}</p>
+      </div>
+      <button onClick={test} disabled={busy || setup.sending === 'not_set'} className="btn btn-ghost shrink-0">
+        {busy ? 'Sending…' : 'Send me a test email'}
+      </button>
+    </section>
+  );
+}
+
+const TYPES: [string, string][] = [
+  ['', 'Everything'],
+  ['exam', 'Exams'],
+  ['question', 'Questions'],
+  ['notice', 'Notices'],
+  ['book', 'Books'],
+  ['order', 'Orders'],
+  ['user', 'Students'],
+  ['attempt', 'Test attempts'],
+  ['toppersweek', 'Weekly toppers'],
+  ['homestat', 'Home page numbers'],
+];
 
 export default function EmailActivityPage() {
   const [health, setHealth] = useState<Record<string, number> | null>(null);
@@ -54,6 +117,7 @@ export default function EmailActivityPage() {
       </AdminHeader>
       <AdminBody>
         {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load everything. Check that the backend is running.</p>}
+        <SendingFrom />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Emails sent" value={health ? n('sent') : '—'} />
           <StatTile label="Waiting to send" value={health ? n('pending') : '—'} sub={n('pending') ? 'Sent by the background job' : undefined} subTone="slate" />
@@ -64,9 +128,9 @@ export default function EmailActivityPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-[17px] font-semibold">Admin activity</h2>
           <select className="field w-44" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by kind">
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t ? t[0].toUpperCase() + t.slice(1) + 's' : 'Everything'}
+            {TYPES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>

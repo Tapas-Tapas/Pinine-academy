@@ -43,6 +43,7 @@ admin_urls = [
     path("uploads/sign", admin_api.UploadSignView.as_view()),
     path("audit-log", admin_api.AuditLogView.as_view()),
     path("email-health", admin_api.EmailHealthView.as_view()),
+    path("email-test", admin_api.EmailTestView.as_view()),
     path("home-stats", admin_api.HomeStatsAdminView.as_view()),
 ] + adm.urls
 

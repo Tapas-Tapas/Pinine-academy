@@ -22,7 +22,7 @@ interface Dashboard {
   books_low_stock: number;
   contact_unhandled: number;
   emails_failed: number;
-  recent_activity: { action: string; target_type: string; target_id: string; created_at: string }[];
+  recent_activity: { action: string; target_type: string; target_id: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string }[];
 }
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { MessageCircle } from 'lucide-react';
-import { SITE, whatsappLink } from '@/lib/pinene';
+import { SITE, telHref, whatsappLink } from '@/lib/pinene';
 
 const COLS = [
   {
@@ -53,9 +53,22 @@ export function SiteFooter() {
         <div>
           <p className="mb-3 text-sm font-semibold text-white">Contact</p>
           <ul className="space-y-2 text-sm">
-            <li>{SITE.address}</li>
-            <li>{SITE.phone}</li>
-            <li>{SITE.email}</li>
+            <li>
+              <a href={telHref(SITE.phone)} className="hover:text-white">{SITE.phone}</a>
+            </li>
+            <li>
+              <a href={`mailto:${SITE.email}`} className="hover:text-white">
+                {/* wraps only at the @, never inside a word */}
+                {SITE.email.split('@')[0]}
+                <wbr />@{SITE.email.split('@')[1]}
+              </a>
+            </li>
+            {SITE.offices.map((o) => (
+              <li key={o.label}>
+                <span className="block text-white/60">{o.label}</span>
+                {o.address}
+              </li>
+            ))}
           </ul>
         </div>
       </div>

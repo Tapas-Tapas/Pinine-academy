@@ -8,6 +8,7 @@ import apiClient, { listOf } from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { AdminNotice, ApiExam, NOTICE_AUDIENCES, dayMonth, fromApiNotice, noticeType } from '@/lib/pinene';
 import { uploadImage } from '@/lib/upload';
+import { CROP, useImageCropper } from './ImageCropper';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
 import { MathText } from './MathText';
 import { cn } from '@/lib/utils';
@@ -88,8 +89,12 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
     }
   };
 
-  const addPoster = async (file: File) => {
-    if (!file.type.startsWith('image/')) return toast.error('Choose a JPG, PNG or WebP image.');
+  const { crop, dialog: cropDialog } = useImageCropper();
+
+  const addPoster = async (picked: File) => {
+    if (!picked.type.startsWith('image/')) return toast.error('Choose a JPG, PNG or WebP image.');
+    const file = await crop(picked, CROP.poster);
+    if (!file) return;
     setPosterBusy(true);
     try {
       const { url } = await uploadImage(file, 'notice');
@@ -263,7 +268,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               >
                 <ImagePlus className="h-6 w-6 text-teal" />
                 <span className="text-sm font-semibold">{posterBusy ? 'Uploading…' : 'Add a poster (optional)'}</span>
-                <span className="text-[12px] text-slate">JPG, PNG or WebP. A wide 16:9 image, such as 1600 × 900, fits best.</span>
+                <span className="text-[12px] text-slate">JPG, PNG or WebP. After choosing, you crop it: wide fits the home page best.</span>
               </button>
             )}
           </FormCard>
@@ -408,6 +413,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
         </aside>
       </AdminBody>
       <MobileActions>{actions}</MobileActions>
+      {cropDialog}
     </>
   );
 }

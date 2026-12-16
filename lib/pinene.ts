@@ -10,13 +10,26 @@
 export const SITE = {
   name: 'Pinene Academy',
   tagline: 'Publications and mock tests for JEE, NEET and Boards, Classes 9–12.',
-  // Fill these in .env.local – placeholders mirror the design.
-  phone: process.env.NEXT_PUBLIC_CONTACT_PHONE || '[YOUR PHONE]',
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || '[YOUR EMAIL]',
-  address: process.env.NEXT_PUBLIC_CONTACT_ADDRESS || '[YOUR ADDRESS]',
-  whatsapp: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, ''),
+  // The academy's public contact details. NEXT_PUBLIC_CONTACT_* can override them for a test copy.
+  phone: process.env.NEXT_PUBLIC_CONTACT_PHONE || '+91 98612 47722',
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'pineneacademy2022@gmail.com',
+  // Orders and "Chat on WhatsApp" go here. Must match OWNER_WHATSAPP_NUMBER in backend/.env.
+  whatsapp: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919861247722').replace(/\D/g, ''),
+  // One place for opening hours and reply time, so every page promises the same thing.
+  hours: 'Mon–Sat, 10 AM–7 PM',
+  replyTime: 'within one working day',
+  offices: [
+    { label: 'Head office', address: 'Sector 26, Noida, Uttar Pradesh' },
+    { label: 'Regional office', address: 'K6, Plot No. 177, Kalinga Vihar, Bhubaneswar, Odisha' },
+  ],
   freeDeliveryAbove: 500,
 };
+
+/** The phone number for a tel: link: + and digits only. */
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+/** Google Maps search for an address. */
+export const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
 export function whatsappLink(text?: string) {
   const base = SITE.whatsapp ? `https://wa.me/${SITE.whatsapp}` : 'https://wa.me/';

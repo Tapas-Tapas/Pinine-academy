@@ -62,6 +62,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => setMoreOpen(false), [pathname]);
 
+  // Name each browser tab after its admin page, so several open tabs can be told apart.
+  useEffect(() => {
+    const page = [...NAV].sort((a, b) => b.href.length - a.href.length).find((x) => (x.href === '/admin' ? pathname === x.href : pathname?.startsWith(x.href)));
+    const sub = /\/(create|new)$/.test(pathname || '') ? 'New ' : /\/edit$/.test(pathname || '') ? 'Edit ' : '';
+    document.title = `${page ? (sub ? sub + page.label.toLowerCase().replace(/s$/, '') : page.label) : 'Admin'} · Pinene Admin`;
+  }, [pathname]);
+
   if (isLoadingAuth || !admin)
     return (
       <div className="grid min-h-screen place-items-center">

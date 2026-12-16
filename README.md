@@ -50,7 +50,7 @@ SITE_URL=http://localhost:3000
 OTP_HMAC_KEY=<another long random text>
 EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME
-OWNER_WHATSAPP_NUMBER=
+OWNER_WHATSAPP_NUMBER=919861247722
 ```
 Make random text with `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
 With the console email backend, sign-up and sign-in codes are printed in the backend terminal.
@@ -62,11 +62,24 @@ Then, still in `backend` with the venv active:
 python manage.py migrate
 python manage.py createcachetable
 python manage.py createsuperuser
+python manage.py load_books
 python manage.py seed_demo
 python manage.py runserver 127.0.0.1:8000
 ```
-`createsuperuser` makes an **admin** account (it can open `/admin` on the website). `seed_demo` adds
-sample books, exams and notices; skip it if you want an empty site.
+`createsuperuser` makes an **admin** account (it can open `/admin` on the website). `load_books` adds
+the real book catalogue (see below). `seed_demo` adds sample books, exams and notices; skip it if you
+want an empty site.
+
+**The book catalogue.** The books on sale are listed in `backend/books/catalogue.py`, one book per
+set: Class 9 and 10 (two modules a subject), JEE (Class 11 is modules 1–4, Class 12 is 5–8) and NEET
+(Class 11 is modules 1–5, Class 12 is 6–10). `python manage.py load_books` puts them in the database.
+Run `python manage.py load_books --dry-run` first to see what would change.
+
+Running it again is safe. It **keeps** what you set in Admin → Books: price, MRP, stock, "featured",
+"hidden", and a cover you uploaded. It **puts back** the title, subtitle, description, series and
+modules from `catalogue.py`, so change those in that file, not in the admin. Older books replaced by
+a set are hidden, never deleted, so past orders still show them. New books start with 100 in stock
+(`--stock 50` to change that) and a placeholder price: set the real prices in Admin → Books.
 
 Scheduled jobs (opening and closing exams, auto-submit, scheduled notices, emails) run when you call
 `python manage.py run_jobs`. On your computer, keep `python manage.py run_jobs --loop` running in a
@@ -123,8 +136,8 @@ and in `backend` with the venv active: `python manage.py test tests`.
 | A server: Ubuntu 24.04, 2 vCPU / 4 GB, in Mumbai or Bangalore | runs everything | — |
 | Email sending: Brevo, Resend or Amazon SES, with SPF and DKIM set up for your domain | sign-up codes, sign-in codes, result emails. Without SPF/DKIM they land in spam | `EMAIL_*` in `backend/.env` |
 | Cloudinary (you already have one) | book covers, notice attachments, question images | `CLOUDINARY_URL` |
-| The owner's WhatsApp number | every book order opens WhatsApp to this number | `OWNER_WHATSAPP_NUMBER` (backend) **and** `NEXT_PUBLIC_WHATSAPP_NUMBER` (website) |
-| Contact phone, email and address | shown in the footer and on Contact. Until set, the site shows `[YOUR PHONE]` etc. | `NEXT_PUBLIC_CONTACT_*` |
+| The owner's WhatsApp number (now +91 98612 47722) | every book order opens WhatsApp to this number | built in; to change it, set `OWNER_WHATSAPP_NUMBER` (backend) **and** `NEXT_PUBLIC_WHATSAPP_NUMBER` (website) to the same number |
+| Contact phone, email and both offices | shown in the footer and on Contact | `SITE` in `lib/pinene.ts` |
 | Off-server backups: Backblaze B2, Cloudflare R2 or S3, via `rclone` | a copy of the database that survives losing the server | `BACKUP_REMOTE` |
 | UptimeRobot (free) | tells you when the site or the job runner stops | monitors `https://yourdomain/healthz?deep=1` |
 | Google sign-in (optional): an OAuth client ID with your domain added | the "Continue with Google" button | `GOOGLE_OAUTH_CLIENT_ID` (backend) **and** `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (website) |
@@ -171,13 +184,16 @@ sudo -u pinene bash -c 'set -a; . ./.env; set +a
   /srv/pinene/venv/bin/python manage.py migrate
   /srv/pinene/venv/bin/python manage.py createcachetable
   /srv/pinene/venv/bin/python manage.py collectstatic --noinput
+  /srv/pinene/venv/bin/python manage.py load_books
   /srv/pinene/venv/bin/python manage.py check --deploy'
+# load_books fills the shop; without it the Books page is empty. Then set real prices in Admin -> Books.
 # check --deploy should only warn about SECURE_HSTS_INCLUDE_SUBDOMAINS and SECURE_HSTS_PRELOAD (optional).
 sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python manage.py createsuperuser'
 ```
 
-**6. Website settings.** Create `/srv/pinene/app/.env.production` with `NEXT_PUBLIC_WHATSAPP_NUMBER` and
-the `NEXT_PUBLIC_CONTACT_*` values (and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` if you use Google sign-in). These are built into the pages, so rebuild after changing them.
+**6. Website settings.** Only needed for Google sign-in: create `/srv/pinene/app/.env.production` with
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID`. The WhatsApp number, phone, email and offices are already in `lib/pinene.ts`.
+These values are built into the pages, so rebuild after changing them.
 
 ```bash
 # 7. Website build
@@ -212,11 +228,13 @@ sudo -u pinene git pull
 sudo -u pinene /srv/pinene/venv/bin/pip install -r backend/requirements.txt
 cd backend && sudo -u pinene bash -c 'set -a; . ./.env; set +a
   /srv/pinene/venv/bin/python manage.py migrate
-  /srv/pinene/venv/bin/python manage.py collectstatic --noinput' && cd ..
+  /srv/pinene/venv/bin/python manage.py collectstatic --noinput
+  /srv/pinene/venv/bin/python manage.py load_books' && cd ..
 sudo -u pinene npm ci && sudo -u pinene npm run build
 sudo systemctl restart pinene pinene-web
 ```
-Don't deploy while a live exam is running.
+Don't deploy while a live exam is running. `load_books` changes nothing unless `catalogue.py` changed,
+and it keeps the prices and stock you set in the admin.
 
 ---
 
@@ -225,11 +243,12 @@ Don't deploy while a live exam is running.
 - [ ] `https://yourdomain.in/healthz?deep=1` returns OK, and UptimeRobot watches it.
 - [ ] Sign up with a real email: the code arrives in the inbox, not spam.
 - [ ] Place a book order: WhatsApp opens to the owner's number with the order typed in.
-- [ ] Footer and Contact page show real phone, email and address (no `[YOUR …]`).
+- [ ] Footer and Contact page show the phone, email and both offices; the WhatsApp button opens a chat with +91 98612 47722.
 - [ ] Home page: replace the `[X]` numbers (students, tests, titles, `[YEAR]`) and the toppers cards (`[STUDENT NAME]`, `[RANK]`) in `app/(main)/page.tsx` with real figures, or remove those two sections. Show toppers only with their written permission.
 - [ ] In `/admin`: upload a book cover, import questions from Excel, publish a notice.
 - [ ] Run a practice exam end to end; let a scheduled exam open and close by itself (checks cron).
 - [ ] Restore a backup into a scratch database once, so you know the backups work.
 - [ ] Load test: run `backend/locustfile.py` against a **staging copy** (never production) with 500+ students.
 - [ ] Remove the demo content from `seed_demo` (books, exams, notices) or hide it in `/admin`.
+- [ ] Admin → Books shows every set with its real price (`load_books` starts with placeholders) and stock.
 - [ ] Your admin password is long and only you know it; test accounts from your computer don't exist on the server.

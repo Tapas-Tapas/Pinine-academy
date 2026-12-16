@@ -111,7 +111,7 @@ export default function HomeNumbersPage() {
       <button className="btn btn-ghost" disabled={!dirty || saving} onClick={() => saved && (setDraft(saved), setErrors({}))}>
         Undo changes
       </button>
-      <button className="btn btn-ink" disabled={!dirty || saving} onClick={save}>
+      <button className="btn btn-teal" disabled={!dirty || saving} onClick={save}>
         {saving ? 'Saving…' : 'Save changes'}
       </button>
     </>
