@@ -120,6 +120,7 @@ export function MobileActions({ children }: { children: React.ReactNode }) {
 }
 
 const ACTION_WORDS: Record<string, string> = {
+  'teammember.reorder': 'Team order changed',
   'exam.create': 'Exam created',
   'exam.update': 'Exam edited',
   'exam.schedule': 'Exam scheduled',
@@ -161,6 +162,7 @@ const TARGET_NOUN: Record<string, string> = {
   toppersweek: 'Toppers week',
   homespotlight: 'Spotlight',
   homestat: 'Home page number',
+  teammember: 'Team member',
 };
 
 const VERB: Record<string, string> = { create: 'added', update: 'edited', delete: 'deleted' };

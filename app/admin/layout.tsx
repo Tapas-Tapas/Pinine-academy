@@ -26,6 +26,7 @@ const NAV: { href: string; label: string; count?: keyof Counts }[] = [
   { href: '/admin/notifications', label: 'Email & activity', count: 'activity' },
   { href: '/admin/toppers', label: 'Weekly toppers' },
   { href: '/admin/home-numbers', label: 'Home page numbers' },
+  { href: '/admin/team', label: 'About page team' },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

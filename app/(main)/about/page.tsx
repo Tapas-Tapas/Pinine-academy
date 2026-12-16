@@ -1,7 +1,15 @@
 import Link from 'next/link';
+import { Check, MapPin, MessageCircle } from 'lucide-react';
+import { SITE, whatsappLink } from '@/lib/pinene';
 import { BookCover } from '@/components/pa/BookCover';
+import { TeamSection, type TeamMember } from '@/components/pa/TeamSection';
+import { serverGet } from '@/lib/serverApi';
 
-export const metadata = { title: 'About us' };
+export const metadata = {
+  title: 'About us',
+  description:
+    'Pinene Academy writes books for Classes 9–12, JEE and NEET, runs NTA-style online mock tests, and now offers live classroom coaching in Bhubaneswar.',
+};
 
 const AUDIENCES = [
   ['Class 9 and 10', 'Board-focused books for Science, Mathematics and English, aligned with NCERT, with board-pattern practice papers.'],
@@ -16,13 +24,12 @@ const STEPS = [
   ['Revise the weak topics', 'Each weak topic links back to the page in the book.'],
 ];
 
-const AUTHORS = [
-  ['[NAME]', 'Founder and Physics author'],
-  ['[NAME]', 'Chemistry author'],
-  ['[NAME]', 'Biology author'],
-];
+const CLASSROOM = ['Classes taught from our own books', 'An online mock test after every chapter', 'Doubts solved in class, the same day'];
 
-export default function AboutPage() {
+const centre = SITE.offices.find((o) => o.address.includes('Odisha')) ?? SITE.offices[SITE.offices.length - 1];
+
+export default async function AboutPage() {
+  const team = await serverGet<TeamMember[]>('/team');
   return (
     <div className="pb-20 md:pb-0">
       <section className="container pb-12 pt-10 md:pt-16">
@@ -38,6 +45,58 @@ export default function AboutPage() {
           <BookCover book={{ id: 0, title: 'Mathematics', subject: 'Mathematics', classLevel: 'Class 11' }} tone="teal" label="" size="md" className="h-[144px] w-[108px] md:h-[204px] md:w-[153px]" />
           <BookCover book={{ id: 0, title: 'Physics', subject: 'Physics', classLevel: 'Class 11' }} tone="ink" label="" size="md" className="h-[168px] w-[126px] md:h-[240px] md:w-[180px]" />
           <BookCover book={{ id: 0, title: 'Chemistry', subject: 'Chemistry', classLevel: 'Class 11' }} tone="mustard" label="" size="md" className="max-sm:hidden h-[144px] w-[108px] md:h-[184px] md:w-[138px]" />
+        </div>
+      </section>
+
+      <section aria-labelledby="classroom-title" className="container pb-14 md:pb-20">
+        <div className="grid items-center gap-8 rounded-3xl bg-teal-soft p-7 md:p-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-12">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-teal">
+              <span className="h-2 w-2 rounded-full bg-mustard" aria-hidden />
+              New in Odisha
+            </span>
+            <h2 id="classroom-title" className="mt-4 font-display text-[30px] font-bold leading-tight md:text-[40px]">
+              Live classroom coaching is here
+            </h2>
+            <p className="mt-3 max-w-[520px] text-[15px] leading-relaxed text-slate md:text-base">
+              Learn in class from our own books, then practise with our online mock tests. Books, classes and tests from one team.
+            </p>
+            <ul className="mt-6 grid gap-2.5">
+              {CLASSROOM.map((t) => (
+                <li key={t} className="flex items-center gap-3 text-[15px] font-medium text-ink">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal text-white">
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/contact?topic=Live%20classroom%20coaching" className="btn btn-teal btn-lg">
+                Ask about batches
+              </Link>
+              <a
+                href={whatsappLink('Hi Pinene Academy, I want to know about live classroom coaching batches.')}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-lg border border-ink/15 bg-white text-ink hover:border-ink/30"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp us
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-7 text-center shadow-sm">
+            <p className="font-display text-[64px] font-bold leading-none text-teal md:text-[80px]">3-in-1</p>
+            <p className="mx-auto mt-3 max-w-[250px] font-display text-[18px] font-semibold leading-snug text-ink">
+              Books, live classes and online tests from one team
+            </p>
+            <p className="mx-auto mt-2 max-w-[250px] text-[13px] leading-snug text-slate">One of the first in Odisha to offer all three.</p>
+            <p className="mt-5 flex items-center justify-center gap-1.5 border-t border-line pt-4 text-[13px] text-slate">
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {centre.address.split(',').slice(-3).join(',').trim()}
+            </p>
+          </div>
         </div>
       </section>
 
@@ -67,25 +126,9 @@ export default function AboutPage() {
         </ol>
       </section>
 
-      <section className="container grid gap-8 pb-14 md:grid-cols-[1fr_2fr] md:pb-20">
-        <div>
-          <h2 className="font-display text-[28px] font-bold md:text-[30px]">The people behind the books</h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate">
-            Our authors are subject teachers and exam specialists. Add their photos, qualifications and years of teaching here.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-          {AUTHORS.map(([n, r], i) => (
-            <div key={i} className="pa-card p-3">
-              <div className="grid aspect-[4/3] place-items-center rounded-lg bg-[#E6EAE7] text-xs text-slate">Photo</div>
-              <p className="mt-3 text-sm font-bold">{n}</p>
-              <p className="text-[12px] text-slate">{r}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <TeamSection initial={team} />
 
-      <section className="container pb-16 md:pb-24">
+      <section className="container pb-16 pt-14 md:pb-24 md:pt-20">
         <div className="flex flex-col gap-5 rounded-3xl bg-ink p-7 text-white md:flex-row md:items-center md:justify-between md:p-10">
           <div>
             <h2 className="font-display text-2xl font-bold text-white">Schools and coaching centres</h2>

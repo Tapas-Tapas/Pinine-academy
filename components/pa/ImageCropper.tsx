@@ -14,7 +14,7 @@ export interface CropShape {
   /** Width of the saved picture in pixels (never larger than the original). */
   width?: number;
   /** How the preview card looks: the card the picture will sit in on the site. */
-  preview: 'cover' | 'avatar' | 'poster';
+  preview: 'cover' | 'avatar' | 'poster' | 'portrait';
 }
 
 export interface CropRequest {
@@ -309,17 +309,19 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
 function previewCaption(s: CropShape) {
   if (s.preview === 'cover') return 'On the book card';
   if (s.preview === 'avatar') return 'On the home page';
+  if (s.preview === 'portrait') return 'On the About page';
   return s.aspect === null ? 'On the notice page' : 'On the home page';
 }
 
 function Preview({ shape, W, src, placed, ready }: { shape: CropShape; W: number; src: string; placed: React.CSSProperties; ready: boolean }) {
-  const pw = shape.preview === 'cover' ? 138 : shape.preview === 'avatar' ? 72 : 160;
+  const pw = shape.preview === 'cover' ? 138 : shape.preview === 'avatar' ? 72 : shape.preview === 'portrait' ? 128 : 160;
   const k = W ? pw / W : 0;
   const box = cn(
     'relative shrink-0 overflow-hidden bg-paper-2',
     shape.preview === 'cover' && 'rounded-md shadow-book',
     shape.preview === 'avatar' && 'rounded-full ring-4 ring-mustard',
-    shape.preview === 'poster' && 'rounded-lg border border-line'
+    shape.preview === 'poster' && 'rounded-lg border border-line',
+    shape.preview === 'portrait' && 'rounded-2xl'
   );
   const ar = shape.aspect ?? undefined;
   return (
@@ -338,6 +340,7 @@ function Preview({ shape, W, src, placed, ready }: { shape: CropShape; W: number
 export const CROP = {
   bookCover: { title: 'Crop the cover', shapes: [{ label: 'Book cover', aspect: 3 / 4, width: 1200, preview: 'cover' as const }] },
   topper: { title: 'Crop the photo', shapes: [{ label: 'Round photo', aspect: 1, round: true, width: 600, preview: 'avatar' as const }] },
+  team: { title: 'Crop the photo', shapes: [{ label: 'Portrait', aspect: 4 / 5, width: 800, preview: 'portrait' as const }] },
   poster: {
     title: 'Crop the poster',
     shapes: [
