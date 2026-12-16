@@ -1,7 +1,7 @@
-Django>=5.1,<5.2
-djangorestframework>=3.15,<3.17
+Django>=5.2.9,<5.3  # 5.2 is the LTS release, supported until April 2028
+djangorestframework>=3.16,<3.19
 djangorestframework-simplejwt>=5.3,<6
-django-filter>=24,<26
+django-filter>=25,<27
 django-cors-headers>=4.4,<5
 psycopg[binary]>=3.2,<4
 dj-database-url>=2.2,<4
@@ -13,4 +13,4 @@ defusedxml>=0.7,<1  # openpyxl uses it automatically: protects the Excel import 
 whitenoise>=6.7,<7
 python-json-logger>=3.1,<5
 sentry-sdk>=2.10,<3
-gunicorn>=22,<24
+gunicorn>=23,<28
