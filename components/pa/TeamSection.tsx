@@ -58,7 +58,7 @@ function useInView<T extends Element>() {
 /** Entrance: rise, sharpen and settle. Skipped when the visitor's device asks for less motion. */
 const reveal = (shown: boolean) =>
   cn(
-    'motion-safe:transition-[opacity,transform,filter] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]',
+    'motion-safe:transition-[opacity,transform,filter] motion-safe:duration-700 motion-safe:ease-out-soft',
     shown ? 'opacity-100' : 'motion-safe:translate-y-8 motion-safe:scale-[.96] motion-safe:opacity-0 motion-safe:blur-[2px]'
   );
 
