@@ -61,6 +61,8 @@ module.exports = {
         },
         pulse2: { '0%,100%': { opacity: '1' }, '50%': { opacity: '.35' } },
       },
+      // Fast start, gentle settle: used for entrance reveals.
+      transitionTimingFunction: { 'out-soft': 'cubic-bezier(.2,.8,.2,1)' },
       animation: {
         'book-rise': 'book-rise .7s cubic-bezier(.2,.8,.2,1) both',
         blink: 'pulse2 1.6s ease-in-out infinite',
