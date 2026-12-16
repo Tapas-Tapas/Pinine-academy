@@ -31,8 +31,8 @@ from orders.views import OrderSerializer
 
 from .audit import audit
 from .exceptions import AppError
-from . import home_stats, toppers
-from .models import AuditLog, ContactMessage, HomeStat, ToppersWeek, WeeklyTopper
+from . import home_stats, team, toppers
+from .models import AuditLog, ContactMessage, HomeStat, TeamMember, ToppersWeek, WeeklyTopper
 from .pagination import CataloguePagination
 from .permissions import IsAdminRole
 
@@ -539,7 +539,7 @@ class UploadSignView(APIView):
     """Short-lived signature so the browser uploads straight to Cloudinary."""
 
     permission_classes = [IsAdminRole]
-    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions", "topper": "pinene/toppers"}
+    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions", "topper": "pinene/toppers", "team": "pinene/team"}
 
     def post(self, request):
         kind = request.data.get("kind")
@@ -674,6 +674,72 @@ class HomeStatsAdminView(APIView):
                 audit(request.user, "home_stat.update", s, before=before, after=after)
         home_stats.clear_cache()
         return Response(self._payload())
+
+
+# ---------- about page team ---------------------------------------------------------
+class TeamMemberSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=80, trim_whitespace=True)
+    designation = serializers.CharField(max_length=80, trim_whitespace=True)
+
+    class Meta:
+        model = TeamMember
+        fields = ["id", "name", "designation", "photo_public_id", "photo_url", "sort_order", "is_visible", "updated_at"]
+        read_only_fields = ["sort_order", "updated_at"]
+
+    def validate_photo_url(self, url):
+        if url and not url.startswith("https://res.cloudinary.com/"):
+            raise serializers.ValidationError("Upload the photo here; links to other sites aren't allowed.")
+        return url
+
+    def validate(self, attrs):
+        pid = attrs.get("photo_public_id", getattr(self.instance, "photo_public_id", ""))
+        url = attrs.get("photo_url", getattr(self.instance, "photo_url", ""))
+        if bool(pid) != bool(url):
+            raise serializers.ValidationError({"photo_url": "The photo didn't finish uploading. Upload it again."})
+        return attrs
+
+
+class TeamAdminViewSet(AuditedModelViewSet):
+    """People on the About page. New members go to the end; "reorder" sets the order."""
+
+    serializer_class = TeamMemberSerializer
+    pagination_class = None
+    queryset = TeamMember.objects.order_by("sort_order", "id")
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def extra_create_kwargs(self):
+        last = TeamMember.objects.order_by("-sort_order").values_list("sort_order", flat=True).first()
+        return {"sort_order": (last or 0) + 1}
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        team.clear_cache()
+
+    def perform_update(self, serializer):
+        old_photo = serializer.instance.photo_public_id
+        super().perform_update(serializer)
+        if old_photo and old_photo != serializer.instance.photo_public_id:
+            toppers.destroy_photo(old_photo)
+        team.clear_cache()
+
+    def perform_destroy(self, instance):
+        photo = instance.photo_public_id
+        super().perform_destroy(instance)
+        toppers.destroy_photo(photo)
+        team.clear_cache()
+
+    @action(detail=False, methods=["post"])
+    def reorder(self, request):
+        ids = request.data.get("ids")
+        current = list(TeamMember.objects.values_list("id", flat=True))
+        if not isinstance(ids, list) or sorted(ids) != sorted(current):
+            raise AppError("invalid", "The list changed while you were ordering it. Reload and try again.", 409)
+        with transaction.atomic():
+            for pos, pk in enumerate(ids, start=1):
+                TeamMember.objects.filter(pk=pk).update(sort_order=pos)
+            audit(request.user, "teammember.reorder", target_type="core.TeamMember", after={"ids": ids})
+        team.clear_cache()
+        return Response(self.get_serializer(self.get_queryset(), many=True).data)
 
 
 # ---------- weekly toppers ---------------------------------------------------------

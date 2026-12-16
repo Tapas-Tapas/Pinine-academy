@@ -157,3 +157,31 @@ class WeeklyTopper(models.Model):
 
     def __str__(self):
         return f"{self.get_stream_display()} #{self.place} {self.student_name}"
+
+
+class TeamMember(models.Model):
+    """A person who runs the academy, shown on the About page. Admins add,
+    order and hide them; visitors see only visible ones, in sort_order."""
+
+    name = models.CharField(max_length=80)
+    designation = models.CharField(max_length=80)
+    photo_public_id = models.CharField(max_length=200, blank=True)
+    photo_url = models.URLField(max_length=500, blank=True)
+    sort_order = models.PositiveIntegerField(default=0, db_index=True)
+    is_visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(name=""), name="team_member_has_name"),
+            models.CheckConstraint(condition=~models.Q(designation=""), name="team_member_has_designation"),
+            models.CheckConstraint(
+                condition=(models.Q(photo_public_id="") & models.Q(photo_url="")) | (~models.Q(photo_public_id="") & ~models.Q(photo_url="")),
+                name="team_member_photo_complete",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.designation})"

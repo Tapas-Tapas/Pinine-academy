@@ -80,3 +80,11 @@ def toppers_list(request):
     from .toppers import public_toppers
 
     return Response(public_toppers())
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def team_list(request):
+    from .team import public_team
+
+    return Response(public_team())
