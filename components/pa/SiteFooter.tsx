@@ -19,8 +19,9 @@ const COLS = [
     links: [
       { href: '/about', label: 'About us' },
       { href: '/contact', label: 'Contact' },
-      { href: '/contact#shipping', label: 'Shipping & refunds' },
-      { href: '/contact#privacy', label: 'Privacy policy' },
+      { href: '/terms#refunds', label: 'Shipping & refunds' },
+      { href: '/privacy', label: 'Privacy policy' },
+      { href: '/terms', label: 'Terms of use' },
     ],
   },
 ];

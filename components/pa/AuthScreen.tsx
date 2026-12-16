@@ -217,7 +217,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     <label className="flex items-start gap-2.5 text-[13px] text-slate">
       <input type="checkbox" className="check mt-0.5" checked={f.consent} onChange={set('consent')} />
       <span>
-        I accept the <Link href="/contact#privacy" className="underline">privacy policy</Link>. If I am under 18, a parent or guardian agrees too.
+        I accept the <Link href="/privacy" className="underline">privacy policy</Link> and <Link href="/terms" className="underline">terms</Link>. If I am under 18, a parent or guardian agrees too.
       </span>
     </label>
   );
