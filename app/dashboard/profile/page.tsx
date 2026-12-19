@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { STUDENT_CLASSES, TARGET_EXAMS, User, useAuth } from '@/lib/AuthContext';
 import { DashHeader, Panel } from '@/components/pa/dash';
 
 export default function ProfilePage() {
-  const { user, updateProfile, requestOtp, resetPassword } = useAuth();
+  const { user, updateProfile, requestOtp, resetPassword, logout } = useAuth();
+  const router = useRouter();
   const [f, setF] = useState({ full_name: '', whatsapp: '', student_class: '', target_exam: '', medium: 'English' });
   const [pw, setPw] = useState({ sent: false, code: '', next: '' });
   const [saving, setSaving] = useState(false);
@@ -157,6 +160,16 @@ export default function ProfilePage() {
               </form>
             )}
           </Panel>
+          {/* On phones the sidebar is hidden; give Log out a clear, labelled place. */}
+          <button
+            onClick={() => {
+              logout();
+              router.push('/');
+            }}
+            className="btn btn-ghost w-full text-live md:hidden"
+          >
+            <LogOut className="h-4 w-4" aria-hidden /> Log out
+          </button>
         </div>
       </div>
     </>
