@@ -81,11 +81,12 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
     <section className="pa-card p-5">
       <h2 className="font-display text-[17px] font-semibold">Reset for one student</h2>
       <p className="mt-1 max-w-[65ch] text-sm text-slate">
-        For a network failure, an absence or another problem. Only the student you pick is reset: their attempt and score are removed and they can take this test once more.
+        For a network failure, an absence or another problem. Only the student you pick is reset: their attempt and score are removed and this test opens for them once more,
+        even if their exam access is off. No other test opens for them.
         {live && ' After the window has closed, they get a personal window with the full time.'}
       </p>
 
-      {live && closed && (
+      {(!live || closed) && (
         <label className="mt-4 block max-w-[220px]">
           <span className="field-label">After a reset, can start within</span>
           <select className="field" value={hours} onChange={(e) => setHours(e.target.value)}>
@@ -127,7 +128,7 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
                     <span className="mt-1 block text-slate">
                       {r.score != null && `${r.score} / ${r.max_score}`}
                       {!!r.warnings && ` · ${r.warnings} warning${r.warnings === 1 ? '' : 's'}`}
-                      {r.pass_until && `Reset: can start until ${fmtTime(new Date(r.pass_until))}`}
+                      {r.pass_until && `Reset: can start until ${fmtDay(new Date(r.pass_until))}, ${fmtTime(new Date(r.pass_until))}`}
                     </span>
                   </span>
                   <button onClick={() => setTarget(r.email)} className="btn btn-ghost btn-sm min-h-[44px]" aria-label={`Reset this test for ${r.name || r.email}`}>
@@ -161,7 +162,7 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
 
       <Modal open={!!target} onOpenChange={(v) => !v && setTarget(null)} title="Reset this test for one student?">
         <p className="text-sm text-slate">
-          <b className="text-ink">{target}</b> loses their current attempt, answers and score for this test, and can take it again. Other students are not affected. This
+          <b className="text-ink">{target}</b> loses their current attempt, answers and score for this test, and can take this test again (only this one). Other students are not affected. This
           can&apos;t be undone; it is recorded in the activity log.
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3">

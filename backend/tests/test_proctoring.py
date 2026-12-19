@@ -148,14 +148,15 @@ class AdminResetTests(TestCase):
         self.assertEqual(r.status_code, 201)
         a = Attempt.objects.get(pk=r.data["attempt_id"])
         self.assertGreater((a.deadline - a.started_at).total_seconds(), 170 * 60)  # full time, not cut by the window
-        self.assertFalse(RetakePass.objects.exists())  # used up
+        self.assertEqual(self.c.post(f"/api/v1/exams/{live.pk}/start").status_code, 200)  # same sitting, not a new one
+        self.assertEqual(Attempt.objects.filter(exam=live).count(), 1)
         other = client_for(make_user("s2@example.com"))
         self.assertEqual(other.post(f"/api/v1/exams/{live.pk}/start").status_code, 403)  # nobody else gets in
 
-    def test_no_pass_before_the_window_opens_or_after_results(self):
+    def test_a_pass_never_starts_a_test_early_and_none_after_results(self):
         live = make_exam(n_questions=2)
         self.c.post(f"/api/v1/exams/{live.pk}/register", {"name_on_result": "Aarav"}, format="json")
-        self.assertIsNone(self.reset(live).data["pass_until"])  # still scheduled: nobody may start early
+        self.assertEqual(self.reset(live).status_code, 200)  # still scheduled: the pass waits for the window
         self.assertEqual(self.c.post(f"/api/v1/exams/{live.pk}/start").data["error"]["code"], "not_open")
         live.status = "published"
         live.save(update_fields=["status"])
@@ -235,3 +236,51 @@ class ExamStudentListTests(TestCase):
         rows = {r["email"]: r for r in admin.get(f"/api/v1/admin/exams/{live.pk}/students").data}
         self.assertEqual((rows["w@example.com"]["status"], rows["a@example.com"]["status"]), ("in_progress", "not_started"))
         self.assertEqual(client_for(writer).get(f"/api/v1/admin/exams/{live.pk}/students").status_code, 403)
+
+
+class ResetOpensOneExamTests(TestCase):
+    """A reset opens that one exam for that one student, even without general exam access."""
+
+    def setUp(self):
+        self.admin = client_for(make_user("admin@example.com", role="admin"))
+        self.student = make_user()  # no exam access
+        self.student.live_access_until = self.student.practice_access_until = None
+        self.student.save()
+        self.c = client_for(self.student)
+        self.a = make_exam(n_questions=1, category="pyq", status="published")
+        self.b = make_exam(n_questions=1, category="pyq", status="published")
+
+    def reset(self, exam, email=None):
+        return self.admin.post(f"/api/v1/admin/exams/{exam.pk}/reset-student",
+                               {"email": email or self.student.email, "hours": 24}, format="json")
+
+    def start(self, exam):
+        return self.c.post(f"/api/v1/exams/{exam.pk}/start")
+
+    def test_only_the_reset_exam_opens(self):
+        self.assertEqual(self.start(self.a).data["error"]["code"], "no_access")
+        self.assertEqual(self.reset(self.a).status_code, 200)
+        self.assertEqual(self.c.get("/api/v1/me").data["exam_passes"], [self.a.pk])
+        r = self.start(self.a)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(self.start(self.b).data["error"]["code"], "no_access")  # other exams stay shut
+        # The pass lasts through the sitting: answers save, then the sitting is over.
+        save = self.c.put(f"/api/v1/attempts/{r.data['attempt_id']}/answers",
+                          {"answers": [{"question_id": r.data["questions"][0]["id"], "response": "a", "seq": 1}]},
+                          format="json", HTTP_X_ATTEMPT_TOKEN=r.data["session_token"])
+        self.assertEqual(save.status_code, 200)
+        self.c.post(f"/api/v1/attempts/{r.data['attempt_id']}/submit", HTTP_X_ATTEMPT_TOKEN=r.data["session_token"])
+        self.assertEqual(self.start(self.a).data["error"]["code"], "already_attempted")
+
+    def test_other_students_get_nothing(self):
+        other = make_user("other@example.com")
+        other.live_access_until = other.practice_access_until = None
+        other.save()
+        self.reset(self.a)
+        self.assertEqual(client_for(other).post(f"/api/v1/exams/{self.a.pk}/start").data["error"]["code"], "no_access")
+
+    def test_stop_exams_also_closes_the_reset_exam(self):
+        self.reset(self.a)
+        self.admin.patch(f"/api/v1/admin/students/{self.student.pk}",
+                         {"live_access_until": None, "practice_access_until": None}, format="json")
+        self.assertEqual(self.start(self.a).data["error"]["code"], "no_access")

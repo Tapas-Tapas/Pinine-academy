@@ -18,6 +18,8 @@ export interface User {
   /** Exam access end dates (YYYY-MM-DD), set by an admin; null = no access. */
   live_access_until: string | null;
   practice_access_until: string | null;
+  /** Exams an admin reset for this student: open to them even without general access. */
+  exam_passes?: number[];
 }
 
 export const STUDENT_CLASSES = [

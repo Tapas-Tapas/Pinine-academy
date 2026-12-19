@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Exam, examMeta, examWhen, fmtDay, fmtDuration, fmtTime } from '@/lib/pinene';
-import { accessKind, hasAccess } from '@/lib/access';
+import { accessKind, canTake } from '@/lib/access';
 import { NEEDS_ACCESS, NeedsAccess } from './access';
 import { STUDENT_CLASSES, useAuth } from '@/lib/AuthContext';
 import apiClient from '@/lib/apiClient';
@@ -99,7 +99,7 @@ export function useExamAction() {
   /** Signed in, but this test needs access the student doesn't have. Without access no test can be
    * started or continued; results of tests already finished stay open to them. */
   const locked = (exam: Exam) => {
-    if (!isAuthenticated || hasAccess(user, accessKind(exam))) return false;
+    if (!isAuthenticated || canTake(user, exam)) return false;
     const a = st.attempt(exam.id);
     if (a && a.status !== 'in_progress') return false; // finished: "View result"
     if (!exam.kind && !a && exam.current_status === 'COMPLETED') return false;
