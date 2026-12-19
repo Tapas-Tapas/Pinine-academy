@@ -9,9 +9,173 @@ import { errorMessage } from '@/lib/data';
 import { ApiExam, EXAM_TYPES, fmtDay, fmtDuration, fmtTime } from '@/lib/pinene';
 import { AdminBody, AdminHeader, ExamStatusPill } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
+import { Modal } from '@/components/pa/Modal';
 import { AdminQuestion } from '@/components/pa/QuestionEditor';
 import { MathText } from '@/components/pa/MathText';
 import { Spinner } from '@/components/pa/Section';
+import { cn } from '@/lib/utils';
+
+interface ExamStudent {
+  student_id: number;
+  email: string;
+  name: string;
+  reg_code: string;
+  status: 'not_started' | 'in_progress' | 'time_over' | 'submitted' | 'auto_submitted' | 'graded';
+  end_reason?: string;
+  score?: number | null;
+  max_score?: number | null;
+  warnings?: number;
+  pass_until?: string;
+}
+
+const STANDING: Record<ExamStudent['status'], { label: string; cls: string }> = {
+  not_started: { label: 'Did not start', cls: 'bg-paper-2 text-slate' },
+  in_progress: { label: 'Writing now', cls: 'bg-teal-soft text-teal' },
+  time_over: { label: 'Time over, not submitted', cls: 'bg-mustard-soft text-mustard-dark' },
+  submitted: { label: 'Submitted', cls: 'bg-teal-soft text-teal' },
+  auto_submitted: { label: 'Auto-submitted', cls: 'bg-mustard-soft text-mustard-dark' },
+  graded: { label: 'Done', cls: 'bg-teal-soft text-teal' },
+};
+
+/** Let one student sit this exam again (network failure, absence, other trouble). Their old attempt is removed. */
+function ResetStudent({ examId, live, closed }: { examId: number; live: boolean; closed: boolean }) {
+  const [rows, setRows] = useState<ExamStudent[] | null>(null);
+  const [find, setFind] = useState('');
+  const [email, setEmail] = useState('');
+  const [hours, setHours] = useState('24');
+  const [target, setTarget] = useState<string | null>(null); // email being reset (confirm dialog)
+  const [busy, setBusy] = useState(false);
+  const valid = /^\S+@\S+\.\S+$/.test(email.trim());
+
+  const load = () =>
+    apiClient
+      .get(`/admin/exams/${examId}/students`)
+      .then((r) => setRows(r.data))
+      .catch(() => setRows([]));
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examId]);
+
+  const reset = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      const { data } = await apiClient.post(`/admin/exams/${examId}/reset-student`, { email: target, hours: Number(hours) });
+      const until = data.pass_until ? ` They can start it until ${fmtDay(new Date(data.pass_until))}, ${fmtTime(new Date(data.pass_until))}.` : '';
+      toast.success(`Reset for ${data.student}.${until}`);
+      setEmail('');
+      setTarget(null);
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const q = find.trim().toLowerCase();
+  const shown = (rows || []).filter((r) => !q || `${r.name} ${r.email} ${r.reg_code}`.toLowerCase().includes(q));
+
+  return (
+    <section className="pa-card p-5">
+      <h2 className="font-display text-[17px] font-semibold">Reset for one student</h2>
+      <p className="mt-1 max-w-[65ch] text-sm text-slate">
+        For a network failure, an absence or another problem. Only the student you pick is reset: their attempt and score are removed and they can take this test once more.
+        {live && ' After the window has closed, they get a personal window with the full time.'}
+      </p>
+
+      {live && closed && (
+        <label className="mt-4 block max-w-[220px]">
+          <span className="field-label">After a reset, can start within</span>
+          <select className="field" value={hours} onChange={(e) => setHours(e.target.value)}>
+            {['2', '6', '24', '48', '72'].map((h) => (
+              <option key={h} value={h}>
+                {h} hours
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {rows === null ? (
+        <div className="py-6">
+          <Spinner />
+        </div>
+      ) : rows.length ? (
+        <>
+          {rows.length > 8 && (
+            <label className="mt-4 block max-w-sm">
+              <span className="sr-only">Find a student</span>
+              <input className="field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find by name, email or registration ID" />
+            </label>
+          )}
+          <ul className="mt-4 max-h-[420px] divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            {shown.map((r) => {
+              const st = STANDING[r.status];
+              return (
+                <li key={r.student_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{r.name || r.email}</span>
+                    <span className="block truncate text-[12px] text-slate">
+                      {r.email}
+                      {r.reg_code && ` · ${r.reg_code}`}
+                    </span>
+                  </span>
+                  <span className="text-right text-[12px]">
+                    <span className={cn('tag', st.cls)}>{st.label}</span>
+                    <span className="mt-1 block text-slate">
+                      {r.score != null && `${r.score} / ${r.max_score}`}
+                      {!!r.warnings && ` · ${r.warnings} warning${r.warnings === 1 ? '' : 's'}`}
+                      {r.pass_until && `Reset: can start until ${fmtTime(new Date(r.pass_until))}`}
+                    </span>
+                  </span>
+                  <button onClick={() => setTarget(r.email)} className="btn btn-ghost btn-sm min-h-[44px]" aria-label={`Reset this test for ${r.name || r.email}`}>
+                    Reset
+                  </button>
+                </li>
+              );
+            })}
+            {!shown.length && <li className="px-4 py-6 text-center text-sm text-slate">No student matches.</li>}
+          </ul>
+        </>
+      ) : (
+        <p className="mt-4 text-sm text-slate">No student has {live ? 'registered for or ' : ''}started this test yet.</p>
+      )}
+
+      <form
+        className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) setTarget(email.trim());
+        }}
+      >
+        <label className="block min-w-[240px] flex-1">
+          <span className="field-label">Student not in the list? Reset by email</span>
+          <input className="field" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" />
+        </label>
+        <button className="btn btn-ink" disabled={!valid}>
+          Reset
+        </button>
+      </form>
+
+      <Modal open={!!target} onOpenChange={(v) => !v && setTarget(null)} title="Reset this test for one student?">
+        <p className="text-sm text-slate">
+          <b className="text-ink">{target}</b> loses their current attempt, answers and score for this test, and can take it again. Other students are not affected. This
+          can&apos;t be undone; it is recorded in the activity log.
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button onClick={() => setTarget(null)} className="btn btn-ghost btn-lg">
+            Cancel
+          </button>
+          <button onClick={reset} disabled={busy} className="btn btn-ink btn-lg">
+            {busy ? 'Resetting…' : 'Reset test'}
+          </button>
+        </div>
+      </Modal>
+    </section>
+  );
+}
 
 interface Monitor {
   registered: number;
@@ -168,6 +332,8 @@ export default function AdminExamDetail() {
             {live && status === 'live' && <p className="mt-2 text-[12px] text-slate">Updates every 10 seconds.</p>}
           </section>
         )}
+
+        {exam.status !== 'draft' && !(live && status === 'published') && <ResetStudent examId={exam.id} live={live} closed={status === 'closed'} />}
 
         <section className="pa-card p-5">
           <h2 className="font-display text-[17px] font-semibold">Instructions</h2>

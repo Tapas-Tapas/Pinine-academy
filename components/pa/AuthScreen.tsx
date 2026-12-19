@@ -11,6 +11,7 @@ import { GOOGLE_CLIENT_ID, GoogleButton, SHOW_GOOGLE } from './GoogleButton';
 import { Logo } from './Logo';
 import { isAdminUser } from './SiteHeader';
 import { safeNext } from '@/lib/safeNext';
+import { SIGNED_OUT_REASON } from '@/lib/apiClient';
 
 type Step = 'form' | 'otp-login' | 'otp-login-code' | 'reset' | 'reset-code' | 'verify' | 'google-details';
 
@@ -30,6 +31,17 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [google, setGoogle] = useState<{ credential: string; email: string; name: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
+
+  // Signed out because the account signed in on another device: say so here.
+  useEffect(() => {
+    try {
+      const why = sessionStorage.getItem(SIGNED_OUT_REASON);
+      if (why) {
+        sessionStorage.removeItem(SIGNED_OUT_REASON);
+        setError(why);
+      }
+    } catch {}
+  }, []);
 
   // Opening /sign-up?step=verify while signed in: verify that account's email.
   useEffect(() => {
@@ -217,7 +229,7 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     <label className="flex items-start gap-2.5 text-[13px] text-slate">
       <input type="checkbox" className="check mt-0.5" checked={f.consent} onChange={set('consent')} />
       <span>
-        I accept the <Link href="/contact#privacy" className="underline">privacy policy</Link>. If I am under 18, a parent or guardian agrees too.
+        I accept the <Link href="/privacy" className="underline">privacy policy</Link> and <Link href="/terms" className="underline">terms</Link>. If I am under 18, a parent or guardian agrees too.
       </span>
     </label>
   );

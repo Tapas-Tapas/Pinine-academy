@@ -60,7 +60,7 @@ const FAQ = [
   { q: 'Can I attempt a mock test after the scheduled time?', a: 'Live tests can be attempted only during their window, once. After the window closes the paper moves to PYQ papers, where you can practise it any time without a rank.' },
   { q: 'When are results published?', a: 'Results are usually published within 24 hours of the window closing. You get a notification and the result appears under Results & history.' },
   { id: 'refunds', q: 'How do I return a damaged book?', a: 'Message us on WhatsApp within 7 days of delivery with your order ID and a photo of the damage. We send a replacement at no cost.' },
-  { id: 'privacy', q: 'What do you do with my details?', a: 'We use your name, phone and address only to deliver orders and send test reminders. We never sell or share them.' },
+  { id: 'privacy', q: 'What do you do with my details?', a: 'We use your details to run your account and tests, deliver your orders and send the notices you ask for. We never sell them, and share them only with services that do this work for us, such as couriers. Our privacy policy (link at the bottom of the page) has the full details.' },
 ];
 
 function Contact() {

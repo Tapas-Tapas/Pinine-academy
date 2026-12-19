@@ -15,8 +15,10 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from core.exceptions import AppError
 
 from .models import EmailOTP, User
+from .sessions import SIGNED_IN_ELSEWHERE, one_device, session_matches  # noqa: F401 (used by views)
 
 log = logging.getLogger(__name__)
+
 
 LOGIN_FAIL_LIMIT = 5
 LOGIN_LOCK_SECONDS = 15 * 60
@@ -171,8 +173,9 @@ def google_user(id_token_str, details=None):
 
 # ---------- Tokens -------------------------------------------------------------
 def end_all_sessions(user):
-    """Blacklist every refresh token this user holds, so no device can stay signed in.
-    Access tokens already handed out still expire on their own within minutes."""
+    """Blacklist every refresh token this user holds and change the session id, so no device
+    stays signed in: for students even unexpired access tokens stop working at once."""
+    User.objects.filter(pk=user.pk).update(session_id=secrets.token_hex(16))
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
     live = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()).exclude(blacklistedtoken__isnull=False)
@@ -181,8 +184,15 @@ def end_all_sessions(user):
     return n
 
 
-def issue_tokens(response, user):
+def issue_tokens(response, user, new_session=True):
+    """A sign-in starts a new session (signing a student's other device out); a refresh keeps it."""
+    if new_session or not user.session_id:
+        user.session_id = secrets.token_hex(16)
+        User.objects.filter(pk=user.pk).update(session_id=user.session_id)
+        if one_device(user):
+            log.info("session_started", extra={"user": user.pk})
     refresh = RefreshToken.for_user(user)
+    refresh["sid"] = user.session_id  # copied into each access token made from it
     set_refresh_cookie(response, str(refresh))
     response.data["access"] = str(refresh.access_token)
     user.last_login = timezone.now()

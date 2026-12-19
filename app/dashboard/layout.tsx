@@ -78,7 +78,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Mobile top */}
         <header className="flex items-center gap-3 bg-ink px-4 py-3 text-white md:hidden">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-sm font-bold">{initials(displayName(user))}</span>
-          <nav className="-mr-4 flex min-w-0 flex-1 gap-1 overflow-x-auto pr-4 text-[13px]" aria-label="Dashboard">
+          <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto text-[13px]" aria-label="Dashboard">
             {NAV.map((n) => {
               const active = n.href === '/dashboard' ? pathname === n.href : pathname?.startsWith(n.href);
               return (
@@ -88,6 +88,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               );
             })}
           </nav>
+          {/* The sidebar (with Log out) is hidden on phones, so offer it here too. */}
+          <button onClick={doLogout} aria-label="Log out" title="Log out" className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
+            <LogOut className="h-5 w-5" aria-hidden />
+          </button>
         </header>
         {children}
       </div>

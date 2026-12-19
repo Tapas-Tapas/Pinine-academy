@@ -135,7 +135,7 @@ and in `backend` with the venv active: `python manage.py test tests`.
 | A domain (e.g. `pineneacademy.in`) | the site's address | DNS A record → server IP |
 | A server: Ubuntu 24.04, 2 vCPU / 4 GB, in Mumbai or Bangalore | runs everything | — |
 | Email sending: Brevo, Resend or Amazon SES, with SPF and DKIM set up for your domain | sign-up codes, sign-in codes, result emails. Without SPF/DKIM they land in spam | `EMAIL_*` in `backend/.env` |
-| Cloudinary (you already have one) | book covers, notice attachments, question images | `CLOUDINARY_URL` |
+| Cloudinary (you already have one) | book covers, notice posters and attachments, team and topper photos | `CLOUDINARY_URL` |
 | The owner's WhatsApp number (now +91 98612 47722) | every book order opens WhatsApp to this number | built in; to change it, set `OWNER_WHATSAPP_NUMBER` (backend) **and** `NEXT_PUBLIC_WHATSAPP_NUMBER` (website) to the same number |
 | Contact phone, email and both offices | shown in the footer and on Contact | `SITE` in `lib/pinene.ts` |
 | Off-server backups: Backblaze B2, Cloudflare R2 or S3, via `rclone` | a copy of the database that survives losing the server | `BACKUP_REMOTE` |
@@ -213,12 +213,20 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d yourdomain.in -d www.yourdomain.in
 
-# 10. Every-minute jobs and the daily backup
+# 10. Every-minute jobs, the daily backup and the nightly photo cleanup
 sudo chmod +x backend/deploy/backup.sh
 sudo crontab -u pinene backend/deploy/crontab
 ```
 For off-server backups, run `sudo -u pinene rclone config` once and add `BACKUP_REMOTE=yourremote:bucket/pinene`
 to `backend/.env`. Then run `sudo -u pinene backend/deploy/backup.sh` and check the file arrived.
+
+**Photo cleanup.** When an admin replaces or deletes a photo, the old file is removed from Cloudinary.
+Every night `clean_cloudinary` also removes uploads that no page uses, such as a photo uploaded
+and then replaced before saving. Only files in the site's folder (`pinene/`) are touched, and none younger than 24 hours. At first it
+only lists what it would delete in `/var/log/pinene/cloudinary.log`. After a few nights, if the list
+looks right, set `CLOUDINARY_CLEANUP_DELETE=true` in `backend/.env`. If your computer uses the same Cloudinary
+account, set `CLOUDINARY_FOLDER=pinene-dev` in your computer's `backend/.env`, so neither side deletes the other's photos. To check by hand:
+`cd /srv/pinene/app/backend && sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python manage.py clean_cloudinary'`.
 
 ### Deploying an update later
 ```bash

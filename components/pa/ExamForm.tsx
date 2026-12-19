@@ -46,7 +46,6 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
     opens_time: localTime(opens),
     closes_date: localDate(closes),
     closes_time: localTime(closes),
-    max_attempts: String(exam?.max_attempts || 1),
   });
   const [rules, setRules] = useState({
     shuffle_questions: exam?.shuffle_questions ?? true,
@@ -76,7 +75,6 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
       duration_minutes: Number(f.duration_minutes),
       opens_at: live ? toIso(f.opens_date, f.opens_time) : null,
       closes_at: live ? toIso(f.closes_date, f.closes_time) : null,
-      max_attempts: live ? 1 : Math.max(1, Number(f.max_attempts) || 1),
       result_mode: live || !rules.immediate ? 'after_publish' : 'immediate',
     };
   };
@@ -183,11 +181,6 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
             <Field label="Duration (minutes)">
               <input className="field" inputMode="numeric" value={f.duration_minutes} onChange={(e) => setF({ ...f, duration_minutes: e.target.value.replace(/\D/g, '') })} disabled={!draft} />
             </Field>
-            {!live && (
-              <Field label="Attempts allowed">
-                <input className="field" inputMode="numeric" value={f.max_attempts} onChange={(e) => setF({ ...f, max_attempts: e.target.value.replace(/\D/g, '') })} disabled={!draft} />
-              </Field>
-            )}
             <Field label="Default marks for correct" hint="Used for new questions">
               <input className="field" inputMode="numeric" value={f.default_marks} onChange={(e) => setF({ ...f, default_marks: e.target.value.replace(/\D/g, '') })} />
             </Field>

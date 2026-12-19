@@ -133,7 +133,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024  # Excel imports are capped at 2 M
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_AUTHENTICATION_CLASSES": ("accounts.authentication.SingleDeviceJWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 20,
@@ -213,6 +213,10 @@ EXAM_START_JITTER_SECONDS = 10
 SITE_URL = env("SITE_URL", "http://localhost:3000")
 
 CLOUDINARY_URL = env("CLOUDINARY_URL", "")  # cloudinary://key:secret@cloud_name
+# Folder for this site's uploads. Use another (e.g. pinene-dev) on your computer if it shares the account.
+CLOUDINARY_FOLDER = env("CLOUDINARY_FOLDER", "pinene")
+# The nightly clean_cloudinary run only reports unused files until this is true.
+CLOUDINARY_CLEANUP_DELETE = env_bool("CLOUDINARY_CLEANUP_DELETE", False)
 
 # --- Logging (JSON lines with request id) --------------------------------------
 LOGGING = {

@@ -25,7 +25,7 @@ from django.utils import timezone
 from core.audit import audit
 from core.exceptions import AppError
 
-from .models import Answer, Attempt, Exam, Question, QuestionKey, Registration, Result, SubjectScore
+from .models import Answer, Attempt, Exam, Question, QuestionKey, Registration, Result, RetakePass, SubjectScore
 
 log = logging.getLogger(__name__)
 GRACE = timedelta(seconds=settings.EXAM_GRACE_SECONDS)
@@ -33,6 +33,8 @@ MIN_TIME_TO_START = timedelta(seconds=60)
 A = Attempt.Status
 E = Exam.Status
 FINISHED = (A.SUBMITTED, A.AUTO_SUBMITTED, A.GRADED)
+WARNING_LIMIT = 2  # warnings per kind; the next event ends the attempt
+VIOLATIONS = {"tab_switches": Attempt.EndReason.TAB_SWITCH, "screenshot_attempts": Attempt.EndReason.SCREENSHOT}
 
 
 # ---------- status -------------------------------------------------------------
@@ -46,6 +48,32 @@ def effective_status(exam, now=None):
     if now < exam.closes_at:
         return E.LIVE
     return E.CLOSED
+
+
+# ---------- exam access ---------------------------------------------------------
+# An admin grants each student weekend (live test) access and practice (PYQ and chapter test)
+# access separately, each until a date. Everyone can browse tests; only these students take them.
+ACCESS_FIELD = {"live": "live_access_until", "practice": "practice_access_until"}
+NO_ACCESS = {
+    "live": "Your account needs access to take weekend live tests.",
+    "practice": "Your account needs access to take PYQ papers and chapter tests.",
+}
+
+
+def access_kind(exam):
+    return "live" if exam.is_live_category else "practice"
+
+
+def has_access(user, exam, today=None):
+    if user.role == "admin":
+        return True  # admins can try their own tests
+    until = getattr(user, ACCESS_FIELD[access_kind(exam)])
+    return until is not None and until >= (today or timezone.localdate())
+
+
+def require_access(user, exam):
+    if not has_access(user, exam):
+        raise AppError("no_access", NO_ACCESS[access_kind(exam)], 403)
 
 
 def is_available_practice(exam):
@@ -117,6 +145,7 @@ def register(user, exam, data):
         return existing, False
     if not exam.is_live_category:
         raise AppError("no_registration_needed", "Practice tests and PYQ papers don't need registration.")
+    require_access(user, exam)
     if effective_status(exam) != E.SCHEDULED:
         raise AppError("registration_closed", "Registration closes when the exam opens.", 409)
     for _ in range(5):
@@ -142,45 +171,59 @@ def register(user, exam, data):
 def start(user, exam):
     now = timezone.now()
     with transaction.atomic():
+        # One Start at a time per student: a double tap (or two tabs) waits here, then resumes the
+        # attempt the first request made, instead of racing it.
+        type(user).objects.select_for_update().filter(pk=user.pk).first()
         open_attempt = (
             Attempt.objects.select_for_update().filter(user=user, exam=exam, status=A.IN_PROGRESS).first()
         )
         if open_attempt:
+            require_access(user, exam)  # stopping access also stops a test already under way
             if now > open_attempt.deadline + GRACE:
                 raise AppError("time_over", "Your time for this exam is over.", 409)
             open_attempt.session_token = secrets.token_hex(16)  # this device takes over
             open_attempt.save(update_fields=["session_token"])
             return open_attempt, False
 
+        require_access(user, exam)
+        # One sitting per exam. Only an admin's reset (which clears the old attempt) allows another.
+        done = Attempt.objects.filter(user=user, exam=exam).count()
+        if done:
+            raise AppError("already_attempted", "You have already taken this exam.", 409)
+
+        retake = None
         if exam.is_live_category:
             if not Registration.objects.filter(user=user, exam=exam).exists():
                 raise AppError("not_registered", "Register for this exam before it opens.", 403)
             status = effective_status(exam, now)
-            if status == E.SCHEDULED:
-                raise AppError("not_open", "This exam has not opened yet.", 409)
             if status != E.LIVE:
-                raise AppError("closed", "This exam window has closed.", 409)
+                # A pass only opens a window that has closed: nobody sees the paper before it opens.
+                if status == E.CLOSED:
+                    retake = RetakePass.objects.select_for_update().filter(user=user, exam=exam, expires_at__gt=now).first()
+                if not retake:
+                    if status == E.SCHEDULED:
+                        raise AppError("not_open", "This exam has not opened yet.", 409)
+                    raise AppError("closed", "This exam window has closed.", 409)
         elif not is_available_practice(exam):
             raise AppError("not_available", "This test is not available.", 404)
 
-        done = Attempt.objects.filter(user=user, exam=exam).count()
-        if done >= exam.max_attempts:
-            raise AppError("already_attempted", "You have already taken this exam.", 409)
-
         deadline = now + timedelta(minutes=exam.duration_minutes)
-        if exam.is_live_category:
+        if exam.is_live_category and not retake:
             deadline = min(deadline, exam.closes_at)
         if deadline - now < MIN_TIME_TO_START:
             raise AppError("closed", "Less than a minute is left in this exam window.", 409)
-        attempt = Attempt.objects.create(
-            user=user, exam=exam, attempt_no=done + 1, started_at=now, deadline=deadline,
+        attempt = Attempt.objects.create(  # attempt_no 1 + the (user, exam, attempt_no) unique key = one sitting
+            user=user, exam=exam, attempt_no=1, started_at=now, deadline=deadline,
             seed=secrets.randbelow(2**31), session_token=secrets.token_hex(16),
         )
+        if retake:
+            retake.delete()  # used up
+            log.info("retake_started", extra={"user": user.pk, "exam": exam.pk, "attempt": attempt.pk})
         return attempt, True
 
 
 def get_attempt_for(user, attempt_id):
-    attempt = Attempt.objects.select_related("exam").filter(pk=attempt_id, user=user).first()
+    attempt = Attempt.objects.select_related("exam", "user").filter(pk=attempt_id, user=user).first()
     if not attempt:
         raise AppError("not_found", "Not found.", 404)
     return attempt
@@ -193,6 +236,9 @@ def _check_live(attempt, token, now):
         raise AppError("other_device", "This exam was opened on another device. Continue there, or press Start again here.", 409)
     if now > attempt.deadline + GRACE:
         raise AppError("time_over", "Time is over. Your saved answers have been submitted.", 409)
+    # Checked on every save and heartbeat, so an admin stopping access ends a test in progress at
+    # once. Answers already saved stay, and the attempt is submitted when its time runs out.
+    require_access(attempt.user, attempt.exam)
 
 
 # ---------- autosave --------------------------------------------------------------
@@ -253,12 +299,62 @@ def save_answers(attempt, token, items):
     return len(rows)
 
 
-def heartbeat(attempt, token, tab_switches=0):
+def heartbeat(attempt, token, counts=None):
+    """Keeps time in step; also carries the proctoring counts, so a lost report still arrives."""
     now = timezone.now()
-    _check_live(attempt, token, now)
-    if tab_switches:
-        Attempt.objects.filter(pk=attempt.pk).update(tab_switches=attempt.tab_switches + min(int(tab_switches), 50))
-    return {"server_time": now, "deadline": attempt.deadline}
+    if counts and any(counts.values()):
+        state = record_violations(attempt.pk, attempt.user, token, counts)
+        if state["status"] != A.IN_PROGRESS:
+            return {"server_time": now, "deadline": attempt.deadline, **state}
+    else:
+        _check_live(attempt, token, now)
+    return {"server_time": now, "deadline": attempt.deadline, "status": A.IN_PROGRESS}
+
+
+def _proctoring(attempt):
+    return {
+        "status": attempt.status, "end_reason": attempt.end_reason, "limit": WARNING_LIMIT,
+        "tab_switches": attempt.tab_switches, "screenshot_attempts": attempt.screenshot_attempts,
+    }
+
+
+def record_violations(attempt_id, user, token, counts):
+    """The exam screen sends its running totals ({"tab_switches": 2}). Totals only ever go up, so a
+    repeated or reordered report changes nothing, and a client can't lower its own count. One
+    report can raise a count by at most one past the limit. Past the limit the attempt is closed
+    here on the server and graded, whatever the screen does next."""
+    now = timezone.now()
+    with transaction.atomic():
+        attempt = Attempt.objects.select_for_update().filter(pk=attempt_id, user=user).first()
+        if not attempt:
+            raise AppError("not_found", "Not found.", 404)
+        if attempt.status != A.IN_PROGRESS:
+            return _proctoring(attempt)
+        _check_live(attempt, token, now)
+        changed, reason = [], ""
+        for field, why in VIOLATIONS.items():
+            try:
+                sent = int(counts.get(field) or 0)
+            except (TypeError, ValueError):
+                continue
+            new = min(max(getattr(attempt, field), sent), WARNING_LIMIT + 1)
+            if new != getattr(attempt, field):
+                setattr(attempt, field, new)
+                changed.append(field)
+            if new > WARNING_LIMIT and not reason:
+                reason = why
+        if changed:
+            attempt.save(update_fields=changed)
+            log.info("proctoring_event", extra={"attempt": attempt.pk, **{f: getattr(attempt, f) for f in VIOLATIONS}})
+        if reason:
+            attempt.end_reason = reason
+            attempt.save(update_fields=["end_reason"])
+            _close(attempt, A.AUTO_SUBMITTED, now)
+            log.warning("attempt_ended_by_proctoring", extra={"attempt": attempt.pk, "reason": reason})
+    if reason:
+        grade_now(attempt.pk)
+        attempt.refresh_from_db(fields=["status"])
+    return _proctoring(attempt)
 
 
 # ---------- submit / sweep -----------------------------------------------------
@@ -565,6 +661,37 @@ def extend_attempt(attempt_id, minutes, actor, reopen=False):
         audit(actor, "attempt.extend", attempt, before=before,
               after={"status": attempt.status, "deadline": attempt.deadline.isoformat()})
     return attempt
+
+
+def reset_for_student(exam_id, student, hours, actor):
+    """Let one student sit an exam again: their attempt (answers and result) is removed, and for a
+    live test whose window has passed they get a personal pass valid for `hours`."""
+    now = timezone.now()
+    with transaction.atomic():
+        exam = Exam.objects.select_for_update().get(pk=exam_id)
+        if exam.status == E.DRAFT:
+            raise AppError("draft", "This exam is not published yet.", 409)
+        if exam.is_live_category and exam.status == E.PUBLISHED:
+            raise AppError("published", "Results are already published, so this test can't be reset.", 409)
+        if student.role != "student":
+            raise AppError("not_student", "Only student accounts can be reset.", 400)
+        if exam.is_live_category and not Registration.objects.filter(user=student, exam=exam).exists():
+            raise AppError("not_registered", "This student never registered for this test.", 409)
+        attempts = list(Attempt.objects.select_for_update(of=("self",)).filter(user=student, exam=exam).select_related("result"))
+        before = [{
+            "attempt": a.pk, "status": a.status, "score": getattr(getattr(a, "result", None), "score", None),
+            "tab_switches": a.tab_switches, "screenshot_attempts": a.screenshot_attempts, "end_reason": a.end_reason,
+        } for a in attempts]
+        Attempt.objects.filter(pk__in=[a.pk for a in attempts]).delete()
+        expires = None
+        if exam.is_live_category and effective_status(exam, now) == E.CLOSED:
+            expires = now + timedelta(hours=hours)
+            RetakePass.objects.update_or_create(
+                user=student, exam=exam, defaults={"expires_at": expires, "created_by": actor}
+            )
+        audit(actor, "exam.reset_student", exam, before={"student": student.pk, "attempts": before},
+              after={"student": student.pk, "pass_until": expires.isoformat() if expires else None})
+    return {"removed_attempts": len(before), "pass_until": expires}
 
 
 def exam_counts(exam):

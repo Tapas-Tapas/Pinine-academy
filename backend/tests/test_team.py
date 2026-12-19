@@ -2,7 +2,7 @@
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from core.models import AuditLog, TeamMember
@@ -56,15 +56,16 @@ class TeamTests(TestCase):
         r = self.admin.post(API, {"name": "A", "designation": "B", "photo_url": PHOTO["photo_url"]}, format="json")
         self.assertEqual(r.status_code, 400)
 
+    @override_settings(CLOUDINARY_URL="cloudinary://key:secret@demo")
     def test_replacing_or_deleting_removes_old_photo(self):
         m = self.add("Ananya", **PHOTO)
-        with mock.patch("core.toppers.destroy_photo") as destroy:
+        with mock.patch("core.cloudinary.destroy") as destroy, self.captureOnCommitCallbacks(execute=True):
             self.admin.patch(f"{API}/{m['id']}", {"photo_public_id": "pinene/team/a2",
                                                   "photo_url": "https://res.cloudinary.com/demo/image/upload/pinene/team/a2.jpg"}, format="json")
-            destroy.assert_called_once_with("pinene/team/a1")
-        with mock.patch("core.toppers.destroy_photo") as destroy:
+        destroy.assert_called_once_with(("image", "pinene/team/a1"))
+        with mock.patch("core.cloudinary.destroy") as destroy, self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.admin.delete(f"{API}/{m['id']}").status_code, 204)
-            destroy.assert_called_once_with("pinene/team/a2")
+        destroy.assert_called_once_with(("image", "pinene/team/a2"))
         self.assertEqual(self.public(), [])
 
     def test_public_list_updates_after_changes(self):

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { ExamBadge, ExamMetaLine, StatusLabel, TypeTag, useExamAction } from '@/components/pa/exam';
+import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
 import { Kicker, LoadError, Spinner } from '@/components/pa/Section';
 import { useExams, usePYQs, usePractice } from '@/lib/data';
 import { Exam, examMeta, examWhen } from '@/lib/pinene';
@@ -156,13 +157,17 @@ function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; 
       </div>
       <div className="flex items-center justify-between gap-5 sm:justify-end">
         <span className="text-[13px] text-slate">{examWhen(exam)}</span>
-        <button
-          onClick={onAction}
-          disabled={label === 'Ended' || label === 'Registration closed'}
-          className={cn('btn min-w-[112px]', primary ? 'btn-teal' : 'btn-soft')}
-        >
-          {label}
-        </button>
+        {label === NEEDS_ACCESS ? (
+          <NeedsAccess className="min-w-[112px]" />
+        ) : (
+          <button
+            onClick={onAction}
+            disabled={label === 'Ended' || label === 'Registration closed'}
+            className={cn('btn min-w-[112px]', primary ? 'btn-teal' : 'btn-soft')}
+          >
+            {label}
+          </button>
+        )}
       </div>
     </article>
   );

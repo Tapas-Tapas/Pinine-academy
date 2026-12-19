@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, CloudOff, LayoutGrid } from 'lucide-react';
+import { ChevronLeft, CloudOff, EyeOff, LayoutGrid, ShieldAlert } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { useAuth } from '@/lib/AuthContext';
 import { PaperQuestion, QState, qState, useExamSession } from '@/lib/attempt';
@@ -44,6 +44,7 @@ export default function TestPage() {
   const [exam, setExam] = useState<Exam | null>(null);
   const [loadError, setLoadError] = useState('');
   const [resuming, setResuming] = useState(false);
+  const [doneId, setDoneId] = useState<number | null>(null); // already taken: one sitting per test
   const s = useExamSession(id);
 
   useEffect(() => {
@@ -62,13 +63,19 @@ export default function TestPage() {
     if (!isAuthenticated) return;
     apiClient
       .get('/me/attempts')
-      .then((r) => setResuming((r.data || []).some((a: any) => String(a.exam_id) === id && a.status === 'in_progress')))
+      .then((r) => {
+        const mine = (r.data || []).filter((a: any) => String(a.exam_id) === id);
+        setResuming(mine.some((a: any) => a.status === 'in_progress'));
+        setDoneId(mine.find((a: any) => a.status !== 'in_progress')?.attempt_id ?? null);
+      })
       .catch(() => {});
   }, [isAuthenticated, id]);
 
   useEffect(() => {
-    if (s.phase === 'submitted') router.replace(s.attemptId ? `/results/${s.attemptId}` : '/dashboard/results');
-  }, [s.phase, s.attemptId, router]);
+    if (s.phase !== 'submitted') return;
+    const ended = s.endReason ? `?ended=${s.endReason}` : '';
+    router.replace(s.attemptId ? `/results/${s.attemptId}${ended}` : '/dashboard/results');
+  }, [s.phase, s.attemptId, s.endReason, router]);
 
   // Warn before leaving mid-test.
   useEffect(() => {
@@ -98,9 +105,9 @@ export default function TestPage() {
     );
 
   if (s.phase === 'idle' || s.phase === 'starting' || s.phase === 'error')
-    return <Intro exam={exam} resuming={resuming} starting={s.phase === 'starting'} error={s.error} onStart={s.start} />;
+    return <Intro exam={exam} resuming={resuming} doneId={doneId} starting={s.phase === 'starting'} error={s.error} onStart={s.start} />;
 
-  return <Runner exam={exam} s={s} candidate={displayName(user) || 'Student'} />;
+  return <Runner exam={exam} s={s} candidate={displayName(user) || 'Student'} mark={user?.email || ''} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -123,7 +130,21 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 /* ---------------- before the test ---------------- */
 
-function Intro({ exam, resuming, starting, error, onStart }: { exam: Exam; resuming: boolean; starting: boolean; error: string; onStart: () => void }) {
+function Intro({
+  exam,
+  resuming,
+  doneId,
+  starting,
+  error,
+  onStart,
+}: {
+  exam: Exam;
+  resuming: boolean;
+  doneId: number | null;
+  starting: boolean;
+  error: string;
+  onStart: () => void;
+}) {
   const m = examMeta(exam);
   const live = !exam.kind;
   // Live tests: a random 0–10 s wait before Start, so hundreds of students don't all hit the server in the same second.
@@ -174,19 +195,39 @@ function Intro({ exam, resuming, starting, error, onStart }: { exam: Exam; resum
             <li>Opening this test on another device moves it there; this device will stop.</li>
             <li>When the time runs out, the test submits itself.</li>
           </ul>
+          <div className="mt-4 rounded-xl border border-live/30 bg-live-soft/60 p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-live">
+              <ShieldAlert className="h-4 w-4" aria-hidden /> Exam rules
+            </h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-ink">
+              <li>Stay on this screen. Leaving it (another tab, app or window) gives a warning.</li>
+              <li>Screenshots are not allowed. Trying one gives a warning.</li>
+              <li>After 2 warnings of either kind, the next one submits your test at once.</li>
+              <li>Copy and paste are turned off. You can take this test only once.</li>
+            </ul>
+          </div>
         </div>
         {error && (
           <p role="alert" className="mt-5 rounded-lg bg-live-soft px-3 py-2.5 text-sm text-live">
             {error}
           </p>
         )}
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button onClick={onStart} disabled={starting || wait > 0 || notOpen || closed} className="btn btn-teal btn-lg min-w-[180px]">
-            {starting ? 'Opening…' : wait > 0 ? `Start in ${wait}s` : resuming ? 'Continue test' : 'Start test'}
-          </button>
-          {notOpen && <span className="text-sm text-slate">Opens {fmtDay(start)}, {fmtTime(start)}</span>}
-          {closed && <span className="text-sm text-slate">This test window has closed.</span>}
-        </div>
+        {doneId != null && !resuming ? (
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link href={`/results/${doneId}`} className="btn btn-teal btn-lg min-w-[180px]">
+              View result
+            </Link>
+            <span className="text-sm text-slate">You have taken this test. Each test can be taken once.</span>
+          </div>
+        ) : (
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button onClick={onStart} disabled={starting || wait > 0 || notOpen || closed} className="btn btn-teal btn-lg min-w-[180px]">
+              {starting ? 'Opening…' : wait > 0 ? `Start in ${wait}s` : resuming ? 'Continue test' : 'Start test'}
+            </button>
+            {notOpen && <span className="text-sm text-slate">Opens {fmtDay(start)}, {fmtTime(start)}</span>}
+            {closed && <span className="text-sm text-slate">This test window has closed.</span>}
+          </div>
+        )}
       </div>
     </Shell>
   );
@@ -194,7 +235,23 @@ function Intro({ exam, resuming, starting, error, onStart }: { exam: Exam; resum
 
 /* ---------------- the test ---------------- */
 
-function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useExamSession>; candidate: string }) {
+const RULE_WORD: Record<string, string> = { tab_switches: 'You left the exam screen', screenshot_attempts: 'Screenshots are not allowed' };
+
+/** The student's email, repeated faintly over the paper, so a photo of the screen shows whose it is. */
+function Watermark({ text }: { text: string }) {
+  if (!text) return null;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 select-none overflow-hidden">
+      <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-14 p-8 text-[13px] font-semibold text-ink/[0.07]">
+        {Array.from({ length: 80 }, (_, i) => (
+          <span key={i}>{text}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof useExamSession>; candidate: string; mark: string }) {
   const { questions, answers } = s;
   const [current, setCurrent] = useState<number>(questions[0]?.id);
   const [now, setNow] = useState(Date.now());
@@ -319,7 +376,7 @@ function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useEx
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper-2/60">
+    <div className="flex min-h-screen select-none flex-col bg-paper-2/60 print:hidden">
       {/* Top bar */}
       <header className="bg-ink text-white">
         <div className="flex h-14 items-center gap-4 px-4 md:h-16 md:px-6">
@@ -377,7 +434,15 @@ function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useEx
 
       <div className="flex flex-1 gap-4 p-3 md:p-4">
         {/* Question */}
-        <section className="pa-card flex min-w-0 flex-1 flex-col" aria-labelledby="qhead">
+        <section className="pa-card relative flex min-w-0 flex-1 flex-col overflow-hidden" aria-labelledby="qhead">
+          <Watermark text={mark} />
+          {s.away && (
+            <div className="absolute inset-0 z-10 grid place-items-center bg-white/95 p-6 text-center">
+              <p className="flex items-center gap-2 text-sm font-semibold text-slate">
+                <EyeOff className="h-4 w-4" aria-hidden /> The paper is hidden while you are away from this screen.
+              </p>
+            </div>
+          )}
           <div className="flex items-center justify-between border-b border-line px-5 py-3 text-[13px]">
             <h1 id="qhead" className="font-sans text-[14px] font-bold">
               Question {numInSubject}
@@ -521,8 +586,32 @@ function Runner({ exam, s, candidate }: { exam: Exam; s: ReturnType<typeof useEx
         </div>
       </Modal>
 
+      {/* Proctoring warning */}
+      <Modal
+        open={!!s.warning}
+        onOpenChange={(v) => !v && s.dismissWarning()}
+        eyebrow={s.warning ? `Warning ${s.warning.count} of ${s.warning.limit}` : undefined}
+        title={s.warning ? RULE_WORD[s.warning.kind] : ''}
+      >
+        {s.warning && (
+          <>
+            <p className="text-sm text-slate">
+              {s.warning.count < s.warning.limit
+                ? `This is recorded. After ${s.warning.limit} warnings, the next one submits your test.`
+                : 'This is your final warning. If it happens again, your test is submitted at once with the answers you have saved.'}
+            </p>
+            <p className="mt-3 rounded-lg bg-live-soft px-3 py-2 text-[13px] font-semibold text-live">
+              {s.warning.limit - s.warning.count === 0 ? 'No warnings left.' : `${s.warning.limit - s.warning.count} warning left.`}
+            </p>
+            <button onClick={s.dismissWarning} className="btn btn-teal btn-lg mt-6 w-full">
+              Back to my test
+            </button>
+          </>
+        )}
+      </Modal>
+
       {/* Errors that need attention (e.g. a refused submit) */}
-      <Modal open={!!s.error && s.phase === 'running'} onOpenChange={(v) => !v && s.clearError()} title="Something needs your attention">
+      <Modal open={!!s.error && s.phase === 'running' && !s.warning} onOpenChange={(v) => !v && s.clearError()} title="Something needs your attention">
         <p className="text-sm text-slate">{s.error}</p>
         <button onClick={s.clearError} className="btn btn-teal btn-lg mt-6 w-full">
           OK

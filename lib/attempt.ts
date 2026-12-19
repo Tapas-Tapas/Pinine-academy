@@ -37,10 +37,19 @@ export function qState(a?: SavedAnswer): QState {
 
 export type Phase = 'idle' | 'starting' | 'running' | 'other_device' | 'submitting' | 'submitted' | 'error';
 
+export type Violation = 'tab_switches' | 'screenshot_attempts';
+type Counts = Record<Violation, number>;
+export interface Warning {
+  kind: Violation;
+  count: number;
+  limit: number;
+}
+
 interface Local {
   answers: Record<number, SavedAnswer>;
   pending: number[];
   seq: number;
+  counts?: Counts;
 }
 
 const storeKey = (attemptId: number) => `pa_attempt_${attemptId}`;
@@ -83,7 +92,11 @@ export function useExamSession(examId: string) {
   const inflight = useRef(false);
   const saveTimer = useRef<number | null>(null);
   const retryDelay = useRef(2000);
-  const tabSwitches = useRef(0);
+  const counts = useRef<Counts>({ tab_switches: 0, screenshot_attempts: 0 });
+  const limit = useRef(2);
+  const [warning, setWarning] = useState<Warning | null>(null);
+  const [endReason, setEndReason] = useState('');
+  const [away, setAway] = useState(false);
   const phaseRef = useRef<Phase>('idle');
   phaseRef.current = phase;
 
@@ -91,7 +104,7 @@ export function useExamSession(examId: string) {
     const id = attemptRef.current;
     if (!id) return;
     try {
-      localStorage.setItem(storeKey(id), JSON.stringify(local.current));
+      localStorage.setItem(storeKey(id), JSON.stringify({ ...local.current, counts: counts.current }));
     } catch {}
     setPendingCount(local.current.pending.length);
   };
@@ -107,6 +120,12 @@ export function useExamSession(examId: string) {
     }
     if (code === 'time_over' || code === 'submitted') {
       setPhase('submitted');
+      return true;
+    }
+    if (code === 'no_access') {
+      // The admin stopped this student's exam access: the test stops here.
+      setError(errorMessage(err));
+      setPhase('error');
       return true;
     }
     return false;
@@ -192,6 +211,13 @@ export function useExamSession(examId: string) {
         seq = Math.max(seq, mine.seq || 0);
       }
       local.current = { answers: merged, pending, seq };
+      // The server's counts win over this device's, except where this device saw more (a report still unsent).
+      const p = d.proctoring || {};
+      limit.current = p.limit ?? 2;
+      counts.current = {
+        tab_switches: Math.max(p.tab_switches || 0, mine?.counts?.tab_switches || 0),
+        screenshot_attempts: Math.max(p.screenshot_attempts || 0, mine?.counts?.screenshot_attempts || 0),
+      };
       setAnswers({ ...merged });
       persist();
       setPhase('running');
@@ -259,14 +285,43 @@ export function useExamSession(examId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flush, handleStop]);
 
-  // Heartbeat: keeps the clock honest and notices another device taking over.
+  /** The server ended the attempt (too many warnings): stop here and show why. */
+  const endedByServer = (data: any) => {
+    if (!data || !data.status || data.status === 'in_progress') return false;
+    setEndReason(data.end_reason || '');
+    try {
+      if (attemptRef.current) localStorage.removeItem(storeKey(attemptRef.current));
+    } catch {}
+    setPhase('submitted');
+    return true;
+  };
+
+  /** A rule was broken (left the screen, tried a screenshot). Totals go to the server, which decides. */
+  const report = useCallback(async (kind: Violation) => {
+    const id = attemptRef.current;
+    if (!id || phaseRef.current !== 'running') return;
+    counts.current = { ...counts.current, [kind]: counts.current[kind] + 1 };
+    persist();
+    const count = counts.current[kind];
+    if (count <= limit.current) setWarning({ kind, count, limit: limit.current });
+    try {
+      const r = await apiClient.post(`/attempts/${id}/violation`, counts.current, { headers: headers(), timeout: 10000 });
+      endedByServer(r.data);
+    } catch (err) {
+      if (handleStop(err)) return;
+      // Offline: the heartbeat repeats the totals. Past the limit, submit anyway.
+      if (count > limit.current) submit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleStop]);
+
+  // Heartbeat: keeps the clock honest, notices another device taking over, and repeats the totals.
   useEffect(() => {
     if (phase !== 'running' || !attemptId) return;
     const beat = async () => {
-      const switches = tabSwitches.current;
       try {
-        const r = await apiClient.post(`/attempts/${attemptId}/heartbeat`, { tab_switches: switches }, { headers: headers(), timeout: 10000 });
-        tabSwitches.current -= switches;
+        const r = await apiClient.post(`/attempts/${attemptId}/heartbeat`, counts.current, { headers: headers(), timeout: 10000 });
+        if (endedByServer(r.data)) return;
         syncClock(r.data.server_time, r.data.deadline);
         setOnline(true);
         if (local.current.pending.length) flush();
@@ -279,14 +334,68 @@ export function useExamSession(examId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, attemptId]);
 
-  // Count switches away from the tab; save when coming back online or when the page hides.
+  // Proctoring while the test runs: leaving the screen (another tab, app or window, or a snipping
+  // tool taking focus) is one event until the student is back; screenshot keys are another.
+  useEffect(() => {
+    if (phase !== 'running') return;
+    let isAway = false;
+    let lastShot = 0;
+    const leave = () => {
+      if (isAway) return;
+      isAway = true;
+      setAway(true);
+      flush();
+      report('tab_switches');
+    };
+    const back = () => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) {
+        isAway = false;
+        setAway(false);
+      }
+    };
+    const onVis = () => (document.visibilityState === 'hidden' ? leave() : back());
+    const shot = (e: KeyboardEvent) => {
+      e.preventDefault();
+      navigator.clipboard?.writeText('').catch(() => {}); // drop the captured image where the browser allows
+      if (Date.now() - lastShot < 1500) return; // keydown + keyup of one press
+      lastShot = Date.now();
+      report('screenshot_attempts');
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'printscreen' || (e.shiftKey && (e.metaKey || e.ctrlKey) && ['3', '4', '5', '6', 's'].includes(k))) return shot(e);
+      // Copy, cut, paste, select all, print, save, view source.
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'v', 'a', 'p', 's', 'u', 'insert'].includes(k)) e.preventDefault();
+      if (e.shiftKey && k === 'insert') e.preventDefault();
+    };
+    const block = (e: Event) => e.preventDefault();
+    const noSelect = (e: Event) => {
+      if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+    };
+    const blocked = ['copy', 'cut', 'paste', 'contextmenu', 'dragstart', 'drop'] as const;
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', leave);
+    window.addEventListener('focus', back);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('keyup', onKey, true);
+    document.addEventListener('selectstart', noSelect);
+    blocked.forEach((t) => document.addEventListener(t, block, true));
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', leave);
+      window.removeEventListener('focus', back);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('keyup', onKey, true);
+      document.removeEventListener('selectstart', noSelect);
+      blocked.forEach((t) => document.removeEventListener(t, block, true));
+    };
+  }, [phase, flush, report]);
+
+  // Save when coming back online or when the page hides.
   useEffect(() => {
     if (phase !== 'running') return;
     const onVis = () => {
-      if (document.visibilityState === 'hidden') {
-        tabSwitches.current += 1;
-        flush();
-      }
+      if (document.visibilityState === 'hidden') flush();
     };
     const onOnline = () => {
       setOnline(true);
@@ -315,6 +424,13 @@ export function useExamSession(examId: string) {
     remainingMs: (now: number) => (deadline ? Math.max(0, deadline - (now + offset)) : 0),
     online,
     pendingCount,
+    /** Shown after a rule is broken, until the student dismisses it. */
+    warning,
+    dismissWarning: () => setWarning(null),
+    /** Why the server ended the attempt early ('tab_switch' or 'screenshot'), if it did. */
+    endReason,
+    /** True while the student is away from the exam screen: the paper is hidden. */
+    away,
     start,
     update,
     submit,

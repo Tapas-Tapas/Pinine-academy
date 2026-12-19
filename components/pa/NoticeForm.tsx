@@ -79,7 +79,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
   const attach = async (file: File) => {
     setUploading(true);
     try {
-      const { url } = await uploadImage(file, 'notice');
+      const { url } = await uploadImage(file, 'notice', `${f.title} attachment`);
       setF((x) => ({ ...x, attachment_url: url }));
       toast.success('File attached');
     } catch (e) {
@@ -97,7 +97,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
     if (!file) return;
     setPosterBusy(true);
     try {
-      const { url } = await uploadImage(file, 'notice');
+      const { url } = await uploadImage(file, 'notice', `${f.title} poster`);
       setF((x) => ({ ...x, image_url: url }));
     } catch (e) {
       toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the poster.'));

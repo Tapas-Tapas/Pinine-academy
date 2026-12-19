@@ -3,8 +3,9 @@ import { clip, serverGet } from '@/lib/serverApi';
 
 type ApiExam = { title: string; question_count?: number; duration_minutes?: number; total_marks?: number };
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const e = await serverGet<ApiExam>(`/exams/${encodeURIComponent(params.id)}`);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const e = await serverGet<ApiExam>(`/exams/${encodeURIComponent(id)}`);
   if (!e) return { title: 'Mock test' };
   const hrs = e.duration_minutes ? `${+(e.duration_minutes / 60).toFixed(1)} hrs` : '';
   const facts = [e.question_count && `${e.question_count} questions`, hrs, e.total_marks && `${e.total_marks} marks`].filter(Boolean).join(', ');
