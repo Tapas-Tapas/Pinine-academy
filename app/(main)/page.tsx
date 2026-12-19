@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { BookCover } from '@/components/pa/BookCover';
 import { BookShelf } from '@/components/pa/BookShelf';
 import { Countdown, ExamBadge, ExamCard, useExamAction } from '@/components/pa/exam';
+import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
 import { Kicker } from '@/components/pa/Section';
 import { StatsBand } from '@/components/pa/StatsBand';
 import { PublicWeek, STREAMS, TopperAvatar, sundayLabel } from '@/components/pa/toppers';
@@ -311,9 +312,13 @@ function FeaturedTest({ exam, onRegister, label }: { exam: Exam; onRegister: () 
       <div className="mt-4">
         <Countdown target={live ? exam.end_datetime : exam.start_datetime} />
       </div>
-      <button onClick={onRegister} className="btn btn-teal btn-lg mt-4 w-full">
-        {label === 'Register' ? 'Register for this test' : label}
-      </button>
+      {label === NEEDS_ACCESS ? (
+        <NeedsAccess size="lg" className="mt-4 w-full" />
+      ) : (
+        <button onClick={onRegister} className="btn btn-teal btn-lg mt-4 w-full">
+          {label === 'Register' ? 'Register for this test' : label}
+        </button>
+      )}
     </div>
   );
 }

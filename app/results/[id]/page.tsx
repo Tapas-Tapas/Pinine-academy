@@ -51,6 +51,23 @@ function fmtUsed(sec: number) {
   return `${h}:${String(m).padStart(2, '0')}`;
 }
 
+const ENDED: Record<string, string> = {
+  tab_switch: 'Your test was submitted automatically because you left the exam screen after 2 warnings.',
+  screenshot: 'Your test was submitted automatically because of screenshot attempts after 2 warnings.',
+};
+
+/** Why the test ended early, when the exam screen sent the student here after it did. */
+function EndedNote({ className }: { className?: string }) {
+  const [reason, setReason] = useState('');
+  useEffect(() => setReason(new URLSearchParams(window.location.search).get('ended') || ''), []);
+  if (!ENDED[reason]) return null;
+  return (
+    <p role="alert" className={cn('rounded-lg bg-live-soft px-4 py-3 text-left text-sm font-semibold text-live', className)}>
+      {ENDED[reason]} Your saved answers were graded.
+    </p>
+  );
+}
+
 export default function ResultPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -112,6 +129,7 @@ export default function ResultPage() {
         </header>
         <main className="container py-14">
           <div className="pa-card mx-auto max-w-lg p-8 text-center">
+            <EndedNote className="mb-6" />
             {waiting === 'grading' && (
               <>
                 <Spinner />
@@ -172,6 +190,9 @@ export default function ResultPage() {
           <Link href="/dashboard/results" className="hidden text-sm font-semibold md:inline">
             Back to my results
           </Link>
+        </div>
+        <div className="container">
+          <EndedNote className="mt-2 bg-white" />
         </div>
         <div className="container mt-2 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[1fr_auto] md:items-end">
           <div>

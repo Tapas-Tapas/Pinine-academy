@@ -11,6 +11,7 @@ import { GOOGLE_CLIENT_ID, GoogleButton, SHOW_GOOGLE } from './GoogleButton';
 import { Logo } from './Logo';
 import { isAdminUser } from './SiteHeader';
 import { safeNext } from '@/lib/safeNext';
+import { SIGNED_OUT_REASON } from '@/lib/apiClient';
 
 type Step = 'form' | 'otp-login' | 'otp-login-code' | 'reset' | 'reset-code' | 'verify' | 'google-details';
 
@@ -30,6 +31,17 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [google, setGoogle] = useState<{ credential: string; email: string; name: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value });
+
+  // Signed out because the account signed in on another device: say so here.
+  useEffect(() => {
+    try {
+      const why = sessionStorage.getItem(SIGNED_OUT_REASON);
+      if (why) {
+        sessionStorage.removeItem(SIGNED_OUT_REASON);
+        setError(why);
+      }
+    } catch {}
+  }, []);
 
   // Opening /sign-up?step=verify while signed in: verify that account's email.
   useEffect(() => {

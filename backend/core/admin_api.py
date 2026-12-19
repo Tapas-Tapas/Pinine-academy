@@ -1,7 +1,6 @@
 """Admin API (/api/v1/admin/...). Every view here uses IsAdminRole; a test enforces it.
 Every change is written to the audit log in the same transaction."""
 import csv
-import hashlib
 import logging
 import time
 from datetime import timedelta
@@ -22,7 +21,7 @@ from rest_framework.views import APIView
 
 from books.models import Book, Chapter, module_label
 from exams import services as exam_services
-from exams.models import Attempt, Exam, Question, QuestionKey, Registration, Result
+from exams.models import Attempt, Exam, Question, QuestionKey, Registration, Result, RetakePass
 from notices import services as notice_services
 from notices.models import Notice, Notification
 from orders import services as order_services
@@ -31,7 +30,7 @@ from orders.views import OrderSerializer
 
 from .audit import audit
 from .exceptions import AppError
-from . import home_stats, team, toppers
+from . import cloudinary, home_stats, team, toppers
 from .models import AuditLog, ContactMessage, HomeStat, TeamMember, ToppersWeek, WeeklyTopper
 from .pagination import CataloguePagination
 from .permissions import IsAdminRole
@@ -54,16 +53,26 @@ class AuditedModelViewSet(viewsets.ModelViewSet):
             obj = serializer.save(**self.extra_create_kwargs())
             audit(self.request.user, f"{obj._meta.model_name}.create", obj, after=_snapshot(obj))
 
+    # Uploaded files a record stops pointing at (replaced or deleted) are removed from Cloudinary
+    # once the change commits, unless another record still uses them.
     def perform_update(self, serializer):
         with transaction.atomic():
             before = _snapshot(serializer.instance)
+            old_files = cloudinary.refs_of(serializer.instance)
             obj = serializer.save()
             audit(self.request.user, f"{obj._meta.model_name}.update", obj, before=before, after=_snapshot(obj))
+            cloudinary.release(old_files - cloudinary.refs_of(obj))
 
     def perform_destroy(self, instance):
         with transaction.atomic():
             audit(self.request.user, f"{instance._meta.model_name}.delete", instance, before=_snapshot(instance))
+            files = cloudinary.refs_of(instance) | self.extra_files_of(instance)
             instance.delete()
+            cloudinary.release(files)
+
+    def extra_files_of(self, instance):
+        """Files of records deleted along with this one."""
+        return set()
 
     def extra_create_kwargs(self):
         return {}
@@ -95,6 +104,22 @@ class DashboardView(APIView):
 
 
 # ---------- students ---------------------------------------------------------------
+ACCESS_FIELDS = ("live_access_until", "practice_access_until")
+MAX_ACCESS_DAYS = 5 * 366
+
+
+def check_access_date(value):
+    """An access end date: empty removes access; otherwise today or later, at most five years ahead."""
+    if value is None:
+        return value
+    today = timezone.localdate()
+    if value < today:
+        raise serializers.ValidationError("Pick today or a later date. Clear the date to remove access.")
+    if value > today + timedelta(days=MAX_ACCESS_DAYS):
+        raise serializers.ValidationError("Pick a date within five years.")
+    return value
+
+
 class StudentSerializer(serializers.ModelSerializer):
     tests_taken = serializers.IntegerField(read_only=True)
     order_count = serializers.IntegerField(read_only=True)
@@ -102,8 +127,28 @@ class StudentSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "email", "full_name", "whatsapp", "student_class", "target_exam", "email_verified",
-                  "is_active", "date_joined", "last_login", "tests_taken", "order_count"]
-        read_only_fields = [f for f in fields if f != "is_active"]
+                  "is_active", "date_joined", "last_login", "tests_taken", "order_count", *ACCESS_FIELDS]
+        read_only_fields = [f for f in fields if f not in ("is_active", *ACCESS_FIELDS)]
+
+    validate_live_access_until = staticmethod(check_access_date)
+    validate_practice_access_until = staticmethod(check_access_date)
+
+    def validate_is_active(self, value):
+        # Admins stop a student taking tests by removing exam access; the student can still sign in,
+        # read notices, order books and see past results. Turning an account back on stays possible
+        # for accounts switched off before this rule.
+        if not value:
+            raise serializers.ValidationError("Students keep their sign-in. To stop tests, remove their exam access.")
+        return value
+
+
+class GrantAccessIn(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=500)
+    kind = serializers.ChoiceField(choices=["live", "practice", "both"])
+    until = serializers.DateField(allow_null=True)
+
+    def validate_until(self, value):
+        return check_access_date(value)
 
 
 class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
@@ -112,18 +157,45 @@ class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
     filterset_fields = ["student_class", "target_exam", "email_verified", "is_active"]
     search_fields = ["email", "full_name", "whatsapp"]
     ordering_fields = ["date_joined", "full_name"]
-    http_method_names = ["get", "patch"]
+    http_method_names = ["get", "patch", "post"]  # post: only the grant-access action (no create)
 
     def get_queryset(self):
-        return User.objects.filter(role="student").annotate(
+        qs = User.objects.filter(role="student").annotate(
             tests_taken=Count("attempts", distinct=True), order_count=Count("orders", distinct=True)
         ).order_by("-date_joined")
+        # ?access=live|practice: has that access today; ?access=none: has neither.
+        access, today = self.request.query_params.get("access"), timezone.localdate()
+        if access == "live":
+            qs = qs.filter(live_access_until__gte=today)
+        elif access == "practice":
+            qs = qs.filter(practice_access_until__gte=today)
+        elif access == "none":
+            qs = qs.exclude(live_access_until__gte=today).exclude(practice_access_until__gte=today)
+        return qs
 
     def perform_update(self, serializer):
+        def state(u):
+            return {"is_active": u.is_active, **{f: getattr(u, f) and getattr(u, f).isoformat() for f in ACCESS_FIELDS}}
+
         with transaction.atomic():
-            before = {"is_active": serializer.instance.is_active}
+            before = state(serializer.instance)
             obj = serializer.save()
-            audit(self.request.user, "student.update", obj, before=before, after={"is_active": obj.is_active})
+            audit(self.request.user, "student.update", obj, before=before, after=state(obj))
+
+    @action(detail=False, methods=["post"], url_path="grant-access")
+    def grant_access(self, request):
+        """Set (or, with until=null, remove) exam access for many students at once."""
+        data = GrantAccessIn(data=request.data)
+        data.is_valid(raise_exception=True)
+        kind, until = data.validated_data["kind"], data.validated_data["until"]
+        fields = list(ACCESS_FIELDS) if kind == "both" else [f"{kind}_access_until"]
+        with transaction.atomic():
+            students = User.objects.filter(role="student", pk__in=data.validated_data["ids"])
+            ids = sorted(students.values_list("pk", flat=True))
+            changed = students.update(**{f: until for f in fields})
+            audit(request.user, "student.grant_access", None, target_type="accounts.User",
+                  after={"student_ids": ids, "access": kind, "until": until and until.isoformat()})
+        return Response({"updated": changed})
 
 
 # ---------- exams -----------------------------------------------------------------
@@ -140,7 +212,7 @@ class ExamAdminSerializer(serializers.ModelSerializer):
             "default_marks", "default_negative", "instructions", "results_published_at", "question_count",
             "registration_count", "created_at",
         ]
-        read_only_fields = ["status", "results_published_at"]
+        read_only_fields = ["status", "results_published_at", "max_attempts"]  # always one sitting
 
     def get_effective_status(self, obj):
         return exam_services.effective_status(obj)
@@ -149,7 +221,6 @@ class ExamAdminSerializer(serializers.ModelSerializer):
         inst = self.instance
         category = data.get("category", inst.category if inst else "live")
         if category == "live":
-            data["max_attempts"] = 1
             data.setdefault("result_mode", "after_publish")
         if inst and inst.status != Exam.Status.DRAFT:
             locked = {"category", "duration_minutes", "opens_at", "closes_at", "max_attempts", "exam_type"}
@@ -182,6 +253,9 @@ class ExamAdminViewSet(AuditedModelViewSet):
         if instance.status != Exam.Status.DRAFT:
             raise AppError("not_draft", "Only draft exams can be deleted.", 409)
         super().perform_destroy(instance)
+
+    def extra_files_of(self, instance):
+        return set().union(*(cloudinary.refs_of(q) for q in instance.questions.select_related("key")))
 
     @action(detail=True, methods=["post"])
     def schedule(self, request, pk=None):
@@ -219,6 +293,8 @@ class ExamAdminViewSet(AuditedModelViewSet):
             "score": r.score, "max_score": r.max_score, "correct": r.correct, "wrong": r.wrong,
             "accuracy": r.accuracy, "rank": r.rank, "percentile": r.percentile,
             "time_used_seconds": r.attempt.time_used_seconds, "tab_switches": r.attempt.tab_switches,
+            "screenshot_attempts": r.attempt.screenshot_attempts, "end_reason": r.attempt.end_reason,
+            "student_id": r.attempt.user_id,
         } for r in rows]
         if request.query_params.get("export") == "csv":
             resp = HttpResponse(content_type="text/csv")
@@ -229,6 +305,43 @@ class ExamAdminViewSet(AuditedModelViewSet):
                 w.writerows({k: csv_safe(v) for k, v in row.items()} for row in data)
             return resp
         return Response({"counts": exam_services.exam_counts(exam), "results": data})
+
+    @action(detail=True, methods=["get"])
+    def students(self, request, pk=None):
+        """Everyone linked to this exam (registered or attempted) and where they stand, so the admin
+        can pick the one student to reset: absent, cut off mid-test, or auto-submitted."""
+        exam = self.get_object()
+        now = timezone.now()
+        rows = {}
+        for reg in Registration.objects.filter(exam=exam).select_related("user")[:3000]:
+            rows[reg.user_id] = {"student_id": reg.user_id, "email": reg.user.email, "name": reg.name_on_result,
+                                 "reg_code": reg.reg_code, "status": "not_started"}
+        for a in Attempt.objects.filter(exam=exam).select_related("user", "result")[:3000]:
+            row = rows.setdefault(a.user_id, {"student_id": a.user_id, "email": a.user.email,
+                                              "name": a.user.full_name, "reg_code": ""})
+            res = getattr(a, "result", None)
+            row.update({
+                "status": "time_over" if a.status == Attempt.Status.IN_PROGRESS and now > a.deadline else a.status,
+                "end_reason": a.end_reason, "started_at": a.started_at,
+                "score": res.score if res else None, "max_score": res.max_score if res else None,
+                "warnings": a.tab_switches + a.screenshot_attempts,
+            })
+        passes = {p.user_id: p.expires_at for p in RetakePass.objects.filter(exam=exam, expires_at__gt=now)}
+        for uid, until in passes.items():
+            if uid in rows:
+                rows[uid]["pass_until"] = until
+        return Response(sorted(rows.values(), key=lambda x: (x["name"] or x["email"]).lower()))
+
+    @action(detail=True, methods=["post"], url_path="reset-student")
+    def reset_student(self, request, pk=None):
+        """POST {"email": "...", "hours": 24}: let this one student sit the exam again."""
+        ser = ResetStudentIn(data=request.data)
+        ser.is_valid(raise_exception=True)
+        student = User.objects.filter(email__iexact=ser.validated_data["email"], role="student").first()
+        if not student:
+            raise AppError("not_found", "No student account has this email.", 404)
+        out = exam_services.reset_for_student(pk, student, ser.validated_data["hours"], request.user)
+        return Response({**out, "student": student.email})
 
     @action(detail=True, methods=["post"], url_path="publish-results")
     def publish_results(self, request, pk=None):
@@ -256,6 +369,11 @@ def csv_safe(value):
     if isinstance(value, str) and value.startswith(FORMULA_START):
         return "'" + value
     return value
+
+
+class ResetStudentIn(serializers.Serializer):
+    email = serializers.EmailField()
+    hours = serializers.IntegerField(min_value=1, max_value=72, default=24)
 
 
 class AttemptAdminView(APIView):
@@ -406,12 +524,15 @@ def import_questions_xlsx(exam, upload, dry_run, actor):
     if dry_run or errors:
         return result
     with transaction.atomic():
-        Question.objects.filter(exam=exam).delete()
+        old = Question.objects.filter(exam=exam)
+        old_files = set().union(*(cloudinary.refs_of(q) for q in old.select_related("key")))
+        old.delete()
         for p in parsed:
             q = Question.objects.create(exam=exam, **p["q"])
             QuestionKey.objects.create(question=q, **p["key"])
         exam_services.bump_exam_version(exam.pk)
         audit(actor, "exam.import_questions", exam, after={"questions": len(parsed)})
+        cloudinary.release(old_files)
     result["imported"] = len(parsed)
     return result
 
@@ -539,21 +660,20 @@ class UploadSignView(APIView):
     """Short-lived signature so the browser uploads straight to Cloudinary."""
 
     permission_classes = [IsAdminRole]
-    FOLDERS = {"cover": "pinene/covers", "notice": "pinene/notices", "question": "pinene/questions", "topper": "pinene/toppers", "team": "pinene/team"}
+    FOLDERS = {"cover": "covers", "notice": "notices", "question": "questions", "topper": "toppers", "team": "team"}
 
     def post(self, request):
         kind = request.data.get("kind")
-        if kind not in self.FOLDERS or not settings.CLOUDINARY_URL:
+        cfg = cloudinary.config()
+        if kind not in self.FOLDERS or not cfg:
             raise AppError("invalid", "Unknown upload type, or Cloudinary is not set up.")
-        from urllib.parse import urlparse
-
-        u = urlparse(settings.CLOUDINARY_URL)
-        ts = int(time.time())
-        params = {"folder": self.FOLDERS[kind], "timestamp": ts}
-        to_sign = "&".join(f"{k}={params[k]}" for k in sorted(params)) + u.password
+        cloud, key, secret = cfg
+        # A readable name (from the book title, notice title or person's name) so files can be
+        # told apart in the Cloudinary console.
+        params = {"folder": cloudinary.folder(self.FOLDERS[kind]), "public_id": cloudinary.upload_name(request.data.get("label") or kind),
+                  "timestamp": int(time.time())}
         return Response({
-            "cloud_name": u.hostname, "api_key": u.username, "timestamp": ts, "folder": params["folder"],
-            "signature": hashlib.sha1(to_sign.encode()).hexdigest(),
+            "cloud_name": cloud, "api_key": key, **params, "signature": cloudinary.sign(params, secret),
             "max_bytes": 10 * 1024 * 1024 if kind == "notice" else 5 * 1024 * 1024,
         })
 
@@ -716,16 +836,11 @@ class TeamAdminViewSet(AuditedModelViewSet):
         team.clear_cache()
 
     def perform_update(self, serializer):
-        old_photo = serializer.instance.photo_public_id
         super().perform_update(serializer)
-        if old_photo and old_photo != serializer.instance.photo_public_id:
-            toppers.destroy_photo(old_photo)
         team.clear_cache()
 
     def perform_destroy(self, instance):
-        photo = instance.photo_public_id
         super().perform_destroy(instance)
-        toppers.destroy_photo(photo)
         team.clear_cache()
 
     @action(detail=False, methods=["post"])
@@ -837,14 +952,12 @@ class WeeklyToppersAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin
             if w.status == ToppersWeek.Status.PUBLISHED and not rows.validated_data:
                 raise AppError("empty_published", "A week on the site needs at least one student. Unpublish it first.")
             before = _week_snapshot(w)
-            old_photos = set(w.toppers.exclude(photo_public_id="").values_list("photo_public_id", flat=True))
+            old_files = set().union(*(cloudinary.refs_of(t) for t in w.toppers.all()))
             w.toppers.all().delete()
             WeeklyTopper.objects.bulk_create([WeeklyTopper(week=w, **r) for r in rows.validated_data])
             w.save()  # bumps updated_at
             audit(request.user, "toppers_week.update", w, before=before, after=_week_snapshot(w))
-            gone = old_photos - {r.get("photo_public_id") for r in rows.validated_data}
-            for pid in gone:
-                transaction.on_commit(lambda pid=pid: toppers.destroy_photo(pid))
+            cloudinary.release(old_files)  # photos kept in the new rows are still in use, so they stay
         toppers.clear_cache()
         return Response(self._fresh(w))
 
@@ -881,13 +994,12 @@ class WeeklyToppersAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin
     def destroy(self, request, pk=None):
         with transaction.atomic():
             w = self._locked(pk)
-            photos = list(w.toppers.exclude(photo_public_id="").values_list("photo_public_id", flat=True))
+            photos = set().union(*(cloudinary.refs_of(t) for t in w.toppers.all()))
             # Keep the audit row free of the students' names.
             audit(request.user, "toppers_week.delete", w, before={"test_date": w.test_date.isoformat(),
                                                                   "students": w.toppers.count(), "status": w.status})
             w.delete()
-            for pid in photos:
-                transaction.on_commit(lambda pid=pid: toppers.destroy_photo(pid))
+            cloudinary.release(photos)
         toppers.clear_cache()
         toppers.log.info("toppers_week.deleted", extra={"week_id": pk, "actor_id": request.user.pk, "photos": len(photos)})
         return Response(status=204)

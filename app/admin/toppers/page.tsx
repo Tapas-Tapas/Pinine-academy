@@ -294,7 +294,7 @@ function WeekEditor({
                     if (!file) return;
                     setUploading(`${st.key}${i}`);
                     try {
-                      const { url, public_id } = await uploadImage(file, 'topper');
+                      const { url, public_id } = await uploadImage(file, 'topper', `${st.key} place ${i + 1}`);
                       update(st.key, i, { photo_url: url, photo_public_id: public_id });
                     } catch (e) {
                       toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the photo.'));

@@ -79,6 +79,8 @@ class ExamViewSet(viewsets.ReadOnlyModelViewSet):
             "exam": {"id": exam.pk, "title": exam.title, "instructions": exam.instructions},
             "questions": services.paper_for(attempt, exam),
             "answers": saved,
+            "proctoring": {"limit": services.WARNING_LIMIT, "tab_switches": attempt.tab_switches,
+                           "screenshot_attempts": attempt.screenshot_attempts},
         }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -126,8 +128,21 @@ class AttemptHeartbeatView(APIView):
 
     def post(self, request, pk):
         attempt = services.get_attempt_for(request.user, pk)
-        switches = request.data.get("tab_switches", 0)
-        return Response(services.heartbeat(attempt, _token(request), switches if isinstance(switches, int) else 0))
+        counts = {f: request.data.get(f) for f in services.VIOLATIONS if isinstance(request.data.get(f), int)}
+        return Response(services.heartbeat(attempt, _token(request), counts))
+
+
+class AttemptViolationView(APIView):
+    """POST {"tab_switches": 1} or {"screenshot_attempts": 2}: running totals from the exam screen."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "autosave"
+
+    def post(self, request, pk):
+        counts = {f: request.data.get(f) for f in services.VIOLATIONS if isinstance(request.data.get(f), int)}
+        if not counts:
+            raise AppError("invalid", "Send tab_switches or screenshot_attempts as a number.")
+        return Response(services.record_violations(pk, request.user, _token(request), counts))
 
 
 class AttemptSubmitView(APIView):
@@ -137,7 +152,7 @@ class AttemptSubmitView(APIView):
     def post(self, request, pk):
         attempt = services.submit(pk, request.user, _token(request))
         return Response({"status": attempt.status, "submitted_at": attempt.submitted_at,
-                         "result_mode": attempt.exam.result_mode})
+                         "result_mode": attempt.exam.result_mode, "end_reason": attempt.end_reason})
 
 
 class SubjectOut(serializers.Serializer):
@@ -175,7 +190,7 @@ class MyAttemptsView(APIView):
             r = getattr(a, "result", None) if visible else None
             out.append({
                 "attempt_id": a.pk, "exam_id": a.exam_id, "exam_title": a.exam.title, "exam_type": a.exam.exam_type,
-                "status": a.status, "started_at": a.started_at, "submitted_at": a.submitted_at,
+                "status": a.status, "started_at": a.started_at, "submitted_at": a.submitted_at, "end_reason": a.end_reason,
                 "result_ready": visible, "score": r.score if r else None, "max_score": r.max_score if r else None,
                 "accuracy": r.accuracy if r else None, "rank": r.rank if r else None,
             })

@@ -24,6 +24,8 @@ interface Row {
   percentile: number | null;
   time_used_seconds: number;
   tab_switches: number;
+  screenshot_attempts: number;
+  end_reason: string;
 }
 
 const mins = (s: number) => `${Math.floor(s / 60)}m ${s % 60}s`;
@@ -103,7 +105,7 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
           <Spinner />
         </div>
       ) : (
-        <Table head={['Rank', 'Student', 'Reg. code', 'Score', 'Correct / wrong', 'Accuracy', 'Time', 'Tab switches']}>
+        <Table head={['Rank', 'Student', 'Reg. code', 'Score', 'Correct / wrong', 'Accuracy', 'Time', 'Warnings']}>
           {rows.map((r) => (
             <tr key={r.attempt_id}>
               <Td className="num font-semibold">{r.rank ?? '—'}</Td>
@@ -120,7 +122,12 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
               </Td>
               <Td className="num">{Math.round(r.accuracy)}%</Td>
               <Td className="num whitespace-nowrap">{mins(r.time_used_seconds)}</Td>
-              <Td className={r.tab_switches > 5 ? 'num font-semibold text-live' : 'num'}>{r.tab_switches}</Td>
+              <Td className={r.end_reason ? 'font-semibold text-live' : 'num text-slate'}>
+                <span className="num">
+                  {r.tab_switches} left · {r.screenshot_attempts} screenshot
+                </span>
+                {r.end_reason && <span className="block text-[12px]">Auto-submitted</span>}
+              </Td>
             </tr>
           ))}
           {!rows.length && (

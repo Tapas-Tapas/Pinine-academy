@@ -5,6 +5,7 @@ import { useExams, usePYQs } from '@/lib/data';
 import { examWhen } from '@/lib/pinene';
 import { DashHeader, Panel } from '@/components/pa/dash';
 import { ExamBadge, ExamMetaLine, StatusLabel, useExamAction } from '@/components/pa/exam';
+import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
 import { cn } from '@/lib/utils';
 
 export default function MyExamsPage() {
@@ -30,9 +31,13 @@ export default function MyExamsPage() {
             <ExamMetaLine exam={e} /> · {examWhen(e)}
           </span>
         </span>
-        <button onClick={() => action.go(e)} disabled={label === 'Registered'} className={cn('btn btn-sm', label === 'Start test' || label === 'Attempt' ? 'btn-teal' : 'btn-soft')}>
-          {label}
-        </button>
+        {label === NEEDS_ACCESS ? (
+          <NeedsAccess size="sm" />
+        ) : (
+          <button onClick={() => action.go(e)} disabled={label === 'Registered'} className={cn('btn btn-sm', label === 'Start test' || label === 'Attempt' ? 'btn-teal' : 'btn-soft')}>
+            {label}
+          </button>
+        )}
       </li>
     );
   };

@@ -193,7 +193,7 @@ function MemberForm({ draft, busy, onCancel, onSave }: { draft: Draft; busy: boo
     if (!file) return;
     setUploading(true);
     try {
-      const { url, public_id } = await uploadImage(file, 'team');
+      const { url, public_id } = await uploadImage(file, 'team', d.name);
       setD((x) => ({ ...x, photo_url: url, photo_public_id: public_id }));
     } catch (e) {
       toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the photo.'));

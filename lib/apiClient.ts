@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { toast } from 'sonner';
 
 /**
  * Client for the Django API (/api/v1/).
@@ -35,6 +36,8 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+export const SIGNED_OUT_REASON = 'pa_signed_out_reason';
+
 let refreshing: Promise<string | null> | null = null;
 
 /** One refresh at a time; parallel 401s wait for the same call. */
@@ -47,7 +50,15 @@ export function refreshAccess(): Promise<string | null> {
         setAccessToken(t);
         return t;
       })
-      .catch(() => {
+      .catch((err) => {
+        // One device per student: a sign-in elsewhere ends this session. Say so, once.
+        if (err?.response?.data?.error?.code === 'signed_in_elsewhere') {
+          const msg = err.response.data.error.message;
+          toast.error(msg, { duration: 10000 });
+          try {
+            sessionStorage.setItem(SIGNED_OUT_REASON, msg); // shown on the sign-in page, which may load next
+          } catch {}
+        }
         setAccessToken(null);
         return null;
       })

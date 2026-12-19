@@ -7,6 +7,7 @@ import { useExams, useMyAttempts, useMyOrders, useNotifications } from '@/lib/da
 import { dayMonth, fmtDuration, fmtTime, inr } from '@/lib/pinene';
 import { DashHeader, HistoryTable, Panel, StatTile, TrendBars, attemptStats } from '@/components/pa/dash';
 import { useExamAction } from '@/components/pa/exam';
+import { ExamAccessPanel, NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
 import { OrderProgress, OrderStatusPill } from '@/components/pa/orders';
 import { displayName, initials } from '@/components/pa/SiteHeader';
 import { cn } from '@/lib/utils';
@@ -64,6 +65,8 @@ export default function StudentOverview() {
           <StatTile label="Books ordered" value={bookCount} />
         </div>
 
+        <ExamAccessPanel />
+
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.5fr_1fr]">
           <Panel title="Upcoming & available exams" action={<Link href="/dashboard/exams" className="text-sm font-semibold text-teal">See all</Link>}>
             <ul className="divide-y divide-line">
@@ -83,13 +86,17 @@ export default function StudentOverview() {
                         {live ? `Live now · closes ${fmtTime(new Date(e.end_datetime))}` : `${fmtTime(new Date(e.start_datetime))} · ${fmtDuration(e.duration_minutes)}${action.isRegistered(e.id) ? ' · registered' : ''}`}
                       </span>
                     </span>
-                    <button
-                      onClick={() => action.go(e)}
-                      disabled={label === 'Registered'}
-                      className={cn('btn btn-sm', label === 'Start test' ? 'btn-teal' : label === 'Registered' ? 'btn-soft disabled:opacity-100' : 'btn-ghost')}
-                    >
-                      {label === 'Start test' ? 'Start' : label}
-                    </button>
+                    {label === NEEDS_ACCESS ? (
+                      <NeedsAccess size="sm" />
+                    ) : (
+                      <button
+                        onClick={() => action.go(e)}
+                        disabled={label === 'Registered'}
+                        className={cn('btn btn-sm', label === 'Start test' ? 'btn-teal' : label === 'Registered' ? 'btn-soft disabled:opacity-100' : 'btn-ghost')}
+                      >
+                        {label === 'Start test' ? 'Start' : label}
+                      </button>
+                    )}
                   </li>
                 );
               })}

@@ -24,19 +24,27 @@ class AdminTestCase(TestCase):
 
 
 class StudentPowerTests(AdminTestCase):
-    def test_deactivated_student_is_signed_out_and_cannot_sign_in(self):
-        make_user("s@example.com")
+    def test_stopping_exams_keeps_the_student_signed_in(self):
+        s = make_user("s@example.com")
         c = APIClient()
         token = c.post("/api/v1/auth/login", {"email": "s@example.com", "password": "Str0ng-pass!"}, format="json").data["access"]
-        sid = self.admin.get(f"{API}/students").data["results"][0]["id"]
-
-        r = self.admin.patch(f"{API}/students/{sid}", {"is_active": False}, format="json")
-        self.assertEqual(r.status_code, 200)
         c.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-        self.assertEqual(c.get("/api/v1/me").status_code, 401)
-        r = APIClient().post("/api/v1/auth/login", {"email": "s@example.com", "password": "Str0ng-pass!"}, format="json")
-        self.assertNotEqual(r.status_code, 200)
+        pyq = make_exam(n_questions=1, category="pyq", status="published")
+
+        r = self.admin.patch(f"{API}/students/{s.pk}", {"live_access_until": None, "practice_access_until": None}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(c.get("/api/v1/me").status_code, 200)  # still signed in
+        self.assertEqual(c.post(f"/api/v1/exams/{pyq.pk}/start").data["error"]["code"], "no_access")
         self.assertTrue(AuditLog.objects.filter(action="student.update").exists())
+
+    def test_accounts_cannot_be_switched_off_only_back_on(self):
+        s = make_user("s@example.com")
+        self.assertEqual(self.admin.patch(f"{API}/students/{s.pk}", {"is_active": False}, format="json").status_code, 400)
+        s.is_active = False  # switched off before this rule
+        s.save(update_fields=["is_active"])
+        self.assertEqual(self.admin.patch(f"{API}/students/{s.pk}", {"is_active": True}, format="json").status_code, 200)
+        s.refresh_from_db()
+        self.assertTrue(s.is_active)
 
     def test_only_active_flag_can_change_and_admins_are_not_listed(self):
         s = make_user("s@example.com")
@@ -200,3 +208,15 @@ class DashboardAndUploadTests(AdminTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["folder"], "pinene/covers")
         self.assertNotIn("secret456", str(r.data))
+
+    @override_settings(CLOUDINARY_URL="cloudinary://key123:secret456@democloud")
+    def test_uploads_get_readable_names_that_never_repeat(self):
+        sign = lambda label: self.admin.post(f"{API}/uploads/sign", {"kind": "team", "label": label}, format="json").data
+        a, b = sign("Sneha Mohanty"), sign("Sneha Mohanty")
+        self.assertRegex(a["public_id"], r"^sneha-mohanty-[a-z0-9]{6}$")
+        self.assertNotEqual(a["public_id"], b["public_id"])
+        self.assertRegex(sign("")["public_id"], r"^team-[a-z0-9]{6}$")
+        # The signature covers the name, so the browser can't swap in another one.
+        from core.cloudinary import sign as cl_sign
+        params = {k: a[k] for k in ("folder", "public_id", "timestamp")}
+        self.assertEqual(a["signature"], cl_sign(params, "secret456"))

@@ -6,6 +6,8 @@ import { useParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { Countdown, StatusLabel, TypeTag, useExamAction } from '@/components/pa/exam';
+import { LockedTestNote, NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
+import { accessKind } from '@/lib/access';
 import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
 import { ApiExam, Exam, examMeta, fmtDay, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
 
@@ -90,10 +92,15 @@ export default function ExamDetailPage() {
           <li>Sections: {m.subjects.join(', ')}. Correct answer +4, wrong answer −1.</li>
           <li>Your answers save as you go. The test submits itself when time runs out.</li>
         </ul>
+        {action.locked(exam) && <LockedTestNote kind={accessKind(exam)} />}
         <div className="mt-8 flex flex-wrap gap-3">
-          <button onClick={() => action.go(exam)} disabled={label === 'Registered'} className="btn btn-teal btn-lg">
-            {label === 'Register' ? 'Register for this test' : label}
-          </button>
+          {label === NEEDS_ACCESS ? (
+            <NeedsAccess size="lg" />
+          ) : (
+            <button onClick={() => action.go(exam)} disabled={label === 'Registered'} className="btn btn-teal btn-lg">
+              {label === 'Register' ? 'Register for this test' : label}
+            </button>
+          )}
           <Link href="/examinations" className="btn btn-ghost btn-lg">
             Back to tests
           </Link>
