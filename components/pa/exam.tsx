@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Exam, examMeta, examWhen, fmtDay, fmtDuration, fmtTime } from '@/lib/pinene';
+import { accessKind, hasAccess } from '@/lib/access';
+import { NEEDS_ACCESS, NeedsAccess } from './access';
 import { STUDENT_CLASSES, useAuth } from '@/lib/AuthContext';
 import apiClient from '@/lib/apiClient';
 import { MyAttempt, MyRegistration, errorMessage, useMyAttempts, useMyRegistrations } from '@/lib/data';
@@ -94,9 +96,23 @@ export function useExamAction() {
     return false;
   };
 
-  const go = (exam: Exam) => {
+  /** Signed in, but this test needs access the student doesn't have. Without access no test can be
+   * started or continued; results of tests already finished stay open to them. */
+  const locked = (exam: Exam) => {
+    if (!isAuthenticated || hasAccess(user, accessKind(exam))) return false;
     const a = st.attempt(exam.id);
-    if (a && a.status !== 'in_progress' && (exam.kind ? false : true)) {
+    if (a && a.status !== 'in_progress') return false; // finished: "View result"
+    if (!exam.kind && !a && exam.current_status === 'COMPLETED') return false;
+    return true;
+  };
+
+  const go = (exam: Exam) => {
+    if (locked(exam)) {
+      router.push(`/examinations/${exam.id}`); // the test page says why it is locked
+      return;
+    }
+    const a = st.attempt(exam.id);
+    if (a && a.status !== 'in_progress') {
       router.push(`/results/${a.attempt_id}`);
       return;
     }
@@ -128,8 +144,9 @@ export function useExamAction() {
   };
 
   const label = (exam: Exam) => {
+    if (locked(exam)) return NEEDS_ACCESS;
     const a = st.attempt(exam.id);
-    if (exam.kind) return a?.status === 'in_progress' ? 'Continue' : 'Attempt';
+    if (exam.kind) return !a ? 'Attempt' : a.status === 'in_progress' ? 'Continue' : 'View result';
     if (a?.status === 'in_progress' && exam.current_status === 'ONGOING') return 'Continue test';
     if (a) return 'View result';
     if (exam.current_status === 'ONGOING') return st.registration(exam.id) || !isAuthenticated ? 'Start test' : 'Registration closed';
@@ -146,7 +163,7 @@ export function useExamAction() {
     />
   );
 
-  return { go, label, dialog, isRegistered: (id: number) => !!st.registration(id), state: st };
+  return { go, label, locked, dialog, isRegistered: (id: number) => !!st.registration(id), state: st };
 }
 
 /* ---------------- register dialog ---------------- */
@@ -356,9 +373,13 @@ export function ExamCard({ exam, onAction, actionLabel }: { exam: Exam; onAction
       </p>
       <div className="mt-4 flex items-center justify-between border-t border-line pt-3.5 text-[13px]">
         <span className="text-slate">{examWhen(exam)}</span>
-        <button onClick={onAction} className="font-semibold text-teal hover:underline">
-          {actionLabel} →
-        </button>
+        {actionLabel === NEEDS_ACCESS ? (
+          <NeedsAccess size="sm" />
+        ) : (
+          <button onClick={onAction} className="font-semibold text-teal hover:underline">
+            {actionLabel} →
+          </button>
+        )}
       </div>
     </article>
   );

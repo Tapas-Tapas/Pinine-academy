@@ -147,7 +147,17 @@ class Attempt(models.Model):
     seed = models.PositiveIntegerField()
     session_token = models.CharField(max_length=64)  # one device at a time
     time_used_seconds = models.PositiveIntegerField(default=0)
+    # Proctoring. The exam screen reports each event; the server keeps the counts (they only go up)
+    # and ends the attempt itself once a count passes the warning limit.
     tab_switches = models.PositiveIntegerField(default=0)
+    screenshot_attempts = models.PositiveIntegerField(default=0)
+
+    class EndReason(models.TextChoices):
+        NONE = "", "Normal"
+        TAB_SWITCH = "tab_switch", "Left the exam screen too often"
+        SCREENSHOT = "screenshot", "Tried to take screenshots"
+
+    end_reason = models.CharField(max_length=12, choices=EndReason.choices, blank=True, default="")
 
     class Meta:
         constraints = [
@@ -158,6 +168,20 @@ class Attempt(models.Model):
             models.CheckConstraint(condition=Q(deadline__gt=models.F("started_at")), name="attempt_deadline_after_start"),
         ]
         indexes = [models.Index(fields=["status", "deadline"])]
+
+
+class RetakePass(models.Model):
+    """An admin's one-off permission for one student to sit a live test outside its window
+    (after a network failure or an absence). Used up when the student starts."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="retake_passes")
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="retake_passes")
+    expires_at = models.DateTimeField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "exam"], name="retake_pass_once")]
 
 
 class Answer(models.Model):

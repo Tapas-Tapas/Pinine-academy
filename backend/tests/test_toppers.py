@@ -3,7 +3,7 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -108,19 +108,21 @@ class WeeklyToppersTests(TestCase):
         w = self.c.post(f"{BASE}/{w['id']}/publish", {"permission_confirmed": True}, format="json").json()
         self.assertEqual(self.save(w, []).status_code, 400)
 
-    @mock.patch("core.toppers.destroy_photo")
+    @override_settings(CLOUDINARY_URL="cloudinary://key:secret@d")
+    @mock.patch("core.cloudinary.destroy")
     def test_replaced_and_deleted_photos_are_removed(self, destroy):
         w = self.week()
-        with_photo = [{"stream": "jee", "place": 1, "student_name": "A", "photo_public_id": "p1", "photo_url": "https://res.cloudinary.com/d/p1.jpg"},
-                      {"stream": "neet", "place": 1, "student_name": "B", "photo_public_id": "p2", "photo_url": "https://res.cloudinary.com/d/p2.jpg"}]
+        url = "https://res.cloudinary.com/d/image/upload/v1/pinene/toppers/{}.jpg"
+        with_photo = [{"stream": "jee", "place": 1, "student_name": "A", "photo_public_id": "pinene/toppers/p1", "photo_url": url.format("p1")},
+                      {"stream": "neet", "place": 1, "student_name": "B", "photo_public_id": "pinene/toppers/p2", "photo_url": url.format("p2")}]
         w = self.save(w, with_photo).json()
         with self.captureOnCommitCallbacks(execute=True):
             w = self.save(w, [with_photo[1]]).json()  # A removed
-        destroy.assert_called_once_with("p1")
+        destroy.assert_called_once_with(("image", "pinene/toppers/p1"))
         destroy.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.c.delete(f"{BASE}/{w['id']}").status_code, 204)
-        destroy.assert_called_once_with("p2")
+        destroy.assert_called_once_with(("image", "pinene/toppers/p2"))
         row = AuditLog.objects.get(action="toppers_week.delete")
         self.assertNotIn("B", str(row.before.get("students")))
         self.assertFalse(WeeklyTopper.objects.exists())

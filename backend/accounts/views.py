@@ -158,7 +158,11 @@ class RefreshView(APIView):
             resp = Response({"error": {"code": "not_signed_in", "message": "Please sign in again."}}, status=401)
             services.clear_refresh_cookie(resp)
             return resp
-        return services.issue_tokens(Response({}), user)
+        if not services.session_matches(user, old):
+            resp = Response({"error": {"code": "signed_in_elsewhere", "message": services.SIGNED_IN_ELSEWHERE}}, status=401)
+            services.clear_refresh_cookie(resp)
+            return resp
+        return services.issue_tokens(Response({}), user, new_session=False)
 
 
 class LogoutView(APIView):
@@ -169,7 +173,12 @@ class LogoutView(APIView):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if raw:
             try:
-                RefreshToken(raw).blacklist()
+                token = RefreshToken(raw)
+                token.blacklist()
+                # End the session itself, so this device's access token stops working now too.
+                user = User.objects.filter(pk=token["user_id"]).first()
+                if user and services.one_device(user) and services.session_matches(user, token):
+                    User.objects.filter(pk=user.pk).update(session_id="")
             except TokenError:
                 pass
         resp = Response({"status": "signed_out"})

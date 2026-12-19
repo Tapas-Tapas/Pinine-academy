@@ -9,9 +9,9 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "email", "full_name", "role", "whatsapp", "student_class", "target_exam",
-            "medium", "email_verified", "date_joined",
+            "medium", "email_verified", "date_joined", "live_access_until", "practice_access_until",
         ]
-        read_only_fields = ["id", "email", "role", "email_verified", "date_joined"]
+        read_only_fields = ["id", "email", "role", "email_verified", "date_joined", "live_access_until", "practice_access_until"]
 
 
 class RegisterSerializer(serializers.Serializer):

@@ -65,7 +65,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
     if (!file) return;
     setUploading(true);
     try {
-      const { url, public_id } = await uploadImage(file, 'cover');
+      const { url, public_id } = await uploadImage(file, 'cover', f.title);
       setF((x) => ({ ...x, cover_url: url, cover_public_id: public_id }));
       toast.success('Cover uploaded');
     } catch (e) {

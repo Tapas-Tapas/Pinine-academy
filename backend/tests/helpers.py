@@ -9,7 +9,12 @@ from books.models import Book
 from exams.models import Exam, Question, QuestionKey
 
 
-def make_user(email="s1@example.com", verified=True, role="student", password="Str0ng-pass!", **kw):
+def make_user(email="s1@example.com", verified=True, role="student", password="Str0ng-pass!", exam_access=True, **kw):
+    """A user; students get a year of both kinds of exam access unless exam_access=False."""
+    if exam_access and role == "student":
+        until = timezone.localdate() + timedelta(days=365)
+        kw.setdefault("live_access_until", until)
+        kw.setdefault("practice_access_until", until)
     u = User.objects.create_user(email=email, password=password, full_name=email.split("@")[0],
                                  email_verified=verified, role=role, **kw)
     return u

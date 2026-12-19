@@ -55,6 +55,12 @@ class User(AbstractUser):
     medium = models.CharField(max_length=20, default="English")
     email_verified = models.BooleanField(default=False)
     parental_consent_at = models.DateTimeField(null=True, blank=True)
+    # Exam access, granted by an admin. Each lasts to the end of its date (India time); empty = none.
+    live_access_until = models.DateField(null=True, blank=True, help_text="May take live (weekend) tests until this date")
+    practice_access_until = models.DateField(null=True, blank=True, help_text="May take PYQ papers and chapter tests until this date")
+    # Students may be signed in on one device at a time. Each sign-in picks a new id and puts it in
+    # the tokens; a token carrying an older id is refused, so the previous device is signed out.
+    session_id = models.CharField(max_length=32, blank=True, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

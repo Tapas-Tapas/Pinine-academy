@@ -15,6 +15,9 @@ export interface User {
   medium: string;
   email_verified: boolean;
   date_joined: string;
+  /** Exam access end dates (YYYY-MM-DD), set by an admin; null = no access. */
+  live_access_until: string | null;
+  practice_access_until: string | null;
 }
 
 export const STUDENT_CLASSES = [

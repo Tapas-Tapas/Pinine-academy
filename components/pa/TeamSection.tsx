@@ -23,7 +23,7 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-/** "Sector 26, Noida, Uttar Pradesh" → "Noida": the city is the part before the state. */
+/** "Sector 26, Noida, New Delhi" → "Noida": the city is the second part of the address. */
 const city = (address: string) => {
   const parts = address.split(',').map((p) => p.trim());
   return parts.length > 1 ? parts[parts.length - 2] : address;
