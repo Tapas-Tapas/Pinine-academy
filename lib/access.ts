@@ -31,6 +31,11 @@ export function hasAccess(user: User | null | undefined, kind: AccessKind): bool
   return !!until && until >= todayIST();
 }
 
+/** Can take this exam: general access of its kind, or an admin reset that opened this one exam. */
+export function canTake(user: User | null | undefined, exam: Pick<Exam, 'id' | 'kind'>): boolean {
+  return hasAccess(user, accessKind(exam)) || !!user?.exam_passes?.includes(exam.id);
+}
+
 /** "14 Jan 2027" for an access end date. */
 export const fmtAccessDate = (d: string) =>
   new Date(`${d}T00:00:00+05:30`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });

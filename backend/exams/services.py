@@ -19,7 +19,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from core.audit import audit
@@ -64,11 +65,18 @@ def access_kind(exam):
     return "live" if exam.is_live_category else "practice"
 
 
+def has_pass(user, exam):
+    """An admin's reset gives a student a pass for that one exam (see reset_for_student)."""
+    return RetakePass.objects.filter(user=user, exam=exam, expires_at__gt=timezone.now()).exists()
+
+
 def has_access(user, exam, today=None):
     if user.role == "admin":
         return True  # admins can try their own tests
     until = getattr(user, ACCESS_FIELD[access_kind(exam)])
-    return until is not None and until >= (today or timezone.localdate())
+    if until is not None and until >= (today or timezone.localdate()):
+        return True
+    return has_pass(user, exam)  # opens this exam only, never the others
 
 
 def require_access(user, exam):
@@ -216,8 +224,11 @@ def start(user, exam):
             user=user, exam=exam, attempt_no=1, started_at=now, deadline=deadline,
             seed=secrets.randbelow(2**31), session_token=secrets.token_hex(16),
         )
-        if retake:
-            retake.delete()  # used up
+        # A pass stays until this sitting can no longer be saved, so the student can finish it. It
+        # can't open another sitting: the attempt above now exists.
+        if RetakePass.objects.filter(user=user, exam=exam, expires_at__gt=now).update(
+            expires_at=Greatest("expires_at", Value(deadline + GRACE))
+        ):
             log.info("retake_started", extra={"user": user.pk, "exam": exam.pk, "attempt": attempt.pk})
         return attempt, True
 
@@ -664,8 +675,9 @@ def extend_attempt(attempt_id, minutes, actor, reopen=False):
 
 
 def reset_for_student(exam_id, student, hours, actor):
-    """Let one student sit an exam again: their attempt (answers and result) is removed, and for a
-    live test whose window has passed they get a personal pass valid for `hours`."""
+    """Let one student sit one exam again: their attempt (answers and result) is removed and they
+    get a pass for this exam only, valid for `hours` (for a live test that is still open or not yet
+    open, at least until its window closes). The pass works even without general exam access."""
     now = timezone.now()
     with transaction.atomic():
         exam = Exam.objects.select_for_update().get(pk=exam_id)
@@ -683,12 +695,12 @@ def reset_for_student(exam_id, student, hours, actor):
             "tab_switches": a.tab_switches, "screenshot_attempts": a.screenshot_attempts, "end_reason": a.end_reason,
         } for a in attempts]
         Attempt.objects.filter(pk__in=[a.pk for a in attempts]).delete()
-        expires = None
-        if exam.is_live_category and effective_status(exam, now) == E.CLOSED:
-            expires = now + timedelta(hours=hours)
-            RetakePass.objects.update_or_create(
-                user=student, exam=exam, defaults={"expires_at": expires, "created_by": actor}
-            )
+        expires = now + timedelta(hours=hours)
+        if exam.is_live_category and effective_status(exam, now) != E.CLOSED:
+            expires = max(expires, exam.closes_at)
+        RetakePass.objects.update_or_create(
+            user=student, exam=exam, defaults={"expires_at": expires, "created_by": actor}
+        )
         audit(actor, "exam.reset_student", exam, before={"student": student.pk, "attempts": before},
               after={"student": student.pk, "pass_until": expires.isoformat() if expires else None})
     return {"removed_attempts": len(before), "pass_until": expires}

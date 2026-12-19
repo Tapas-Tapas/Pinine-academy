@@ -5,11 +5,22 @@ from .models import User
 
 
 class MeSerializer(serializers.ModelSerializer):
+    # Exams an admin reset for this student: each open to them even without general access.
+    exam_passes = serializers.SerializerMethodField()
+
+    def get_exam_passes(self, user):
+        from django.utils import timezone
+
+        from exams.models import RetakePass
+
+        return list(RetakePass.objects.filter(user=user, expires_at__gt=timezone.now()).values_list("exam_id", flat=True))
+
     class Meta:
         model = User
         fields = [
             "id", "email", "full_name", "role", "whatsapp", "student_class", "target_exam",
             "medium", "email_verified", "date_joined", "live_access_until", "practice_access_until",
+            "exam_passes",
         ]
         read_only_fields = ["id", "email", "role", "email_verified", "date_joined", "live_access_until", "practice_access_until"]
 

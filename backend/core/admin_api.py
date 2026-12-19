@@ -180,7 +180,11 @@ class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
         with transaction.atomic():
             before = state(serializer.instance)
             obj = serializer.save()
-            audit(self.request.user, "student.update", obj, before=before, after=state(obj))
+            after = state(obj)
+            if not any(getattr(obj, f) for f in ACCESS_FIELDS):
+                # "Stop exams": also close any single exam a reset had opened for them.
+                after["reset_passes_removed"] = RetakePass.objects.filter(user=obj).delete()[0]
+            audit(self.request.user, "student.update", obj, before=before, after=after)
 
     @action(detail=False, methods=["post"], url_path="grant-access")
     def grant_access(self, request):
@@ -193,6 +197,8 @@ class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
             students = User.objects.filter(role="student", pk__in=data.validated_data["ids"])
             ids = sorted(students.values_list("pk", flat=True))
             changed = students.update(**{f: until for f in fields})
+            if until is None and kind == "both":
+                RetakePass.objects.filter(user_id__in=ids).delete()  # no exams at all, reset passes included
             audit(request.user, "student.grant_access", None, target_type="accounts.User",
                   after={"student_ids": ids, "access": kind, "until": until and until.isoformat()})
         return Response({"updated": changed})
