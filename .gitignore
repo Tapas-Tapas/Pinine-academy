@@ -94,3 +94,6 @@ Thumbs.db
 
 # Legacy migration backup
 src_legacy_backup/
+
+# Claude Code settings and worktrees (local only)
+.claude/
