@@ -20,7 +20,7 @@ export const SITE = {
   replyTime: 'within one working day',
   offices: [
     { label: 'Head office', address: 'Sector 26, Noida, New Delhi' },
-    { label: 'Regional office', address: 'K6, Plot No. 177, Kalinga Vihar, Bhubaneswar, Odisha' },
+    { label: 'Regional office', address: 'Kalinga Vihar, Bhubaneswar, Odisha' },
   ],
   freeDeliveryAbove: 500,
 };

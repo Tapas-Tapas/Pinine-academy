@@ -49,18 +49,19 @@ export default function HomePage() {
   return (
     <>
       {/* ---------------- Hero ---------------- */}
-      <section className="container grid grid-cols-[minmax(0,1fr)] gap-10 pb-14 pt-8 md:grid-cols-[1.15fr_1fr] md:gap-12 md:pb-20 md:pt-16">
+      <section className="bg-teal-soft">
+        <div className="container grid grid-cols-[minmax(0,1fr)] gap-8 pb-10 pt-8 md:gap-10 md:pb-14 md:pt-12 lg:grid-cols-[1.15fr_1fr]">
         <div>
-          <Kicker>JEE · NEET · Boards Class 9–12</Kicker>
+          <Kicker className="bg-white">Foundation · IIT-JEE · NEET</Kicker>
           <h1 className="mt-4 font-display text-[38px] font-bold leading-[1.02] tracking-[-0.03em] sm:text-[52px] lg:text-[60px]">
-            Study from our books.
-            <span className="block text-teal">Test like the real exam.</span>
+            From the right books
+            <span className="block text-teal">to real exam success!</span>
           </h1>
           <p className="mt-5 max-w-[470px] text-[15px] leading-relaxed text-slate md:text-base">
             Exam-focused publications for Classes 9–12, plus timed mock tests and previous-year papers in the exact NTA computer-based
             format, with instant results and topic-wise analysis.
           </p>
-          <div className="mt-7 hidden gap-3 sm:flex">
+          <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row">
             <Link href="/books" className="btn btn-ink btn-lg">
               Explore books <ArrowRight className="h-4 w-4" />
             </Link>
@@ -86,9 +87,9 @@ export default function HomePage() {
         </div>
 
         <div className="relative">
-          {featured && <FeaturedTest exam={featured} onRegister={() => action.go(featured)} label={action.label(featured)} />}
+          {featured ? <FeaturedTest exam={featured} onRegister={() => action.go(featured)} label={action.label(featured)} /> : <NoLiveTest />}
           {poster ? (
-            <NoticePoster notice={poster} className={featured ? 'mt-4' : ''} />
+            <NoticePoster notice={poster} className="mt-4" />
           ) : (
             <div className="mt-6 hidden items-end justify-center gap-3 md:flex" aria-hidden>
               <HeroBook title="Mastering Physics" tone="ink" label="Pinene · Class 11" delay={0} />
@@ -97,17 +98,19 @@ export default function HomePage() {
             </div>
           )}
         </div>
+        </div>
       </section>
 
       {/* ---------------- Stats band ---------------- */}
       <StatsBand items={stats} loading={statsLoading} />
 
       {/* ---------------- Mock tests ---------------- */}
-      <section className="container py-14 md:py-20">
-        <Kicker>Mock tests</Kicker>
+      <section className="bg-brand-blue-soft">
+        <div className="container py-9 md:py-12">
+        <Kicker className="bg-white text-brand-blue">Mock tests</Kicker>
         <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <h2 className="font-display text-[28px] font-bold leading-tight md:text-[34px]">Practise in the real exam interface</h2>
-          <div className="seg self-start" role="tablist">
+          <div className="seg self-start bg-white/70" role="tablist">
             {(
               [
                 ['live', 'Live & upcoming'],
@@ -126,10 +129,10 @@ export default function HomePage() {
           {tabExams.map((e) => (
             <ExamCard key={e.id} exam={e} onAction={() => action.go(e)} actionLabel={action.label(e)} />
           ))}
-          {!tabExams.length && <p className="text-sm text-slate">No tests here yet. New tests are announced on the notice board.</p>}
         </div>
+        {!tabExams.length && <NoTestsHere tab={tab} className="mt-6 md:mt-7" />}
         {/* mobile compact list */}
-        <ul className="pa-card mt-6 divide-y divide-line md:hidden">
+        <ul className={cn('pa-card mt-6 divide-y divide-line md:hidden', !tabExams.length && 'hidden')}>
           {tabExams.map((e) => {
             const m = examMeta(e);
             const { day, month } = dayMonth(e.start_datetime);
@@ -154,11 +157,12 @@ export default function HomePage() {
         <Link href="/examinations" className="mt-5 inline-block text-sm font-semibold text-teal hover:underline">
           See all tests →
         </Link>
+        </div>
       </section>
 
       {/* ---------------- Books ---------------- */}
       {books.length > 0 && (
-        <section className="container pb-14 md:pb-20">
+        <section className="container py-9 md:py-12">
           <BookShelf
             books={books.filter((b) => b.inStock !== false).slice(0, 8)}
             title={
@@ -172,7 +176,7 @@ export default function HomePage() {
       )}
 
       {/* ---------------- Analysis band ---------------- */}
-      <section className="container pb-14 md:pb-20">
+      <section className={cn('container pb-9 md:pb-12', !books.length && 'pt-9 md:pt-12')}>
         <div className="grid items-center gap-8 rounded-3xl bg-teal p-7 text-white md:grid-cols-2 md:p-12">
           <div>
             <Kicker tone="onDark">After every test</Kicker>
@@ -220,7 +224,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------------- Notices + toppers ---------------- */}
-      <section className={cn('container grid gap-5 pb-16 md:pb-24', (toppersLoading || topWeek) && 'md:grid-cols-2')}>
+      <section className={cn('container grid gap-5 pb-12 md:pb-16', (toppersLoading || topWeek) && 'md:grid-cols-2')}>
         <div className="pa-card p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">Notice board</h2>
@@ -228,16 +232,16 @@ export default function HomePage() {
               View all →
             </Link>
           </div>
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {notices.slice(0, 4).map((n) => {
               const { day, month } = dayMonth(n.publish_date);
               const t = noticeType(n.category);
               return (
                 <li key={n.id}>
-                  <Link href={`/notices#n${n.id}`} className="flex items-center gap-4 py-3.5 hover:text-teal">
-                    <span className="w-9 text-center leading-none">
+                  <Link href={`/notices#n${n.id}`} className="flex items-center gap-3.5 py-3 hover:text-teal">
+                    <span className="grid h-11 w-11 shrink-0 place-content-center rounded-xl bg-teal-soft text-center leading-none text-teal">
                       <span className="block font-display text-lg font-semibold">{day}</span>
-                      <span className="text-[10px] font-semibold text-slate">{month}</span>
+                      <span className="text-[10px] font-semibold">{month}</span>
                     </span>
                     <span className="flex-1 text-[14px]">{n.title}</span>
                     <span className={cn('tag uppercase', t.cls)}>{t.label}</span>
@@ -287,6 +291,41 @@ function ToppersCard({ week, loading }: { week: PublicWeek | null; loading: bool
               );
             })}
       </ul>
+    </div>
+  );
+}
+
+/** The mock tests block when the chosen tab has nothing to show. */
+function NoTestsHere({ tab, className }: { tab: 'live' | 'pyq' | 'done'; className?: string }) {
+  const text = {
+    live: ['No live or upcoming tests right now', 'New tests are announced on the notice board. Practise with previous-year papers meanwhile.'],
+    pyq: ['No previous-year papers yet', 'Papers are added here as they are published.'],
+    done: ['You haven\u2019t finished a test yet', 'Tests you complete show up here with your score.'],
+  }[tab];
+  return (
+    <div className={cn('pa-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6', className)}>
+      <div>
+        <p className="font-display text-lg font-semibold">{text[0]}</p>
+        <p className="mt-1 max-w-[520px] text-[14px] leading-relaxed text-slate">{text[1]}</p>
+      </div>
+      <Link href={tab === 'pyq' ? '/examinations' : '/examinations?tab=pyq'} className="btn btn-ink shrink-0 self-start sm:self-auto">
+        {tab === 'pyq' ? 'See all tests' : 'Open PYQ papers'}
+      </Link>
+    </div>
+  );
+}
+
+/** Shown in the hero when no live or upcoming test is set. */
+function NoLiveTest() {
+  return (
+    <div className="pa-card relative z-10 p-5 shadow-pop md:p-6">
+      <h2 className="font-display text-xl font-semibold">No live test scheduled right now</h2>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-slate">
+        Practise with previous-year papers while you wait. New tests are announced on the notice board.
+      </p>
+      <Link href="/examinations?tab=pyq" className="btn btn-teal btn-lg mt-4">
+        Open PYQ papers
+      </Link>
     </div>
   );
 }

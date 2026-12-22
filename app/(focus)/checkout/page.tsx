@@ -13,6 +13,7 @@ import { SITE, inr } from '@/lib/pinene';
 import { BookCover } from '@/components/pa/BookCover';
 import { Logo } from '@/components/pa/Logo';
 import { displayName } from '@/components/pa/SiteHeader';
+import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { cn } from '@/lib/utils';
 
 export default function CheckoutPage() {
@@ -21,6 +22,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [f, setF] = useState({ name: '', phone: '', address: '', pin: '', city: '', state: '', note: '' });
   const [busy, setBusy] = useState(false);
+  const [emptying, setEmptying] = useState(false);
   // One key per checkout: a double tap or a retry returns the same order instead of a second one.
   const idemKey = useRef('');
 
@@ -130,7 +132,17 @@ export default function CheckoutPage() {
           </div>
 
           <section className="pa-card p-5">
-            <h2 className="font-display text-lg font-semibold">Your books</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-semibold">Your books</h2>
+              {items.length > 0 && (
+                <button
+                  onClick={() => setEmptying(true)}
+                  className="-mr-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-live hover:bg-live-soft"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Remove all
+                </button>
+              )}
+            </div>
             {items.length ? (
               <ul className="mt-2 divide-y divide-line">
                 {items.map((i) => (
@@ -172,6 +184,23 @@ export default function CheckoutPage() {
               </p>
             )}
           </section>
+          <ConfirmDelete
+            open={emptying}
+            onOpenChange={setEmptying}
+            title="Remove all books from your order?"
+            body={
+              <>
+                All {itemCount} {itemCount === 1 ? 'book' : 'books'} will be taken out of your order. Orders you have already sent to us are not
+                affected.
+              </>
+            }
+            confirmLabel="Remove all"
+            onConfirm={async () => {
+              await clearCart();
+              setEmptying(false);
+              toast.success('Your order is now empty');
+            }}
+          />
 
           <section className="pa-card p-5">
             <h2 className="font-display text-lg font-semibold">Your details</h2>
