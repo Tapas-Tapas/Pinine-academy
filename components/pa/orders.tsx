@@ -4,10 +4,20 @@ import { cn } from '@/lib/utils';
 
 /** Order as the API sends it (GET /orders, GET /admin/orders). */
 export interface OrderItem {
-  book_id: number;
+  /** Set by older orders of single books; newer orders hold sets (book_set_id). */
+  book_id: number | null;
+  book_set_id: number | null;
   title: string;
   unit_price: string;
   quantity: number;
+}
+
+/** "Pay ₹X in advance after we confirm" (100%, or 75% for 10 sets or more). Empty for orders without the field. */
+export function advanceText(o: Pick<Order, 'total' | 'is_bulk' | 'advance_due'>) {
+  if (!o.advance_due) return '';
+  const adv = Number(o.advance_due);
+  const fmt = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+  return o.is_bulk ? `${fmt(adv)} (75%) in advance, ${fmt(Number(o.total) - adv)} on delivery` : `${fmt(adv)} in advance (100%)`;
 }
 
 export type OrderStatus = 'pending' | 'contacted' | 'confirmed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
@@ -28,6 +38,10 @@ export interface Order {
   subtotal: string;
   shipping_fee: string;
   total: string;
+  /** Payment policy: true for 10 sets or more (75% in advance, the rest on delivery). */
+  is_bulk?: boolean;
+  /** What the student pays in advance after we confirm the order. */
+  advance_due?: string;
   payment_status: 'unpaid' | 'paid' | 'refunded';
   payment_method: string;
   name: string;
@@ -79,27 +93,69 @@ export const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
 export const studentCanCancel = (s: OrderStatus) => s === 'pending' || s === 'contacted';
 
 export function OrderStatusPill({ status }: { status: string }) {
-  const cls: Record<string, string> = {
-    pending: 'bg-mustard-soft text-mustard-dark',
-    contacted: 'bg-brand-blue-soft text-brand-blue',
-    confirmed: 'bg-brand-blue-soft text-brand-blue',
-    packed: 'bg-teal-soft text-teal',
-    shipped: 'bg-teal-soft text-teal',
-    delivered: 'bg-teal-soft text-teal',
-    cancelled: 'bg-live-soft text-live',
-  };
-  return <span className={cn('tag', cls[status] || 'bg-paper-2')}>{ORDER_STATUS_LABEL[status as OrderStatus] || status}</span>;
+  const k: Record<string, string> = { pending: 'y', contacted: 'b', confirmed: 'b', packed: 'b', shipped: 'v', delivered: 'g', cancelled: 'r' };
+  return (
+    <span className="h5-k" data-k={k[status]}>
+      {ORDER_STATUS_LABEL[status as OrderStatus] || status}
+    </span>
+  );
+}
+
+const STEP_STATUS: OrderStatus[] = ['pending', 'contacted', 'confirmed', 'packed', 'shipped', 'delivered'];
+const STEP_NAME: Record<string, string> = { pending: 'Placed', contacted: 'Contacted', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered' };
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Placed → Delivered as a ticked list, with the day each step happened. */
+export function OrderSteps({ order }: { order: Order }) {
+  if (order.status === 'cancelled') return <p className="text-[16px] font-semibold text-[#9E0808]">This order was cancelled.</p>;
+  const at: Record<string, string> = { pending: order.created_at };
+  order.events.forEach((e) => {
+    if (!isUpdate(e)) at[e.to_status] = at[e.to_status] || e.created_at;
+  });
+  const reached = STEP_STATUS.indexOf(order.status);
+  // "Contacted" is left out when an admin confirmed the order without that step.
+  const steps = STEP_STATUS.filter((st) => st !== 'contacted' || !!at.contacted || reached < 2);
+  const last = steps.indexOf(order.status);
+  return (
+    <ol aria-label={`Order status: ${STEP_NAME[order.status]}`}>
+      {steps.map((st, i) => {
+        const done = i <= last;
+        const next = i === last + 1;
+        return (
+          <li key={st} className="relative flex gap-3.5 pb-4 last:pb-0">
+            {i < steps.length - 1 && (
+              <span aria-hidden className={cn('absolute bottom-0 left-[16px] top-9 w-[3px] rounded', i < last ? 'bg-h5-green' : 'bg-[#DDE5F8]')} />
+            )}
+            <i
+              className={cn(
+                'z-[1] grid h-9 w-9 shrink-0 place-items-center rounded-full font-head text-[16px] font-bold not-italic',
+                done ? 'bg-h5-green text-white' : 'border-2 border-[#C6D4F4] bg-white text-[#3B4675]',
+              )}
+            >
+              {done ? '✓' : i + 1}
+            </i>
+            <span className="pt-1 text-[17px] font-semibold">
+              {STEP_NAME[st]}
+              <span className="block text-[15px] font-medium text-[#3B4675]">
+                {done && at[st] ? shortDay(at[st]) : next ? 'Next step' : ''}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export function OrderProgress({ status }: { status: OrderStatus }) {
   const step = orderStep(status);
-  if (status === 'cancelled') return <p className="text-sm font-semibold text-live">This order was cancelled.</p>;
+  if (status === 'cancelled') return <p className="text-[15px] font-semibold text-h5-red">This order was cancelled.</p>;
   return (
     <ol className="grid grid-cols-5 gap-1.5" aria-label={`Order status: ${ORDER_STEPS[step - 1]}`}>
       {ORDER_STEPS.map((s, i) => (
         <li key={s}>
-          <span className={cn('block h-1.5 rounded-full', i < step ? 'bg-teal' : 'bg-paper-2')} />
-          <span className={cn('mt-1.5 block text-[11px]', i < step ? 'font-semibold text-teal' : 'text-slate')}>{s}</span>
+          <span className={cn('block h-1.5 rounded-full', i < step ? 'bg-h5-green' : 'bg-h5-ice')} />
+          <span className={cn('mt-1.5 block text-[12px]', i < step ? 'font-semibold text-h5-green' : 'text-h5-muted')}>{s}</span>
         </li>
       ))}
     </ol>
@@ -116,7 +172,7 @@ export function OrderTimeline({ order }: { order: Order }) {
   const events = [...order.events].reverse();
   const hasPlaced = order.events.some((e) => !e.from_status);
   return (
-    <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-line">
+    <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-h5-edge">
       {events.map((e, i) => {
         const update = isUpdate(e);
         return (
@@ -124,16 +180,16 @@ export function OrderTimeline({ order }: { order: Order }) {
             <span
               className={cn(
                 'relative mt-1 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-white',
-                i === 0 ? (e.to_status === 'cancelled' ? 'bg-live' : 'bg-teal') : update ? 'border-2 border-teal bg-white' : 'bg-slate/40',
+                i === 0 ? (e.to_status === 'cancelled' ? 'bg-h5-red' : 'bg-h5-green') : update ? 'border-2 border-h5-green bg-white' : 'bg-h5-muted/40',
               )}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-sm">
-                <b className={cn(i === 0 && 'text-ink')}>{update ? 'Update' : !e.from_status ? 'Order placed' : ORDER_STATUS_LABEL[e.to_status] || e.to_status}</b>
-                <span className="ml-2 text-[12px] text-slate">{when(e.created_at)}</span>
+              <p className="text-[15px]">
+                <b className={cn(i === 0 && 'text-h5-text')}>{update ? 'Update' : !e.from_status ? 'Order placed' : ORDER_STATUS_LABEL[e.to_status] || e.to_status}</b>
+                <span className="ml-2 text-[13px] text-h5-muted">{when(e.created_at)}</span>
               </p>
               {e.note && !(e.note === 'Placed on website' && !e.from_status) && (
-                <p className={cn('mt-0.5 break-words text-[13px]', update ? 'text-ink' : 'text-slate')}>{e.note}</p>
+                <p className={cn('mt-0.5 break-words text-[14px]', update ? 'text-h5-text' : 'text-h5-muted')}>{e.note}</p>
               )}
             </div>
           </li>
@@ -141,10 +197,10 @@ export function OrderTimeline({ order }: { order: Order }) {
       })}
       {!hasPlaced && (
         <li className="relative flex gap-3">
-          <span className="relative mt-1 h-[11px] w-[11px] shrink-0 rounded-full bg-slate/40 ring-4 ring-white" />
-          <p className="text-sm">
+          <span className="relative mt-1 h-[11px] w-[11px] shrink-0 rounded-full bg-h5-muted/40 ring-4 ring-white" />
+          <p className="text-[15px]">
             <b>Order placed</b>
-            <span className="ml-2 text-[12px] text-slate">{when(order.created_at)}</span>
+            <span className="ml-2 text-[13px] text-h5-muted">{when(order.created_at)}</span>
           </p>
         </li>
       )}

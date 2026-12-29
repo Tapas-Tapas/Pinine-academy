@@ -21,9 +21,9 @@ export function ConfirmDelete({
   const [busy, setBusy] = useState(false);
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={title}>
-      <p className="text-sm text-slate">{body}</p>
+      <p className="text-[15px] text-h5-muted">{body}</p>
       <div className="mt-6 grid grid-cols-2 gap-3">
-        <button onClick={() => onOpenChange(false)} className="btn btn-ghost btn-lg">
+        <button onClick={() => onOpenChange(false)} className="h5-btn h5-btn-line h5-btn-lg">
           Cancel
         </button>
         <button
@@ -33,7 +33,7 @@ export function ConfirmDelete({
             await onConfirm();
             setBusy(false);
           }}
-          className="btn btn-danger btn-lg"
+          className="h5-btn h5-btn-red h5-btn-lg"
         >
           {busy ? 'Working…' : confirmLabel}
         </button>

@@ -3,11 +3,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Trophy } from 'lucide-react';
 import apiClient, { errorCode, errorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/lib/AuthContext';
 import { MathText } from '@/components/pa/MathText';
-import { Modal } from '@/components/pa/Modal';
+import { H5_WRAP } from '@/components/pa/h5';
+import { SiteHeader } from '@/components/pa/SiteHeader';
+import { SiteFooter } from '@/components/pa/SiteFooter';
+import { MobileTabBar } from '@/components/pa/MobileTabBar';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
 
@@ -48,8 +51,11 @@ const mark = (q: ReviewItem): Mark => (!q.your_answer ? 's' : q.is_correct ? 'c'
 function fmtUsed(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
+  return h ? `${h}h ${m}m` : `${m}m`;
 }
+
+const CELL = { c: 'bg-[#0A7016] text-white', w: 'bg-[#C70A0A] text-white', s: 'bg-[#DDE3F3] text-h5-text' } as const;
+const OUTLINE = 'h5-btn h5-btn-white border-[1.5px] border-[#8E9CC8] !shadow-none';
 
 const ENDED: Record<string, string> = {
   tab_switch: 'Your test was submitted automatically because you left the exam screen after 2 warnings.',
@@ -62,7 +68,7 @@ function EndedNote({ className }: { className?: string }) {
   useEffect(() => setReason(new URLSearchParams(window.location.search).get('ended') || ''), []);
   if (!ENDED[reason]) return null;
   return (
-    <p role="alert" className={cn('rounded-lg bg-live-soft px-4 py-3 text-left text-sm font-semibold text-live', className)}>
+    <p role="alert" className={cn('rounded-xl bg-[#FFDADA] px-4 py-3 text-left text-[16px] font-semibold text-[#9E0808]', className)}>
       {ENDED[reason]} Your saved answers were graded.
     </p>
   );
@@ -114,178 +120,177 @@ export default function ResultPage() {
     };
   }, [id, isAuthenticated]);
 
+  const page = (body: React.ReactNode) => (
+    <div className="flex min-h-screen flex-col bg-[#FCFCFF] font-tight text-h5-text">
+      <SiteHeader />
+      <main id="main" className="flex-1">
+        <div className={cn(H5_WRAP, 'flex flex-col gap-[18px] pb-2 pt-5 md:gap-[22px] md:pt-[30px] xl:pt-[54px]')}>
+          <Link href="/dashboard/results" className="h5-link self-start">
+            <ChevronLeft className="h-5 w-5" aria-hidden /> Back to my results
+          </Link>
+          {body}
+        </div>
+      </main>
+      <SiteFooter />
+      <MobileTabBar />
+    </div>
+  );
+
   if (error || waiting)
-    return (
-      <div className="min-h-screen bg-paper">
-        <header className="bg-ink text-white">
-          <div className="container flex h-16 items-center justify-between">
-            <span className="font-display text-[17px] font-bold">
-              Pinene <span className="text-brand-light">Academy</span>
-            </span>
-            <Link href="/dashboard/results" className="text-sm font-semibold">
+    return page(
+      <section className="h5-card mx-auto w-full max-w-xl text-center md:!p-8">
+        <EndedNote className="mb-6" />
+        {waiting === 'grading' && (
+          <>
+            <Spinner />
+            <h1 className="mt-4 font-head text-[29px] font-bold">Checking your answers</h1>
+            <p className="mt-2 text-[17px] text-[#3B4675]">Your test is submitted. Your marks appear here in about a minute; this page updates itself.</p>
+          </>
+        )}
+        {waiting === 'not_published' && (
+          <>
+            <h1 className="font-head text-[29px] font-bold">Your test is submitted</h1>
+            <p className="mt-2 text-[17px] text-[#3B4675]">
+              Results, ranks and the answer key come out together after the test window closes. We post a notice and email you when they are published.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/notices" className="h5-btn h5-btn-green">
+                Notice board
+              </Link>
+              <Link href="/dashboard" className={OUTLINE}>
+                My dashboard
+              </Link>
+            </div>
+          </>
+        )}
+        {error && (
+          <>
+            <h1 className="font-head text-[26px] font-bold">{error}</h1>
+            <Link href="/dashboard/results" className="h5-btn h5-btn-green mt-5">
               My results
             </Link>
-          </div>
-        </header>
-        <main className="container py-14">
-          <div className="pa-card mx-auto max-w-lg p-8 text-center">
-            <EndedNote className="mb-6" />
-            {waiting === 'grading' && (
-              <>
-                <Spinner />
-                <h1 className="mt-4 font-display text-2xl font-bold">Checking your answers</h1>
-                <p className="mt-2 text-sm text-slate">Your test is submitted. Your score appears here in about a minute; this page updates itself.</p>
-              </>
-            )}
-            {waiting === 'not_published' && (
-              <>
-                <h1 className="font-display text-2xl font-bold">Your test is submitted</h1>
-                <p className="mt-2 text-sm text-slate">
-                  Results, ranks and the answer key come out together after the exam window closes. We post a notice and email you when they are published.
-                </p>
-                <div className="mt-6 flex justify-center gap-3">
-                  <Link href="/notices" className="btn btn-teal">
-                    Notice board
-                  </Link>
-                  <Link href="/dashboard" className="btn btn-ghost">
-                    Dashboard
-                  </Link>
-                </div>
-              </>
-            )}
-            {error && (
-              <>
-                <h1 className="font-display text-2xl font-bold">{error}</h1>
-                <Link href="/dashboard/results" className="btn btn-teal mt-5">
-                  My results
-                </Link>
-              </>
-            )}
-          </div>
-        </main>
-      </div>
+          </>
+        )}
+      </section>,
     );
 
   if (!r)
     return (
-      <div className="grid min-h-screen place-items-center bg-paper">
+      <div className="grid min-h-screen place-items-center bg-[#FCFCFF]">
         <Spinner />
       </div>
     );
 
-  const cellCls = { c: 'bg-ok text-white', w: 'bg-bad text-white', s: 'bg-paper-2 text-ink' } as const;
   const published = r.rank != null;
-  const date = new Date(r.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = new Date(r.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const counts = { c: r.correct, w: r.wrong, s: r.unattempted };
+  const shown = open || review.find((q) => mark(q) === 'w') || review[0] || null;
+  const tiles: [string, string][] = [
+    [published ? String(r.rank) : '—', published && r.participants ? `Rank of ${r.participants}` : 'Rank (live tests only)'],
+    [r.percentile != null ? String(Number(r.percentile)) : '—', 'Percentile'],
+    [`${Math.round(Number(r.accuracy) * 10) / 10}%`, 'Accuracy'],
+    [fmtUsed(r.time_used_seconds), 'Time used'],
+  ];
 
-  return (
-    <div className="min-h-screen bg-paper pb-16">
-      <header className="bg-ink pb-16 text-white md:pb-20">
-        <div className="container flex h-16 items-center justify-between">
-          <Link href="/dashboard/results" className="inline-flex min-w-0 items-center gap-1 font-display font-bold md:hidden">
-            <ChevronLeft className="h-5 w-5 shrink-0" /> <span className="truncate">{r.exam_title}</span>
-          </Link>
-          <span className="hidden font-display text-[17px] font-bold md:inline">
-            Pinene <span className="text-brand-light">Academy</span>
-          </span>
-          <Link href="/dashboard/results" className="hidden text-sm font-semibold md:inline">
-            Back to my results
-          </Link>
+  return page(
+    <>
+      <section className="h5-card h5-navy flex flex-wrap items-center gap-6 md:gap-8 md:!p-[30px]">
+        <span className="grid h-[86px] w-[86px] shrink-0 place-items-center rounded-full bg-white/10 text-[#FFD21A] max-md:hidden">
+          <Trophy className="h-11 w-11" aria-hidden />
+        </span>
+        <div className="min-w-[240px] flex-1">
+          <p className="font-semibold">
+            {r.exam_title}, {date}
+          </p>
+          <h1 className="num mt-1.5 font-head text-[32px] font-bold leading-[1.15] text-[#FFD21A] md:text-[38px]">
+            {r.score} / {r.max_score} marks
+          </h1>
+          <p className="mt-2 text-[17px] md:text-[18px]">
+            {r.correct} correct, {r.wrong} wrong, {r.unattempted} skipped.{!published && ' Rank appears for live tests once results are published.'}
+          </p>
         </div>
-        <div className="container">
-          <EndedNote className="mt-2 bg-white" />
-        </div>
-        <div className="container mt-2 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[1fr_auto] md:items-end">
-          <div>
-            <p className="hidden text-sm text-white/65 md:block">
-              {r.exam_title} · {date}
-            </p>
-            <p className="mt-1 flex items-baseline gap-2">
-              <span className="num font-display text-[64px] font-bold leading-none text-white md:text-[88px]">{r.score}</span>
-              <span className="num font-display text-2xl text-white/60">/ {r.max_score}</span>
-            </p>
-            <p className="mt-2 text-sm text-white/75">
-              {r.correct} correct, {r.wrong} wrong, {r.unattempted} not attempted.
-              {!published && ' Rank appears for live tests once results are published.'}
-            </p>
+      </section>
+      <EndedNote />
+
+      <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4 xl:gap-[22px]">
+        {tiles.map(([v, l]) => (
+          <div key={l} className="h5-card">
+            <b className="num block font-head text-[26px] font-bold leading-[1.1] md:text-[30px]">{v}</b>
+            <span className="text-[15px] font-semibold text-[#3B4675]">{l}</span>
           </div>
-          <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            {[
-              ['Rank', published ? String(r.rank) : '—', published && r.participants ? `of ${r.participants}` : 'live tests only'],
-              ['Percentile', r.percentile != null ? String(Number(r.percentile)) : '—', r.percentile == null && published ? 'needs 30+ students' : ''],
-              ['Accuracy', `${Math.round(Number(r.accuracy))}%`],
-              ['Time used', fmtUsed(r.time_used_seconds)],
-            ].map(([k, v, sub]) => (
-              <div key={k} className="rounded-xl bg-white/[.07] px-4 py-3 md:min-w-[100px]">
-                <dt className="text-[12px] text-white/60">{k}</dt>
-                <dd className={cn('num font-display text-2xl font-semibold text-white', k === 'Rank' && published && 'text-mustard')}>{v}</dd>
-                {sub && <dd className="text-[11px] text-white/50">{sub}</dd>}
-              </div>
-            ))}
-          </dl>
-        </div>
-      </header>
+        ))}
+      </div>
 
-      <main className="container -mt-10 space-y-4 md:-mt-12">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3 md:gap-4">
-          {r.subjects.map((s) => {
-            const total = s.correct + s.wrong + s.unattempted || 1;
-            return (
-              <section key={s.subject} className="pa-card p-5">
-                <div className="flex items-baseline justify-between">
-                  <h2 className="font-display text-lg font-semibold">{s.subject}</h2>
-                  <p className="num font-semibold">
-                    {s.score} / {s.max_score}
-                  </p>
-                </div>
-                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-paper-2" aria-hidden>
-                  <span className="bg-ok" style={{ width: `${(s.correct / total) * 100}%` }} />
-                  <span className="bg-bad" style={{ width: `${(s.wrong / total) * 100}%` }} />
-                </div>
-                <p className="mt-2.5 flex gap-4 text-[13px]">
-                  <span>
-                    <b className="text-ok">{s.correct}</b> correct
-                  </span>
-                  <span>
-                    <b className="text-bad">{s.wrong}</b> wrong
-                  </span>
-                  <span>
-                    <b>{s.unattempted}</b> skipped
-                  </span>
-                </p>
-              </section>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] md:gap-[22px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex flex-col gap-[18px] md:gap-[22px]">
+          {r.subjects.length > 0 && (
+            <section className="h5-card flex flex-col gap-5">
+              <h2 className="font-head text-[23px] font-bold md:text-[25px]">Marks by subject</h2>
+              {r.subjects.map((x) => {
+                const total = x.correct + x.wrong + x.unattempted || 1;
+                const words = `${x.correct} correct, ${x.wrong} wrong, ${x.unattempted} skipped`;
+                return (
+                  <div key={x.subject} className="flex flex-col gap-[7px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <strong className="text-[18px]">{x.subject}</strong>
+                      <strong className="num">
+                        {x.score} / {x.max_score}
+                      </strong>
+                    </div>
+                    <div className="flex h-3 overflow-hidden rounded-full bg-[#DDE3F3]" role="img" aria-label={words}>
+                      <i style={{ width: `${(x.correct / total) * 100}%`, background: '#12913A' }} />
+                      <i style={{ width: `${(x.wrong / total) * 100}%`, background: '#D90A0A' }} />
+                    </div>
+                    <span className="text-[15px] text-[#3B4675]">{words}</span>
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[1.4fr_1fr]">
-          <section className="pa-card order-2 p-5 md:order-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold">Question-wise review</h2>
-              <div className="flex gap-3 text-[12px]">
+          <section className="h5-card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3.5">
+              <h2 className="font-head text-[23px] font-bold md:text-[25px]">Question by question</h2>
+              <div className="flex flex-wrap gap-2.5 text-[15px] font-medium">
                 {(
                   [
-                    ['c', 'Correct', 'bg-ok'],
-                    ['w', 'Wrong', 'bg-bad'],
-                    ['s', 'Skipped', 'bg-paper-2'],
+                    ['c', 'Correct'],
+                    ['w', 'Wrong'],
+                    ['s', 'Skipped'],
                   ] as const
-                ).map(([k, l, c]) => (
-                  <button key={k} onClick={() => setFilter(filter === k ? null : k)} aria-pressed={filter === k} className={cn('flex items-center gap-1.5 rounded px-1', filter === k && 'bg-paper')}>
-                    <span className={cn('h-3 w-3 rounded-sm', c)} /> {l}
+                ).map(([k, l]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setFilter(filter === k ? null : k)}
+                    aria-pressed={filter === k}
+                    className={cn('flex min-h-11 items-center gap-[9px] rounded-lg px-1.5', filter === k && 'bg-[#E9EFFD] font-bold')}
+                  >
+                    <i className={cn('num grid h-8 min-w-[34px] place-items-center rounded-lg text-[15px] font-bold not-italic', CELL[k])}>{counts[k]}</i>
+                    {l}
                   </button>
                 ))}
               </div>
             </div>
             {review.length ? (
               <>
-                <ol className="mt-4 grid grid-cols-8 gap-1.5 sm:grid-cols-10 lg:grid-cols-[repeat(15,minmax(0,1fr))]">
+                <ol className="grid grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-[9px]">
                   {review.map((q) => {
                     const g = mark(q);
+                    const cur = shown?.number === q.number;
                     return (
                       <li key={q.number}>
                         <button
+                          type="button"
                           onClick={() => setOpen(q)}
-                          className={cn('num grid h-8 w-full place-items-center rounded-md text-[12px] font-semibold transition-opacity', cellCls[g], filter && filter !== g && 'opacity-20')}
-                          aria-label={`Question ${q.number}: ${g === 'c' ? 'correct' : g === 'w' ? 'wrong' : 'skipped'}. Open solution`}
+                          aria-current={cur ? 'true' : undefined}
+                          className={cn(
+                            'num grid h-11 w-full place-items-center rounded-lg text-[15px] font-bold transition-opacity',
+                            CELL[g],
+                            filter && filter !== g && 'opacity-20',
+                            cur && 'outline outline-[3px] outline-offset-2 outline-[#FFB400]',
+                          )}
+                          aria-label={`Question ${q.number}, ${g === 'c' ? 'correct' : g === 'w' ? 'wrong' : 'skipped'}. Show the solution`}
                         >
                           {q.number}
                         </button>
@@ -293,82 +298,105 @@ export default function ResultPage() {
                     );
                   })}
                 </ol>
-                <p className="mt-3 text-[12px] text-slate">Tap a number to see the question, your answer and the solution.</p>
-                <button onClick={() => setFilter(filter === 'w' ? null : 'w')} className="btn btn-ink mt-4">
-                  {filter === 'w' ? 'Show all questions' : 'Show wrong answers'}
-                </button>
+                {shown && <Solution q={shown} />}
               </>
             ) : (
-              <p className="mt-4 text-sm text-slate">The answer key opens when results are published.</p>
+              <p className="text-[16px] text-[#3B4675]">The answer key opens when results are published.</p>
             )}
           </section>
+        </div>
 
-          <section className="pa-card order-1 p-5 md:order-2">
-            <h2 className="font-display text-lg font-semibold">Topics to revise</h2>
+        <aside className="flex flex-col gap-[18px] md:gap-[22px]">
+          <section className="h5-card flex flex-col gap-3">
+            <h2 className="font-head text-[23px] font-bold md:text-[25px]">Revise these next</h2>
             {r.weak_topics.length ? (
-              <ul className="mt-2 divide-y divide-line">
+              <ul className="divide-y divide-[#DDE5F8]">
                 {r.weak_topics.map((t) => (
-                  <li key={t.topic} className="flex items-center gap-3 py-3.5">
-                    <span className="num grid h-10 w-11 place-items-center rounded-lg bg-mustard-soft text-[13px] font-bold text-mustard-dark">{t.percent}%</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold">{t.topic}</span>
-                      <span className="block text-[12px] text-slate">Marks scored in this topic</span>
-                    </span>
-                    <Link href="/books" className="text-[13px] font-semibold text-teal">
-                      Find the book
-                    </Link>
+                  <li key={t.topic} className="flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <strong className="text-[17px]">{t.topic}</strong>
+                      <strong className="num text-[#9A3E00]">{t.percent}%</strong>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-[#DDE3F3]">
+                      <i className="block h-full" style={{ width: `${t.percent}%`, background: '#E06A00' }} />
+                    </div>
+                    <span className="text-[15px] text-[#3B4675]">Marks you scored in this topic</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-slate">No weak topics: you scored at least half the marks in every topic with 2 or more questions.</p>
+              <p className="text-[#3B4675]">No weak topics: you scored at least half the marks in every topic with 2 or more questions.</p>
             )}
-            <Link href="/examinations?tab=practice" className="btn btn-soft mt-3 w-full">
-              Take a practice test
+          </section>
+          <section className="h5-card flex flex-col gap-3 !border-[#F2CE62] !bg-[#FFF1C9]">
+            <h2 className="font-head text-[23px] font-bold md:text-[25px]">Practise again</h2>
+            <p>{r.weak_topics[0] ? `Take a short practice test on ${r.weak_topics[0].topic.toLowerCase()}.` : 'Take a short practice test to keep your speed up.'}</p>
+            <Link href="/examinations?tab=practice" className="h5-btn">
+              Start practice test <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
+            </Link>
+            <Link href="/books" className={OUTLINE}>
+              See the books
             </Link>
           </section>
-        </div>
-      </main>
+        </aside>
+      </div>
+    </>,
+  );
+}
 
-      <Modal open={!!open} onOpenChange={(v) => !v && setOpen(null)} eyebrow={open ? `${open.subject} · Question ${open.number}` : ''} title={open ? (open.is_correct ? 'Correct' : open.your_answer ? 'Wrong answer' : 'Not attempted') : ''}>
-        {open && (
-          <div className="max-h-[65vh] space-y-4 overflow-y-auto">
-            <MathText className="text-[15px] leading-relaxed">{open.text}</MathText>
-            {open.image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={open.image_url} alt="Diagram for this question" className="max-h-60 max-w-full rounded-lg border border-line" />
-            )}
-            {open.qtype === 'mcq' ? (
-              <ul className="space-y-2">
-                {open.options.map((o, i) => {
-                  const right = o.id === open.correct_answer;
-                  const mine = o.id === open.your_answer;
-                  return (
-                    <li
-                      key={o.id}
-                      className={cn('flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[14px]', right ? 'border-ok bg-ok/10' : mine ? 'border-bad bg-bad/10' : 'border-line')}
-                    >
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line text-[11px] font-semibold">{String.fromCharCode(65 + i)}</span>
-                      <MathText inline>{o.text}</MathText>
-                      <span className="ml-auto text-[12px] font-semibold">{right ? 'Correct answer' : mine ? 'Your answer' : ''}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-sm">
-                Your answer: <b>{open.your_answer || '—'}</b> · Correct answer: <b className="text-ok">{open.correct_answer}</b>
-              </p>
-            )}
-            {open.solution && (
-              <div className="rounded-xl bg-paper p-4">
-                <p className="text-[13px] font-semibold">Solution</p>
-                <MathText className="mt-1.5 text-[14px] leading-relaxed">{open.solution}</MathText>
-              </div>
-            )}
+/** The question under the grid: what was asked, your answer, the right answer and the solution. */
+function Solution({ q }: { q: ReviewItem }) {
+  const g = mark(q);
+  const letter = (id: string) => {
+    const i = q.options.findIndex((o) => o.id === id);
+    return i < 0 ? null : { l: String.fromCharCode(65 + i), t: q.options[i].text };
+  };
+  const show = (id: string | null) => {
+    if (!id) return <strong>Not answered</strong>;
+    if (q.qtype !== 'mcq') return <strong className="num">{id}</strong>;
+    const o = letter(id);
+    return o ? (
+      <strong>
+        {o.l}. <MathText inline>{o.t}</MathText>
+      </strong>
+    ) : (
+      <strong>{id}</strong>
+    );
+  };
+  return (
+    <div className="mt-[18px] flex flex-col gap-3.5 rounded-2xl border border-[#CBD9F6] bg-[#F7F9FF] p-4 md:p-5" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-head text-[20px] font-bold">
+          Question {q.number}, {q.subject}
+        </h3>
+        <span className="h5-k" data-k={g === 'c' ? 'g' : g === 'w' ? 'r' : undefined}>
+          {g === 'c' ? 'Correct' : g === 'w' ? 'Wrong' : 'Skipped'}
+        </span>
+      </div>
+      <MathText className="text-[17px] leading-relaxed">{q.text}</MathText>
+      {q.image_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={q.image_url} alt="Diagram for this question" className="max-h-60 max-w-full rounded-lg border border-[#CBD9F6]" />
+      )}
+      <div className="grid gap-2.5 md:grid-cols-2">
+        {g !== 'c' && (
+          <div className={cn('rounded-[14px] border px-4 py-3.5', g === 'w' ? 'border-[#E79A9A] bg-[#FFDADA] text-[#7E0606]' : 'border-[#CBD9F6] bg-white')}>
+            Your answer
+            <br />
+            {show(q.your_answer || null)}
           </div>
         )}
-      </Modal>
+        <div className="rounded-[14px] border border-[#8ED7A5] bg-[#DDF6E0] px-4 py-3.5 text-[#07491A]">
+          {g === 'c' ? 'Your answer, correct' : 'Correct answer'}
+          <br />
+          {show(q.correct_answer)}
+        </div>
+      </div>
+      {q.solution && (
+        <div>
+          <strong>Solution:</strong> <MathText inline>{q.solution}</MathText>
+        </div>
+      )}
     </div>
   );
 }

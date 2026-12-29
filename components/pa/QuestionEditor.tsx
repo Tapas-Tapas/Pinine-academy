@@ -190,20 +190,20 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
                   if (file) upload(file, true);
                 }}
               />
-              <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-ghost btn-sm">
+              <button type="button" onClick={() => fileRef.current?.click()} className="h5-btn h5-btn-line h5-btn-sm">
                 <FileSpreadsheet className="h-4 w-4" /> Import from Excel
               </button>
             </>
           }
         >
           {importing && (
-            <div className={cn('mb-4 rounded-lg border p-4 text-sm', importing.errors.length ? 'border-live/40 bg-live-soft' : 'border-teal/40 bg-teal-soft')}>
+            <div className={cn('mb-4 rounded-lg border p-4 text-[15px]', importing.errors.length ? 'border-h5-red/40 bg-h5-red-soft' : 'border-h5-green/40 bg-h5-green-soft')}>
               <p className="font-semibold">
                 {importing.file.name}: {importing.rows} question{importing.rows === 1 ? '' : 's'} read
                 {importing.errors.length ? `, ${importing.errors.length} row${importing.errors.length === 1 ? '' : 's'} with problems` : ', no problems'}
               </p>
               {importing.errors.length > 0 && (
-                <ul className="mt-2 max-h-40 list-inside list-disc overflow-auto text-[13px]">
+                <ul className="mt-2 max-h-40 list-inside list-disc overflow-auto text-[14px]">
                   {importing.errors.map((er) => (
                     <li key={er.row}>
                       Row {er.row}: {er.error}
@@ -211,14 +211,14 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-[13px]">{importing.errors.length ? 'Fix these rows in the sheet and choose the file again.' : 'Importing replaces all questions currently in this exam.'}</p>
+              <p className="mt-2 text-[14px]">{importing.errors.length ? 'Fix these rows in the sheet and choose the file again.' : 'Importing replaces all questions currently in this exam.'}</p>
               <div className="mt-3 flex gap-2">
                 {!importing.errors.length && (
-                  <button className="btn btn-teal btn-sm" onClick={() => upload(importing.file, false)}>
+                  <button className="h5-btn h5-btn-green h5-btn-sm" onClick={() => upload(importing.file, false)}>
                     Replace with {importing.rows} questions
                   </button>
                 )}
-                <button className="btn btn-ghost btn-sm" onClick={() => setImporting(null)}>
+                <button className="h5-btn h5-btn-line h5-btn-sm" onClick={() => setImporting(null)}>
                   Cancel
                 </button>
               </div>
@@ -226,35 +226,35 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
           )}
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label="Subject">
-              <select className="field" value={q.subject} onChange={(e) => setQ({ ...q, subject: e.target.value })}>
+              <select className="h5-input" value={q.subject} onChange={(e) => setQ({ ...q, subject: e.target.value })}>
                 {allSubjects.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             </Field>
             <Field label="Topic">
-              <input className="field" value={q.topic} onChange={(e) => setQ({ ...q, topic: e.target.value })} placeholder="Rotational motion" />
+              <input className="h5-input" value={q.topic} onChange={(e) => setQ({ ...q, topic: e.target.value })} placeholder="Rotational motion" />
             </Field>
             <Field label="Chapter">
-              <input className="field" value={q.chapter} onChange={(e) => setQ({ ...q, chapter: e.target.value })} />
+              <input className="h5-input" value={q.chapter} onChange={(e) => setQ({ ...q, chapter: e.target.value })} />
             </Field>
             <Field label="Type">
-              <select className="field" value={q.qtype} onChange={(e) => setQ({ ...q, qtype: e.target.value as Draft['qtype'] })}>
+              <select className="h5-input" value={q.qtype} onChange={(e) => setQ({ ...q, qtype: e.target.value as Draft['qtype'] })}>
                 <option value="mcq">MCQ (one correct)</option>
                 <option value="numerical">Numerical value</option>
               </select>
             </Field>
             <Field label="Question" hint="Use $...$ for equations, e.g. $\frac{1}{2}mv^2$" className="sm:col-span-4">
-              <textarea className="field min-h-[96px]" value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} />
+              <textarea className="h5-input min-h-[96px]" value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} />
             </Field>
             <Field label="Diagram image URL (optional)" className="sm:col-span-4">
-              <input className="field" value={q.image_url} onChange={(e) => setQ({ ...q, image_url: e.target.value })} placeholder="https://res.cloudinary.com/…" />
+              <input className="h5-input" value={q.image_url} onChange={(e) => setQ({ ...q, image_url: e.target.value })} placeholder="https://res.cloudinary.com/…" />
             </Field>
           </div>
 
           {q.qtype === 'mcq' ? (
             <fieldset className="mt-4">
-              <legend className="field-label">Options (select the correct one)</legend>
+              <legend className="h5-label">Options (select the correct one)</legend>
               <div className="space-y-2">
                 {q.options.map((o, i) => (
                   <div key={i} className="flex items-center gap-3">
@@ -263,11 +263,11 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
                       onClick={() => setQ({ ...q, correct_option: LETTERS[i] })}
                       aria-pressed={q.correct_option === LETTERS[i]}
                       aria-label={`Mark option ${'ABCD'[i]} correct`}
-                      className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg border text-sm font-semibold', q.correct_option === LETTERS[i] ? 'border-ok bg-ok text-white' : 'border-line bg-white')}
+                      className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg border text-[15px] font-semibold', q.correct_option === LETTERS[i] ? 'border-h5-green bg-h5-green text-white' : 'border-h5-edge bg-white')}
                     >
                       {'ABCD'[i]}
                     </button>
-                    <input className="field" value={o} aria-label={`Option ${'ABCD'[i]}`} onChange={(e) => setQ({ ...q, options: q.options.map((x, j) => (j === i ? e.target.value : x)) })} />
+                    <input className="h5-input" value={o} aria-label={`Option ${'ABCD'[i]}`} onChange={(e) => setQ({ ...q, options: q.options.map((x, j) => (j === i ? e.target.value : x)) })} />
                   </div>
                 ))}
               </div>
@@ -275,28 +275,28 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
           ) : (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Correct answer">
-                <input className="field" inputMode="decimal" value={q.numeric_answer} onChange={(e) => setQ({ ...q, numeric_answer: e.target.value })} />
+                <input className="h5-input" inputMode="decimal" value={q.numeric_answer} onChange={(e) => setQ({ ...q, numeric_answer: e.target.value })} />
               </Field>
               <Field label="Accept within ±" hint="0 means exact">
-                <input className="field" inputMode="decimal" value={q.tolerance} onChange={(e) => setQ({ ...q, tolerance: e.target.value })} />
+                <input className="h5-input" inputMode="decimal" value={q.tolerance} onChange={(e) => setQ({ ...q, tolerance: e.target.value })} />
               </Field>
             </div>
           )}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-[110px_110px_1fr]">
             <Field label="Marks">
-              <input className="field" inputMode="numeric" value={q.marks} onChange={(e) => setQ({ ...q, marks: e.target.value.replace(/\D/g, '') })} />
+              <input className="h5-input" inputMode="numeric" value={q.marks} onChange={(e) => setQ({ ...q, marks: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label="Negative">
-              <input className="field" inputMode="numeric" value={q.negative_marks} onChange={(e) => setQ({ ...q, negative_marks: e.target.value.replace(/\D/g, '') })} />
+              <input className="h5-input" inputMode="numeric" value={q.negative_marks} onChange={(e) => setQ({ ...q, negative_marks: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label="Solution (shown after results)">
-              <input className="field" value={q.solution} onChange={(e) => setQ({ ...q, solution: e.target.value })} />
+              <input className="h5-input" value={q.solution} onChange={(e) => setQ({ ...q, solution: e.target.value })} />
             </Field>
           </div>
 
           {preview && q.text && (
-            <div className="mt-4 rounded-lg border border-line bg-paper p-4 text-sm">
+            <div className="mt-4 rounded-lg border border-h5-edge bg-h5-soft p-4 text-[15px]">
               <MathText>{q.text}</MathText>
               {q.qtype === 'mcq' && (
                 <ol className="mt-2 space-y-1">
@@ -313,36 +313,36 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
           )}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={save} disabled={saving} className="btn btn-ink">
+            <button type="button" onClick={save} disabled={saving} className="h5-btn">
               {saving ? 'Saving…' : q.id ? 'Save question' : 'Add question to exam'}
             </button>
-            <button type="button" onClick={() => setPreview((p) => !p)} className="btn btn-ghost">
+            <button type="button" onClick={() => setPreview((p) => !p)} className="h5-btn h5-btn-line">
               {preview ? 'Hide preview' : 'Preview'}
             </button>
             {q.id > 0 && (
-              <button type="button" onClick={() => setQ(blank(exam, q.subject))} className="btn btn-ghost">
+              <button type="button" onClick={() => setQ(blank(exam, q.subject))} className="h5-btn h5-btn-line">
                 Cancel edit
               </button>
             )}
           </div>
-          <p className="mt-4 text-[12px] text-slate">Excel columns: {IMPORT_COLUMNS}. First row is the header; up to 500 rows.</p>
+          <p className="mt-4 text-[13px] text-h5-muted">Excel columns: {IMPORT_COLUMNS}. First row is the header; up to 500 rows.</p>
         </FormCard>
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-        <section className="pa-card p-5">
-          <h2 className="font-display text-[16px] font-semibold">
+        <section className="h5-box p-5">
+          <h2 className="font-head text-[17px] font-semibold">
             {items.length} question{items.length === 1 ? '' : 's'} · {totalMarks} marks
           </h2>
           {allSubjects.map((s) => (
-            <p key={s} className="mt-2 flex justify-between text-[13px]">
+            <p key={s} className="mt-2 flex justify-between text-[14px]">
               <span>{s}</span>
               <span className="num font-semibold">{items.filter((x) => x.subject === s).length}</span>
             </p>
           ))}
         </section>
-        <section className="pa-card p-5">
-          <div className="seg max-w-full overflow-x-auto">
+        <section className="h5-box p-5">
+          <div className="h5-tabs max-w-full overflow-x-auto">
             {['All', ...allSubjects].map((s) => (
               <button key={s} data-active={filter === s} onClick={() => setFilter(s)} className="whitespace-nowrap">
                 {s}
@@ -350,31 +350,31 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
             ))}
           </div>
           {loading ? (
-            <p className="mt-3 text-[13px] text-slate">Loading…</p>
+            <p className="mt-3 text-[14px] text-h5-muted">Loading…</p>
           ) : shown.length ? (
-            <ul className="mt-2 max-h-[60vh] divide-y divide-line overflow-auto">
+            <ul className="mt-2 max-h-[60vh] divide-y divide-h5-edge overflow-auto">
               {shown.map((x) => (
-                <li key={x.id} className={cn('py-2.5 text-[13px]', q.id === x.id && 'bg-teal-soft/50')}>
+                <li key={x.id} className={cn('py-2.5 text-[14px]', q.id === x.id && 'bg-h5-green-soft/50')}>
                   <p className="flex items-center justify-between gap-2 font-semibold">
                     <span>
                       Q{x.number} · {x.subject}
                       {x.qtype === 'numerical' && ' · Numerical'}
                     </span>
                     <span className="flex gap-3">
-                      <button className="text-teal" onClick={() => edit(x)}>
+                      <button className="text-h5-blue font-bold" onClick={() => edit(x)}>
                         Edit
                       </button>
-                      <button className="text-live" onClick={() => remove(x)}>
+                      <button className="text-h5-red" onClick={() => remove(x)}>
                         Delete
                       </button>
                     </span>
                   </p>
-                  <MathText className="line-clamp-2 text-slate">{x.text}</MathText>
+                  <MathText className="line-clamp-2 text-h5-muted">{x.text}</MathText>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-[13px] text-slate">No questions yet. Add the first one, or import an Excel sheet.</p>
+            <p className="mt-3 text-[14px] text-h5-muted">No questions yet. Add the first one, or import an Excel sheet.</p>
           )}
         </section>
       </aside>

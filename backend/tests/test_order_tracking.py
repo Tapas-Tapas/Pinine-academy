@@ -5,7 +5,7 @@ from core.models import AuditLog
 from notices.models import Notification
 from orders.models import Order
 
-from .helpers import client_for, make_book, make_user
+from .helpers import book_set, client_for, make_user
 from .test_accounts_orders import DETAILS
 
 API = "/api/v1/admin"
@@ -16,9 +16,8 @@ class OrderTrackingTests(TestCase):
         self.admin = client_for(make_user("admin@example.com", role="admin"))
         self.student_user = make_user("s@example.com")
         self.student = client_for(self.student_user)
-        book = make_book(stock=5)
         num = self.student.post("/api/v1/orders", {"idempotency_key": "key-00000001",
-                                                   "items": [{"book_id": book.pk, "quantity": 1}], **DETAILS},
+                                                   "items": [{"set_id": book_set().pk, "quantity": 1}], **DETAILS},
                                 format="json").data["order_number"]
         self.order = Order.objects.get(order_number=num)
 

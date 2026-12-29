@@ -11,5 +11,4 @@ urlpatterns = [
     path("attempts/<int:pk>/review", views.AttemptReviewView.as_view()),
     path("me/attempts", views.MyAttemptsView.as_view()),
     path("me/registrations", views.MyRegistrationsView.as_view()),
-    path("exam-schedule", views.ExamScheduleView.as_view()),
 ]

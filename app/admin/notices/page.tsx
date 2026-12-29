@@ -47,13 +47,13 @@ export default function AdminNoticesPage() {
   return (
     <>
       <AdminHeader title="Notices" sub="Schedules, results and announcements on the notice board.">
-        <Link href="/admin/notices/create" className="btn btn-teal">
+        <Link href="/admin/notices/create" className="h5-btn h5-btn-green">
           New notice
         </Link>
       </AdminHeader>
       <AdminBody>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="seg max-w-full self-start overflow-x-auto">
+          <div className="h5-tabs max-w-full self-start overflow-x-auto">
             {TABS.map(([label, v]) => (
               <button key={label} data-active={tab === v} onClick={() => setTab(v)}>
                 {label}
@@ -62,11 +62,11 @@ export default function AdminNoticesPage() {
           </div>
           <label className="relative">
             <span className="sr-only">Search notices</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-            <input className="field w-full pl-9 sm:w-64" placeholder="Search notices" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-h5-muted" />
+            <input className="h5-input w-full pl-9 sm:w-64" placeholder="Search notices" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-        {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load notices. Check that the backend is running.</p>}
+        {error && <p className="rounded-lg bg-h5-red-soft px-3 py-2 text-[15px] text-h5-red">Could not load notices. Check that the backend is running.</p>}
         {loading ? (
           <div className="grid place-items-center py-16">
             <Spinner />
@@ -78,25 +78,25 @@ export default function AdminNoticesPage() {
               return (
                 <tr key={n.id}>
                   <Td>
-                    <Link href={`/admin/notices/${n.id}`} className="font-semibold hover:text-teal">
-                      {n.pinned && <span className="mr-1 text-live">Pinned ·</span>}
+                    <Link href={`/admin/notices/${n.id}`} className="font-bold hover:text-h5-blue">
+                      {n.pinned && <span className="mr-1 text-h5-red">Pinned ·</span>}
                       {n.title}
                     </Link>
-                    <span className="block max-w-md truncate text-[12px] text-slate">{n.summary}</span>
+                    <span className="block max-w-md truncate text-[13px] text-h5-muted">{n.summary}</span>
                   </Td>
                   <Td>
-                    <span className={cn('tag', t.cls)}>{t.label}</span>
+                    <span className={cn('h5-k', t.cls)}>{t.label}</span>
                   </Td>
                   <Td className="whitespace-nowrap">{when(n)}</Td>
                   <Td>
                     <StatusPill status={n.status} />
-                    {n.last_error && <span className="mt-1 block text-[11px] text-live">{n.last_error}</span>}
+                    {n.last_error && <span className="mt-1 block text-[12px] text-h5-red">{n.last_error}</span>}
                   </Td>
-                  <Td className="whitespace-nowrap text-right text-[13px] font-semibold">
-                    <Link href={`/admin/notices/${n.id}/edit`} className="mr-3 text-teal">
+                  <Td className="whitespace-nowrap text-right text-[14px] font-semibold">
+                    <Link href={`/admin/notices/${n.id}/edit`} className="mr-3 text-h5-blue font-bold">
                       Edit
                     </Link>
-                    <button onClick={() => setDeleting(n)} className="text-live">
+                    <button onClick={() => setDeleting(n)} className="text-h5-red">
                       Delete
                     </button>
                   </Td>
@@ -105,7 +105,7 @@ export default function AdminNoticesPage() {
             })}
             {!list.length && (
               <tr>
-                <Td className="py-10 text-center text-slate">{items.length ? 'No notices match this filter.' : 'No notices yet.'}</Td>
+                <Td className="py-10 text-center text-h5-muted">{items.length ? 'No notices match this filter.' : 'No notices yet.'}</Td>
               </tr>
             )}
           </Table>
@@ -117,7 +117,7 @@ export default function AdminNoticesPage() {
         title="Delete this notice?"
         body={
           <>
-            <b className="text-ink">{deleting?.title}</b> comes off the notice board straight away. Notifications already sent stay with students.
+            <b className="text-h5-text">{deleting?.title}</b> comes off the notice board straight away. Notifications already sent stay with students.
           </>
         }
         confirmLabel="Delete notice"

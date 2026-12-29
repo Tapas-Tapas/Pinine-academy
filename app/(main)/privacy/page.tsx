@@ -67,17 +67,6 @@ export default function PrivacyPage() {
           ),
         },
         {
-          id: 'toppers',
-          title: 'Toppers and rank lists',
-          body: (
-            <p>
-              When a student is among the top three in a weekly test, we may show their first name, last name and photo on our{' '}
-              <Link href="/toppers" className="underline">toppers page</Link> and social media. We do this only after the student
-              and, for anyone under 18, a parent or guardian agree. Write to us at any time and we will take it down.
-            </p>
-          ),
-        },
-        {
           id: 'sharing',
           title: 'Who we share it with',
           body: (
@@ -86,7 +75,7 @@ export default function PrivacyPage() {
               <List
                 items={[
                   <><strong>Google:</strong> Google sign-in, and Gmail, which sends our emails (sign-in codes, order updates and notices).</>,
-                  <><strong>Cloudinary:</strong> stores photos shown on the site, such as toppers’ photos.</>,
+                  <><strong>Cloudinary:</strong> stores pictures shown on the site, such as book covers and team photos.</>,
                   <><strong>WhatsApp (Meta):</strong> when you send your order or a question to us on WhatsApp.</>,
                   <><strong>Couriers:</strong> your name, address, PIN code and phone number, to deliver your books.</>,
                   <><strong>Hostinger:</strong> hosts our website and database, and stores their backups.</>,
@@ -162,7 +151,7 @@ export default function PrivacyPage() {
           body: (
             <>
               <p>Our grievance officer handles privacy questions and complaints:</p>
-              <p className="rounded-2xl bg-teal-soft px-4 py-3">
+              <p className="rounded-2xl bg-h5-green-soft px-4 py-3">
                 Grievance Officer, Pinine Academy
                 <br />
                 {SITE.offices[1].address}

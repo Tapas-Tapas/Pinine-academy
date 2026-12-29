@@ -6,7 +6,7 @@ import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
-import { ApiBook, BOOK_CATEGORIES, bookCategoryLabel, fromApiBook, inr } from '@/lib/pinene';
+import { ApiBook, BOOK_CATEGORIES, bookCategoryLabel, fromApiBook } from '@/lib/pinene';
 import { uploadImage } from '@/lib/upload';
 import { CROP, useImageCropper } from './ImageCropper';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
@@ -42,9 +42,6 @@ export function BookForm({ book }: { book?: ApiBook }) {
     isbn: book?.isbn || '',
     pages: book?.pages ? String(book.pages) : '',
     description: book?.description || '',
-    price: book ? String(Number(book.price)) : '',
-    mrp: book ? String(Number(book.mrp)) : '',
-    stock: book?.stock !== undefined ? String(book.stock) : '100',
     cover_url: book?.cover_url || '',
     cover_public_id: (book as any)?.cover_public_id || '',
     cover_color: book?.cover_color || '#161A47',
@@ -52,7 +49,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
     module: book?.module ? String(book.module) : '',
     module_to: book?.module_to ? String(book.module_to) : '',
   });
-  const [flags, setFlags] = useState({ is_active: book?.is_active ?? true, is_featured: !!book?.is_featured });
+  const [flags, setFlags] = useState({ is_active: book?.is_active ?? true });
   const [slugTouched, setSlugTouched] = useState(editing);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -80,10 +77,6 @@ export function BookForm({ book }: { book?: ApiBook }) {
   const save = async () => {
     if (!f.title.trim()) return toast.error('Add the book title.');
     if (!f.slug.trim()) return toast.error('Add a web address (slug).');
-    const price = Number(f.price);
-    const mrp = Number(f.mrp || f.price);
-    if (!price) return toast.error('Set a selling price.');
-    if (price > mrp) return toast.error('Price can’t be more than MRP.');
     setBusy(true);
     const payload = {
       title: f.title.trim(),
@@ -98,9 +91,6 @@ export function BookForm({ book }: { book?: ApiBook }) {
       isbn: f.isbn.trim(),
       pages: f.pages ? Number(f.pages) : null,
       description: f.description.trim(),
-      price: price.toFixed(2),
-      mrp: mrp.toFixed(2),
-      stock: Number(f.stock) || 0,
       cover_url: f.cover_url.trim(),
       cover_public_id: f.cover_public_id,
       cover_color: /^#[0-9a-f]{6}$/i.test(f.cover_color) ? f.cover_color : '#161A47',
@@ -133,16 +123,12 @@ export function BookForm({ book }: { book?: ApiBook }) {
     edition: f.edition,
     pages: null,
     description: '',
-    price: f.price || '0',
-    mrp: f.mrp || f.price || '0',
-    in_stock: Number(f.stock) > 0,
     cover_url: f.cover_url,
     cover_color: f.cover_color,
-    is_featured: flags.is_featured,
   });
 
   const actions = (
-    <button onClick={save} disabled={busy || uploading} className="btn btn-teal">
+    <button onClick={save} disabled={busy || uploading} className="h5-btn h5-btn-green">
       {busy ? 'Saving…' : editing ? 'Save book' : 'Add book'}
     </button>
   );
@@ -157,11 +143,11 @@ export function BookForm({ book }: { book?: ApiBook }) {
           <FormCard title="Book information">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Title" className="sm:col-span-2">
-                <input className="field" value={f.title} onChange={onTitle} placeholder="Physics for Class 12, Part 2" maxLength={200} />
+                <input className="h5-input" value={f.title} onChange={onTitle} placeholder="Physics for Class 12, Part 2" maxLength={200} />
               </Field>
               <Field label="Web address" hint={`pineneacademy.in/books/${f.slug || '…'}`}>
                 <input
-                  className="field"
+                  className="h5-input"
                   value={f.slug}
                   onChange={(e) => {
                     setSlugTouched(true);
@@ -170,10 +156,10 @@ export function BookForm({ book }: { book?: ApiBook }) {
                 />
               </Field>
               <Field label="Subtitle">
-                <input className="field" value={f.subtitle} onChange={set('subtitle')} placeholder="With chapter-wise PYQs" />
+                <input className="h5-input" value={f.subtitle} onChange={set('subtitle')} placeholder="With chapter-wise PYQs" />
               </Field>
               <Field label="Store section">
-                <select className="field" value={f.category} onChange={set('category')}>
+                <select className="h5-input" value={f.category} onChange={set('category')}>
                   {BOOK_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
@@ -182,68 +168,55 @@ export function BookForm({ book }: { book?: ApiBook }) {
                 </select>
               </Field>
               <Field label="Subject">
-                <select className="field" value={f.subject} onChange={set('subject')}>
+                <select className="h5-input" value={f.subject} onChange={set('subject')}>
                   {Array.from(new Set([...SUBJECTS, f.subject])).map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </select>
               </Field>
               <Field label="Class" hint="e.g. Class 11, Class 12">
-                <input className="field" value={f.class_level} onChange={set('class_level')} />
+                <input className="h5-input" value={f.class_level} onChange={set('class_level')} />
               </Field>
               <Field label="Useful for" hint="e.g. JEE and NEET">
-                <input className="field" value={f.useful_for} onChange={set('useful_for')} />
+                <input className="h5-input" value={f.useful_for} onChange={set('useful_for')} />
               </Field>
               <Field label="Series" hint="Modules of one series are shown together, e.g. JEE Physics">
-                <input className="field" value={f.series} onChange={set('series')} maxLength={80} placeholder="JEE Physics" />
+                <input className="h5-input" value={f.series} onChange={set('series')} maxLength={80} placeholder="JEE Physics" />
               </Field>
               <Field label="First module" hint={f.series ? 'Where this book starts in the series: 1, 5…' : 'Set a series first'}>
-                <input className="field" inputMode="numeric" disabled={!f.series.trim()} value={f.module} onChange={(e) => setF({ ...f, module: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                <input className="h5-input" inputMode="numeric" disabled={!f.series.trim()} value={f.module} onChange={(e) => setF({ ...f, module: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
               </Field>
               <Field label="Last module" hint="For a book of several modules, e.g. 4 for modules 1–4. Empty for one module.">
-                <input className="field" inputMode="numeric" disabled={!f.module} value={f.module_to} onChange={(e) => setF({ ...f, module_to: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                <input className="h5-input" inputMode="numeric" disabled={!f.module} value={f.module_to} onChange={(e) => setF({ ...f, module_to: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
               </Field>
               <Field label="Author">
-                <input className="field" value={f.author} onChange={set('author')} />
+                <input className="h5-input" value={f.author} onChange={set('author')} />
               </Field>
               <Field label="Edition">
-                <input className="field" value={f.edition} onChange={set('edition')} placeholder="2026–27" />
+                <input className="h5-input" value={f.edition} onChange={set('edition')} placeholder="2026–27" />
               </Field>
               <Field label="ISBN">
-                <input className="field" value={f.isbn} onChange={set('isbn')} />
+                <input className="h5-input" value={f.isbn} onChange={set('isbn')} />
               </Field>
               <Field label="Pages">
-                <input className="field" inputMode="numeric" value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value.replace(/\D/g, '') })} />
+                <input className="h5-input" inputMode="numeric" value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value.replace(/\D/g, '') })} />
               </Field>
               <Field label="Description" className="sm:col-span-2">
-                <textarea className="field min-h-[96px]" value={f.description} onChange={set('description')} placeholder="Complete Class 12 Physics with solved examples, exercises and chapter-wise JEE and NEET PYQs." />
+                <textarea className="h5-input min-h-[96px]" value={f.description} onChange={set('description')} placeholder="Complete Class 12 Physics with solved examples, exercises and chapter-wise JEE and NEET PYQs." />
               </Field>
             </div>
           </FormCard>
 
-          <FormCard title="Price and stock">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Selling price (₹)">
-                <input className="field" inputMode="decimal" value={f.price} onChange={set('price')} />
-              </Field>
-              <Field label="MRP (₹)" hint="Printed price. Leave empty if same.">
-                <input className="field" inputMode="decimal" value={f.mrp} onChange={set('mrp')} />
-              </Field>
-              <Field label="Stock (copies)">
-                <input className="field" inputMode="numeric" value={f.stock} onChange={(e) => setF({ ...f, stock: e.target.value.replace(/\D/g, '') })} />
-              </Field>
-            </div>
-            <div className="mt-3">
-              <Check label="Show on the store" checked={flags.is_active} onChange={(v) => setFlags({ ...flags, is_active: v })} />
-              <Check label="Feature on the home page" checked={flags.is_featured} onChange={(v) => setFlags({ ...flags, is_featured: v })} />
-            </div>
+          <FormCard title="On the site">
+            <Check label="Show on the store" checked={flags.is_active} onChange={(v) => setFlags({ ...flags, is_active: v })} />
+            <p className="mt-1 text-[13px] text-h5-muted">Books are sold only in sets. Change set prices on the Books page.</p>
           </FormCard>
 
           <FormCard title="Cover">
             <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
               <Field label="Front cover image" hint="JPG, PNG or WebP. After choosing, you crop it to the book card’s shape. Without one, a drawn cover in the colour on the right is used.">
                 <div className="flex gap-2">
-                  <input className="field" placeholder="https://… or /books/covers/…" value={f.cover_url} onChange={(e) => setF({ ...f, cover_url: e.target.value, cover_public_id: '' })} />
+                  <input className="h5-input" placeholder="https://… or /books/covers/…" value={f.cover_url} onChange={(e) => setF({ ...f, cover_url: e.target.value, cover_public_id: '' })} />
                   <input
                     ref={fileRef}
                     type="file"
@@ -255,15 +228,15 @@ export function BookForm({ book }: { book?: ApiBook }) {
                       if (file) pickCover(file);
                     }}
                   />
-                  <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="btn btn-ghost shrink-0">
+                  <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="h5-btn h5-btn-line shrink-0">
                     <Upload className="h-4 w-4" /> {uploading ? 'Uploading…' : 'Upload'}
                   </button>
                 </div>
               </Field>
               <Field label="Cover colour">
                 <div className="flex gap-2">
-                  <input type="color" className="h-[42px] w-12 shrink-0 cursor-pointer rounded-lg border border-line" value={f.cover_color} onChange={set('cover_color')} aria-label="Pick cover colour" />
-                  <input className="field font-mono" value={f.cover_color} onChange={set('cover_color')} maxLength={7} />
+                  <input type="color" className="h-[42px] w-12 shrink-0 cursor-pointer rounded-lg border border-h5-edge" value={f.cover_color} onChange={set('cover_color')} aria-label="Pick cover colour" />
+                  <input className="h5-input font-mono" value={f.cover_color} onChange={set('cover_color')} maxLength={7} />
                 </div>
               </Field>
             </div>
@@ -271,21 +244,16 @@ export function BookForm({ book }: { book?: ApiBook }) {
         </div>
 
         <aside className="lg:sticky lg:top-6 lg:self-start">
-          <section className="pa-card p-4">
-            <h2 className="mb-3 font-display text-[15px] font-semibold">Preview on the store</h2>
+          <section className="h5-box p-4">
+            <h2 className="mb-3 font-head text-[16px] font-semibold">Preview on the store</h2>
             <CoverTile>
               <BookCover book={preview} />
             </CoverTile>
-            <p className="mt-3 text-[11px] font-semibold text-teal">
+            <p className="mt-3 text-[12px] font-semibold text-h5-green">
               {bookCategoryLabel(f.category)} · {f.subject}
             </p>
-            <p className="font-display text-[16px] font-semibold">{preview.title}</p>
-            <p className="mt-1 flex items-center gap-2">
-              <span className="font-display font-semibold">{inr(preview.price)}</span>
-              {preview.mrp && <span className="text-[13px] text-slate line-through">{inr(preview.mrp)}</span>}
-            </p>
-            <p className={`mt-1 text-[12px] font-semibold ${Number(f.stock) > 0 ? 'text-ok' : 'text-live'}`}>{Number(f.stock) > 0 ? 'In stock' : 'Out of stock'}</p>
-            {!flags.is_active && <p className="mt-1 text-[12px] text-slate">Hidden from the store</p>}
+            <p className="font-head text-[17px] font-semibold">{preview.title}</p>
+            {!flags.is_active && <p className="mt-1 text-[13px] text-h5-muted">Hidden from the store</p>}
           </section>
         </aside>
       </AdminBody>

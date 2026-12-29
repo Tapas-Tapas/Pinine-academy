@@ -63,13 +63,13 @@ export default function AdminExamsPage() {
   return (
     <>
       <AdminHeader title="Examinations" sub="Build papers as drafts, then schedule live tests or open practice papers.">
-        <Link href="/admin/examinations/create" className="btn btn-teal">
+        <Link href="/admin/examinations/create" className="h5-btn h5-btn-green">
           Create exam
         </Link>
       </AdminHeader>
       <AdminBody>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="seg max-w-full self-start overflow-x-auto">
+          <div className="h5-tabs max-w-full self-start overflow-x-auto">
             {TABS.map((t) => (
               <button key={t} data-active={tab === t} onClick={() => setTab(t)} className="whitespace-nowrap">
                 {t}
@@ -78,12 +78,12 @@ export default function AdminExamsPage() {
           </div>
           <label className="relative">
             <span className="sr-only">Search exams</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-            <input className="field w-full pl-9 lg:w-64" placeholder="Search exams" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-h5-muted" />
+            <input className="h5-input w-full pl-9 lg:w-64" placeholder="Search exams" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
         {error && (
-          <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">
+          <p className="rounded-lg bg-h5-red-soft px-3 py-2 text-[15px] text-h5-red">
             {errorMessage(error, 'Could not load exams.')}{' '}
             <button className="font-semibold underline" onClick={reload}>
               Try again
@@ -102,7 +102,7 @@ export default function AdminExamsPage() {
               return (
                 <tr key={e.id}>
                   <Td className="font-semibold">
-                    <Link href={`/admin/examinations/${e.id}`} className="hover:text-teal">
+                    <Link href={`/admin/examinations/${e.id}`} className="hover:text-h5-blue font-bold">
                       {e.title}
                     </Link>
                   </Td>
@@ -113,21 +113,21 @@ export default function AdminExamsPage() {
                   <Td>
                     <ExamStatusPill exam={e} />
                   </Td>
-                  <Td className="whitespace-nowrap text-right text-[13px] font-semibold">
+                  <Td className="whitespace-nowrap text-right text-[14px] font-semibold">
                     {draft && (
-                      <button disabled={busy === e.id} onClick={() => schedule(e)} className="mr-3 text-ink hover:text-teal disabled:opacity-50">
+                      <button disabled={busy === e.id} onClick={() => schedule(e)} className="mr-3 text-h5-text hover:text-h5-blue disabled:opacity-50 font-bold">
                         {e.category === 'live' ? 'Schedule' : 'Open to students'}
                       </button>
                     )}
-                    <Link href={`/admin/examinations/${e.id}/edit`} className="mr-3 text-teal">
+                    <Link href={`/admin/examinations/${e.id}/edit`} className="mr-3 text-h5-blue font-bold">
                       {draft ? 'Edit' : 'Questions'}
                     </Link>
                     {draft ? (
-                      <button onClick={() => setDeleting(e)} className="text-live">
+                      <button onClick={() => setDeleting(e)} className="text-h5-red">
                         Delete
                       </button>
                     ) : (
-                      <Link href={`/admin/examinations/${e.id}`} className="text-ink hover:text-teal">
+                      <Link href={`/admin/examinations/${e.id}`} className="text-h5-text hover:text-h5-blue font-bold">
                         Manage
                       </Link>
                     )}
@@ -137,7 +137,7 @@ export default function AdminExamsPage() {
             })}
             {!list.length && (
               <tr>
-                <Td className="py-10 text-center text-slate">
+                <Td className="py-10 text-center text-h5-muted">
                   <span className="block">{items.length ? 'No exams match this filter.' : 'No exams yet. Create one to start adding questions.'}</span>
                 </Td>
               </tr>
@@ -151,7 +151,7 @@ export default function AdminExamsPage() {
         title="Delete this draft?"
         body={
           <>
-            <b className="text-ink">{deleting?.title}</b> and its questions will be deleted. Only drafts can be deleted.
+            <b className="text-h5-text">{deleting?.title}</b> and its questions will be deleted. Only drafts can be deleted.
           </>
         }
         confirmLabel="Delete exam"

@@ -241,15 +241,3 @@ class AttemptReviewView(APIView):
                 "solution": k.solution if k else "",
             })
         return Response(items)
-
-
-class ExamScheduleView(APIView):
-    """Public list of upcoming live exams (home page, notice board)."""
-
-    permission_classes = [AllowAny]
-
-    def get(self, request):
-        qs = annotated_exams().filter(
-            category=Exam.Category.LIVE, status__in=[E.SCHEDULED, E.LIVE], closes_at__gt=timezone.now()
-        ).order_by("opens_at")[:20]
-        return Response(ExamListSerializer(qs, many=True).data)

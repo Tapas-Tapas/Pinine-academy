@@ -86,7 +86,7 @@ class AdminExamTests(TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_audit_log_written(self):
-        self.c.post("/api/v1/admin/books", {"title": "T", "slug": "t", "category": "jee", "price": "10", "mrp": "20"}, format="json")
+        self.c.post("/api/v1/admin/books", {"title": "T", "slug": "t", "category": "jee"}, format="json")
         self.assertEqual(self.c.get("/api/v1/admin/audit-log").data[0]["action"], "book.create")
 
 
@@ -169,17 +169,19 @@ class SmokeTests(TestCase):
         exam.registrations.create(user=student, reg_code="R9", name_on_result="s")
         book = make_book()
         sc = client_for(student)
-        sc.post("/api/v1/orders", {"idempotency_key": "smoke-key-1", "items": [{"book_id": book.pk, "quantity": 1}],
+        from .helpers import book_set
+
+        sc.post("/api/v1/orders", {"idempotency_key": "smoke-key-1", "items": [{"set_id": book_set().pk, "quantity": 1}],
                                    "name": "S", "whatsapp": "9876543210", "address": "A", "pin_code": "751001",
                                    "city": "C"}, format="json")
         self.assertEqual(Order.objects.count(), 1)
         for url in ["dashboard", "students", "exams", f"exams/{exam.pk}", f"exams/{exam.pk}/results",
-                    f"exams/{exam.pk}/monitor", f"questions?exam={exam.pk}", "notices", "books", "chapters", "orders",
+                    f"exams/{exam.pk}/monitor", f"questions?exam={exam.pk}", "notices", "books", "book-sets", "orders",
                     "contact-messages", "audit-log", "email-health"]:
             self.assertEqual(admin.get(f"/api/v1/admin/{url}").status_code, 200, url)
         csv = admin.get(f"/api/v1/admin/exams/{exam.pk}/results?export=csv")
         self.assertEqual(csv["Content-Type"], "text/csv")
-        for url in ["books", "notices", "exams?tab=live", "exams?tab=pyq", "exam-schedule", f"books/{book.slug}/chapters"]:
+        for url in ["books", "book-sets", "notices", "exams?tab=live", "exams?tab=pyq", f"books/{book.slug}/chapters"]:
             self.assertEqual(APIClient().get(f"/api/v1/{url}").status_code, 200, url)
         for url in ["me", "me/attempts", "me/registrations", "notifications", "orders"]:
             self.assertEqual(sc.get(f"/api/v1/{url}").status_code, 200, url)

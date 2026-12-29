@@ -1,4 +1,3 @@
-from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
@@ -49,19 +48,18 @@ class LoadBooksTests(TestCase):
         jee = Book.objects.get(slug="jee-physics-class-12-modules-5-8")
         self.assertEqual((jee.series, jee.module, jee.module_to, jee.class_level), ("JEE Physics", 5, 8, "Class 12"))
         self.assertEqual(jee.cover_url, "/books/covers/jee-physics-class-12-modules-5-8.webp")
-        self.assertEqual(jee.price, Decimal("1596"))  # 4 modules at the per-module starting price
 
         self.assertIn(f"updated 0, unchanged {total}, hidden 0", run())
 
     def test_single_module_books_are_hidden_when_their_set_arrives(self):
         old = Book.objects.create(title="JEE Physics Module 5", slug="jee-physics-module-5", series="JEE Physics", module=5,
-                                  category="jee", price=399, mrp=449, stock=3,
+                                  category="jee",
                                   cover_url="/books/covers/jee-physics-module-5.webp")
         mental = Book.objects.create(title="Class 9 Mental Ability", slug="class-9-mental-ability-module-5",
-                                     series="Class 9 Foundation", module=5, category="class_9_10", price=299, mrp=349)
+                                     series="Class 9 Foundation", module=5, category="class_9_10")
         self.assertIn("hidden 1 replaced", run())
         old.refresh_from_db()
-        self.assertEqual((old.is_active, old.series, old.module, old.cover_url, old.stock), (False, "", None, "", 3))
+        self.assertEqual((old.is_active, old.series, old.module, old.cover_url), (False, "", None, ""))
         mental.refresh_from_db()  # kept, moved to its own series so Biology can have modules 5–6
         self.assertEqual((mental.is_active, mental.series, mental.module), (True, "Class 9 Mental Ability", 1))
         self.assertTrue(Book.objects.filter(series="Class 9 Foundation", module=5, module_to=6).exists())
@@ -69,14 +67,14 @@ class LoadBooksTests(TestCase):
     def test_admin_edits_survive_a_reload(self):
         run()
         b = Book.objects.get(slug="neet-biology-class-11-modules-1-5")
-        b.price, b.mrp, b.stock, b.is_active = Decimal("450"), Decimal("500"), 7, False
+        b.is_active = False
         b.cover_url = "https://res.cloudinary.com/demo/image/upload/new.jpg"
         b.title = "Old title"
         b.save()
 
         run()
         b.refresh_from_db()
-        self.assertEqual((b.price, b.mrp, b.stock, b.is_active), (Decimal("450"), Decimal("500"), 7, False))
+        self.assertFalse(b.is_active)
         self.assertEqual(b.cover_url, "https://res.cloudinary.com/demo/image/upload/new.jpg")
         self.assertEqual(b.title, "NEET Biology for Class 11")
 

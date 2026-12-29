@@ -19,7 +19,7 @@ export default function EditBookPage() {
       .catch(() => setError(true));
   }, [id]);
 
-  if (error) return <p className="px-8 py-16 text-center text-slate">Couldn&apos;t load this book.</p>;
+  if (error) return <p className="px-8 py-16 text-center text-h5-muted">Couldn&apos;t load this book.</p>;
   if (!book) return <div className="grid place-items-center py-24"><Spinner /></div>;
   return <BookForm book={book} />;
 }

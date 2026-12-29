@@ -5,13 +5,11 @@
 
 Safe to run again: books are matched by slug. For a book that already exists it updates the title,
 series, modules and other descriptions, and fills in the cover only if the book has none. It never
-changes price, MRP, stock, featured or hidden status, so edits made in Admin → Books are kept.
+changes hidden status, so a book hidden in Admin → Books stays hidden.
 
 Books listed in catalogue.retired() (replaced by a set) are hidden and taken out of their series.
 They are not deleted, so past orders still show them.
 """
-from decimal import Decimal
-
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
@@ -27,9 +25,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Show what would change without saving")
-        parser.add_argument("--stock", type=int, default=100, help="Stock for newly added books (default 100)")
 
-    def handle(self, *args, dry_run=False, stock=100, **opts):
+    def handle(self, *args, dry_run=False, **opts):
         created = updated = unchanged = hidden = 0
         rows = catalogue()
         with transaction.atomic():
@@ -68,7 +65,6 @@ class Command(BaseCommand):
                 self.stdout.write(f"  + {row['title']}")
                 Book.objects.create(
                     **{k: row[k] for k in DESCRIPTIVE}, slug=row["slug"], cover_url=row["cover_url"],
-                    price=Decimal(row["price"]), mrp=Decimal(row["mrp"]), stock=stock,
                 )
             if dry_run:
                 transaction.set_rollback(True)

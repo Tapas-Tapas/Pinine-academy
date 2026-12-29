@@ -14,8 +14,8 @@ export function NeedsAccess({ className, size = 'md' }: { className?: string; si
   return (
     <span
       className={cn(
-        'inline-flex cursor-not-allowed select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-paper font-semibold text-slate',
-        size === 'sm' ? 'h-8 px-3 text-[13px]' : size === 'lg' ? 'h-12 px-5 text-[15px]' : 'h-10 px-4 text-[14px]',
+        'inline-flex cursor-not-allowed select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-h5-edge bg-h5-soft font-semibold text-h5-muted',
+        size === 'sm' ? 'h-8 px-3 text-[14px]' : size === 'lg' ? 'h-12 px-5 text-[16px]' : 'h-10 px-4 text-[15px]',
         className
       )}
     >
@@ -37,9 +37,9 @@ export function ExamAccessPanel() {
           const until = accessUntil(user, k);
           const on = hasAccess(user, k);
           return (
-            <li key={k} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3.5 py-3">
-              <span className="text-[14px] font-semibold">{ACCESS_LABEL[k]}</span>
-              <span className={cn('tag whitespace-nowrap', on ? 'bg-teal-soft text-teal' : 'bg-paper-2 text-slate')}>
+            <li key={k} className="flex items-center justify-between gap-3 rounded-xl bg-h5-soft px-3.5 py-3">
+              <span className="text-[15px] font-semibold">{ACCESS_LABEL[k]}</span>
+              <span className={cn('h5-k whitespace-nowrap', on ? 'bg-h5-green-soft text-h5-green' : 'bg-h5-ice text-h5-muted')}>
                 {on ? `Until ${fmtAccessDate(until!)}` : until && until < todayIST() ? `Ended ${fmtAccessDate(until)}` : NEEDS_ACCESS}
               </span>
             </li>
@@ -56,11 +56,11 @@ export function LockedTestNote({ kind }: { kind: AccessKind }) {
   const what = ACCESS_PHRASE[kind];
   const until = accessUntil(user, kind);
   return (
-    <div className="mt-6 flex gap-3 rounded-xl border border-line bg-paper p-4 text-[14px]">
-      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate" aria-hidden />
+    <div className="mt-6 flex gap-3 rounded-xl border border-h5-edge bg-h5-soft p-4 text-[15px]">
+      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-h5-muted" aria-hidden />
       <p>
         <span className="font-semibold">{until ? `Your access to ${what} ended on ${fmtAccessDate(until)}.` : `Your account needs access to take ${what}.`}</span>{' '}
-        <span className="text-slate">You can still read about this test.</span>
+        <span className="text-h5-muted">You can still read about this test.</span>
       </p>
     </div>
   );

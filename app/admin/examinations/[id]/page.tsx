@@ -29,12 +29,12 @@ interface ExamStudent {
 }
 
 const STANDING: Record<ExamStudent['status'], { label: string; cls: string }> = {
-  not_started: { label: 'Did not start', cls: 'bg-paper-2 text-slate' },
-  in_progress: { label: 'Writing now', cls: 'bg-teal-soft text-teal' },
-  time_over: { label: 'Time over, not submitted', cls: 'bg-mustard-soft text-mustard-dark' },
-  submitted: { label: 'Submitted', cls: 'bg-teal-soft text-teal' },
-  auto_submitted: { label: 'Auto-submitted', cls: 'bg-mustard-soft text-mustard-dark' },
-  graded: { label: 'Done', cls: 'bg-teal-soft text-teal' },
+  not_started: { label: 'Did not start', cls: 'bg-h5-ice text-h5-muted' },
+  in_progress: { label: 'Writing now', cls: 'bg-h5-green-soft text-h5-green' },
+  time_over: { label: 'Time over, not submitted', cls: 'bg-h5-yellow-soft text-h5-yellow-ink' },
+  submitted: { label: 'Submitted', cls: 'bg-h5-green-soft text-h5-green' },
+  auto_submitted: { label: 'Auto-submitted', cls: 'bg-h5-yellow-soft text-h5-yellow-ink' },
+  graded: { label: 'Done', cls: 'bg-h5-green-soft text-h5-green' },
 };
 
 /** Let one student sit this exam again (network failure, absence, other trouble). Their old attempt is removed. */
@@ -78,9 +78,9 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
   const shown = (rows || []).filter((r) => !q || `${r.name} ${r.email} ${r.reg_code}`.toLowerCase().includes(q));
 
   return (
-    <section className="pa-card p-5">
-      <h2 className="font-display text-[17px] font-semibold">Reset for one student</h2>
-      <p className="mt-1 max-w-[65ch] text-sm text-slate">
+    <section className="h5-box p-5">
+      <h2 className="font-head text-[18px] font-semibold">Reset for one student</h2>
+      <p className="mt-1 max-w-[65ch] text-[15px] text-h5-muted">
         For a network failure, an absence or another problem. Only the student you pick is reset: their attempt and score are removed and this test opens for them once more,
         even if their exam access is off. No other test opens for them.
         {live && ' After the window has closed, they get a personal window with the full time.'}
@@ -88,8 +88,8 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
 
       {(!live || closed) && (
         <label className="mt-4 block max-w-[220px]">
-          <span className="field-label">After a reset, can start within</span>
-          <select className="field" value={hours} onChange={(e) => setHours(e.target.value)}>
+          <span className="h5-label">After a reset, can start within</span>
+          <select className="h5-input" value={hours} onChange={(e) => setHours(e.target.value)}>
             {['2', '6', '24', '48', '72'].map((h) => (
               <option key={h} value={h}>
                 {h} hours
@@ -108,68 +108,68 @@ function ResetStudent({ examId, live, closed }: { examId: number; live: boolean;
           {rows.length > 8 && (
             <label className="mt-4 block max-w-sm">
               <span className="sr-only">Find a student</span>
-              <input className="field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find by name, email or registration ID" />
+              <input className="h5-input" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find by name, email or registration ID" />
             </label>
           )}
-          <ul className="mt-4 max-h-[420px] divide-y divide-line overflow-y-auto rounded-xl border border-line">
+          <ul className="mt-4 max-h-[420px] divide-y divide-h5-edge overflow-y-auto rounded-xl border border-h5-edge">
             {shown.map((r) => {
               const st = STANDING[r.status];
               return (
                 <li key={r.student_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.name || r.email}</span>
-                    <span className="block truncate text-[12px] text-slate">
+                    <span className="block truncate text-[13px] text-h5-muted">
                       {r.email}
                       {r.reg_code && ` · ${r.reg_code}`}
                     </span>
                   </span>
-                  <span className="text-right text-[12px]">
-                    <span className={cn('tag', st.cls)}>{st.label}</span>
-                    <span className="mt-1 block text-slate">
+                  <span className="text-right text-[13px]">
+                    <span className={cn('h5-k', st.cls)}>{st.label}</span>
+                    <span className="mt-1 block text-h5-muted">
                       {r.score != null && `${r.score} / ${r.max_score}`}
                       {!!r.warnings && ` · ${r.warnings} warning${r.warnings === 1 ? '' : 's'}`}
                       {r.pass_until && `Reset: can start until ${fmtDay(new Date(r.pass_until))}, ${fmtTime(new Date(r.pass_until))}`}
                     </span>
                   </span>
-                  <button onClick={() => setTarget(r.email)} className="btn btn-ghost btn-sm min-h-[44px]" aria-label={`Reset this test for ${r.name || r.email}`}>
+                  <button onClick={() => setTarget(r.email)} className="h5-btn h5-btn-line h5-btn-sm min-h-[44px]" aria-label={`Reset this test for ${r.name || r.email}`}>
                     Reset
                   </button>
                 </li>
               );
             })}
-            {!shown.length && <li className="px-4 py-6 text-center text-sm text-slate">No student matches.</li>}
+            {!shown.length && <li className="px-4 py-6 text-center text-[15px] text-h5-muted">No student matches.</li>}
           </ul>
         </>
       ) : (
-        <p className="mt-4 text-sm text-slate">No student has {live ? 'registered for or ' : ''}started this test yet.</p>
+        <p className="mt-4 text-[15px] text-h5-muted">No student has {live ? 'registered for or ' : ''}started this test yet.</p>
       )}
 
       <form
-        className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4"
+        className="mt-5 flex flex-wrap items-end gap-3 border-t border-h5-edge pt-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) setTarget(email.trim());
         }}
       >
         <label className="block min-w-[240px] flex-1">
-          <span className="field-label">Student not in the list? Reset by email</span>
-          <input className="field" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" />
+          <span className="h5-label">Student not in the list? Reset by email</span>
+          <input className="h5-input" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" />
         </label>
-        <button className="btn btn-ink" disabled={!valid}>
+        <button className="h5-btn" disabled={!valid}>
           Reset
         </button>
       </form>
 
       <Modal open={!!target} onOpenChange={(v) => !v && setTarget(null)} title="Reset this test for one student?">
-        <p className="text-sm text-slate">
-          <b className="text-ink">{target}</b> loses their current attempt, answers and score for this test, and can take this test again (only this one). Other students are not affected. This
+        <p className="text-[15px] text-h5-muted">
+          <b className="text-h5-text">{target}</b> loses their current attempt, answers and score for this test, and can take this test again (only this one). Other students are not affected. This
           can&apos;t be undone; it is recorded in the activity log.
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <button onClick={() => setTarget(null)} className="btn btn-ghost btn-lg">
+          <button onClick={() => setTarget(null)} className="h5-btn h5-btn-line h5-btn-lg">
             Cancel
           </button>
-          <button onClick={reset} disabled={busy} className="btn btn-ink btn-lg">
+          <button onClick={reset} disabled={busy} className="h5-btn h5-btn-lg">
             {busy ? 'Resetting…' : 'Reset test'}
           </button>
         </div>
@@ -220,7 +220,7 @@ export default function AdminExamDetail() {
     return () => clearInterval(t);
   }, [exam, id, status, live]);
 
-  if (error) return <p className="px-8 py-16 text-center text-slate">Couldn&apos;t load this exam. It may have been deleted.</p>;
+  if (error) return <p className="px-8 py-16 text-center text-h5-muted">Couldn&apos;t load this exam. It may have been deleted.</p>;
   if (!exam) return <div className="grid place-items-center py-24"><Spinner /></div>;
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -264,21 +264,21 @@ export default function AdminExamDetail() {
     <>
       <AdminHeader title={exam.title} back={{ href: '/admin/examinations', label: 'Examinations' }} sub={<ExamStatusPill exam={{ status, category: exam.category }} />}>
         {exam.status === 'draft' && (
-          <button onClick={schedule} disabled={!!busy} className="btn btn-ghost">
+          <button onClick={schedule} disabled={!!busy} className="h5-btn h5-btn-line">
             {busy === 'schedule' ? 'Scheduling…' : live ? 'Schedule exam' : 'Open to students'}
           </button>
         )}
         {live && status === 'closed' && (
-          <button onClick={publish} disabled={!!busy} className="btn btn-ghost">
+          <button onClick={publish} disabled={!!busy} className="h5-btn h5-btn-line">
             {busy === 'publish' ? 'Publishing…' : 'Publish results'}
           </button>
         )}
         {(status === 'closed' || status === 'published' || !live) && exam.status !== 'draft' && (
-          <Link href={`/admin/results?exam=${exam.id}`} className="btn btn-ghost">
+          <Link href={`/admin/results?exam=${exam.id}`} className="h5-btn h5-btn-line">
             Results
           </Link>
         )}
-        <Link href={`/admin/examinations/${exam.id}/edit`} className="btn btn-teal">
+        <Link href={`/admin/examinations/${exam.id}/edit`} className="h5-btn h5-btn-green">
           {exam.status === 'draft' ? 'Edit exam and questions' : 'Edit details'}
         </Link>
       </AdminHeader>
@@ -290,28 +290,28 @@ export default function AdminExamDetail() {
             ['Duration', fmtDuration(exam.duration_minutes)],
             ['Questions', `${qs.length} · ${marks} marks`],
           ].map(([k, v]) => (
-            <div key={k} className="pa-card p-4">
-              <dt className="text-[12px] text-slate">{k}</dt>
+            <div key={k} className="h5-box p-4">
+              <dt className="text-[13px] text-h5-muted">{k}</dt>
               <dd className="font-semibold">{v}</dd>
             </div>
           ))}
         </dl>
 
         {mon && (
-          <section className="pa-card p-5">
+          <section className="h5-box p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-[17px] font-semibold">{live && status === 'live' ? 'Live now' : 'Attempts'}</h2>
+              <h2 className="font-head text-[18px] font-semibold">{live && status === 'live' ? 'Live now' : 'Attempts'}</h2>
               {live && (status === 'live' || status === 'scheduled') && (
-                <div className="flex items-center gap-2 text-[13px]">
+                <div className="flex items-center gap-2 text-[14px]">
                   <label htmlFor="ext">Extend window by</label>
-                  <select id="ext" className="field h-9 w-24 py-0" value={extend} onChange={(e) => setExtend(e.target.value)}>
+                  <select id="ext" className="h5-input h-9 w-24 py-0" value={extend} onChange={(e) => setExtend(e.target.value)}>
                     {['5', '10', '15', '30', '60'].map((m) => (
                       <option key={m} value={m}>
                         {m} min
                       </option>
                     ))}
                   </select>
-                  <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={extendWindow}>
+                  <button className="h5-btn h5-btn-line h5-btn-sm" disabled={!!busy} onClick={extendWindow}>
                     {busy === 'extend' ? 'Extending…' : 'Extend'}
                   </button>
                 </div>
@@ -324,40 +324,40 @@ export default function AdminExamDetail() {
                 ['Submitted, checking', mon.submitted],
                 ['Graded', mon.graded],
               ].map(([k, v]) => (
-                <div key={k as string} className="rounded-lg bg-paper p-3">
-                  <dt className="text-[12px] text-slate">{k}</dt>
-                  <dd className="num font-display text-[22px] font-semibold">{v}</dd>
+                <div key={k as string} className="rounded-lg bg-h5-soft p-3">
+                  <dt className="text-[13px] text-h5-muted">{k}</dt>
+                  <dd className="num font-head text-[22px] font-semibold">{v}</dd>
                 </div>
               ))}
             </dl>
-            {live && status === 'live' && <p className="mt-2 text-[12px] text-slate">Updates every 10 seconds.</p>}
+            {live && status === 'live' && <p className="mt-2 text-[13px] text-h5-muted">Updates every 10 seconds.</p>}
           </section>
         )}
 
         {exam.status !== 'draft' && !(live && status === 'published') && <ResetStudent examId={exam.id} live={live} closed={status === 'closed'} />}
 
-        <section className="pa-card p-5">
-          <h2 className="font-display text-[17px] font-semibold">Instructions</h2>
-          <div className="mt-2 max-w-[70ch] text-sm leading-relaxed text-slate">{exam.instructions ? <MathText>{exam.instructions}</MathText> : 'No instructions added.'}</div>
+        <section className="h5-box p-5">
+          <h2 className="font-head text-[18px] font-semibold">Instructions</h2>
+          <div className="mt-2 max-w-[70ch] text-[15px] leading-relaxed text-h5-muted">{exam.instructions ? <MathText>{exam.instructions}</MathText> : 'No instructions added.'}</div>
         </section>
 
-        <section className="pa-card p-5">
+        <section className="h5-box p-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-[17px] font-semibold">Questions ({qs.length})</h2>
-            <Link href={`/admin/examinations/${exam.id}/edit#questions`} className="text-[13px] font-semibold text-teal">
+            <h2 className="font-head text-[18px] font-semibold">Questions ({qs.length})</h2>
+            <Link href={`/admin/examinations/${exam.id}/edit#questions`} className="text-[14px] font-bold text-h5-blue">
               {exam.status === 'draft' ? 'Add or edit' : 'Open editor'}
             </Link>
           </div>
           {qs.length ? (
-            <ol className="mt-3 divide-y divide-line text-sm">
+            <ol className="mt-3 divide-y divide-h5-edge text-[15px]">
               {qs.map((q) => (
                 <li key={q.id} className="py-3">
-                  <p className="text-[12px] font-semibold text-slate">
+                  <p className="text-[13px] font-semibold text-h5-muted">
                     Q{q.number} · {q.subject}
                     {q.topic && ` · ${q.topic}`} · +{q.marks}/−{q.negative_marks}
                   </p>
                   <MathText className="mt-0.5">{q.text}</MathText>
-                  <p className="mt-1 text-[12px] text-ok">
+                  <p className="mt-1 text-[13px] text-h5-green">
                     Answer:{' '}
                     {q.qtype === 'mcq'
                       ? `${(q.correct_option || '').toUpperCase()} – ${q.options.find((o) => o.id === q.correct_option)?.text || ''}`
@@ -367,11 +367,11 @@ export default function AdminExamDetail() {
               ))}
             </ol>
           ) : (
-            <p className="mt-2 text-sm text-slate">No questions yet. A paper needs at least one question with an answer before it can be scheduled.</p>
+            <p className="mt-2 text-[15px] text-h5-muted">No questions yet. A paper needs at least one question with an answer before it can be scheduled.</p>
           )}
         </section>
         {exam.status === 'draft' && (
-          <button onClick={() => setDel(true)} className="text-sm font-semibold text-live">
+          <button onClick={() => setDel(true)} className="text-[15px] font-semibold text-h5-red">
             Delete this draft
           </button>
         )}
@@ -380,7 +380,7 @@ export default function AdminExamDetail() {
         open={del}
         onOpenChange={setDel}
         title="Delete this draft?"
-        body={<><b className="text-ink">{exam.title}</b> and its questions will be deleted.</>}
+        body={<><b className="text-h5-text">{exam.title}</b> and its questions will be deleted.</>}
         confirmLabel="Delete exam"
         onConfirm={async () => {
           try {

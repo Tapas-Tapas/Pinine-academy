@@ -53,16 +53,16 @@ function SendingFrom() {
         ? 'Test mode: emails are printed in the backend terminal and not delivered. Set the EMAIL_* settings in backend/.env to send them.'
         : 'Email is not set up. Add the EMAIL_* settings to backend/.env.';
   return (
-    <section className="pa-card flex flex-wrap items-center gap-4 p-4">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-soft text-teal">
+    <section className="h5-box flex flex-wrap items-center gap-4 p-4">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-h5-green-soft text-h5-green">
         <Mail className="h-5 w-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] text-slate">Emails are sent from</p>
+        <p className="text-[14px] text-h5-muted">Emails are sent from</p>
         <p className="break-all font-semibold">{setup.from}</p>
-        <p className={setup.sending === 'smtp' ? 'mt-0.5 text-[12px] text-slate' : 'mt-0.5 text-[12px] font-semibold text-mustard-dark'}>{note}</p>
+        <p className={setup.sending === 'smtp' ? 'mt-0.5 text-[13px] text-h5-muted' : 'mt-0.5 text-[13px] font-semibold text-h5-yellow-ink'}>{note}</p>
       </div>
-      <button onClick={test} disabled={busy || setup.sending === 'not_set'} className="btn btn-ghost shrink-0">
+      <button onClick={test} disabled={busy || setup.sending === 'not_set'} className="h5-btn h5-btn-line shrink-0">
         {busy ? 'Sending…' : 'Send me a test email'}
       </button>
     </section>
@@ -78,8 +78,6 @@ const TYPES: [string, string][] = [
   ['order', 'Orders'],
   ['user', 'Students'],
   ['attempt', 'Test attempts'],
-  ['toppersweek', 'Weekly toppers'],
-  ['homestat', 'Home page numbers'],
 ];
 
 export default function EmailActivityPage() {
@@ -111,23 +109,23 @@ export default function EmailActivityPage() {
   return (
     <>
       <AdminHeader title="Email & activity" sub="Whether notification emails are going out, and every change made in the admin.">
-        <Link href="/admin/notices/create" className="btn btn-teal">
+        <Link href="/admin/notices/create" className="h5-btn h5-btn-green">
           Send a notice
         </Link>
       </AdminHeader>
       <AdminBody>
-        {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load everything. Check that the backend is running.</p>}
+        {error && <p className="rounded-lg bg-h5-red-soft px-3 py-2 text-[15px] text-h5-red">Could not load everything. Check that the backend is running.</p>}
         <SendingFrom />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Emails sent" value={health ? n('sent') : '—'} />
-          <StatTile label="Waiting to send" value={health ? n('pending') : '—'} sub={n('pending') ? 'Sent by the background job' : undefined} subTone="slate" />
-          <StatTile label="Failed" value={health ? n('failed') : '—'} sub={n('failed') ? 'Check the email settings on the server' : undefined} subTone="mustard" />
-          <StatTile label="In-app only" value={health ? n('skip') : '—'} subTone="slate" />
+          <StatTile tone="teal" label="Emails sent" value={health ? n('sent') : '—'} />
+          <StatTile tone="mustard" label="Waiting to send" value={health ? n('pending') : '—'} sub={n('pending') ? 'Sent by the background job' : undefined} subTone="slate" />
+          <StatTile tone="rose" label="Failed" value={health ? n('failed') : '—'} sub={n('failed') ? 'Check the email settings on the server' : undefined} subTone="mustard" />
+          <StatTile tone="plain" label="In-app only" value={health ? n('skip') : '—'} subTone="slate" />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-[17px] font-semibold">Admin activity</h2>
-          <select className="field w-44" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by kind">
+          <h2 className="font-head text-[18px] font-semibold">Admin activity</h2>
+          <select className="h5-input w-44" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by kind">
             {TYPES.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -146,7 +144,7 @@ export default function EmailActivityPage() {
                 <Td>
                   <span className="font-semibold">{activityText(e)}</span>
                   {e.after && Object.keys(e.after).length <= 4 && (
-                    <span className="block max-w-[60ch] truncate text-[12px] text-slate">
+                    <span className="block max-w-[60ch] truncate text-[13px] text-h5-muted">
                       {Object.entries(e.after)
                         .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
                         .join(' · ')}
@@ -159,7 +157,7 @@ export default function EmailActivityPage() {
             ))}
             {!log.length && (
               <tr>
-                <Td className="py-8 text-center text-slate">No changes recorded yet.</Td>
+                <Td className="py-8 text-center text-h5-muted">No changes recorded yet.</Td>
               </tr>
             )}
           </Table>

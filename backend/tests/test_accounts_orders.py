@@ -5,10 +5,9 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from books.models import Book
 from orders.models import Order
 
-from .helpers import client_for, make_book, make_user
+from .helpers import book_set, client_for, make_book, make_book_order, make_user
 
 
 def last_code():
@@ -126,56 +125,91 @@ class OrderTests(TestCase):
     def setUp(self):
         self.student = make_user()
         self.c = client_for(self.student)
-        self.b1 = make_book("Mastering Physics", 599, 699, stock=5)
-        self.b2 = make_book("Organic Chemistry", 649, 749, stock=1)
+        self.b1 = make_book("Mastering Physics")
+        self.jee12 = book_set("jee", 12)
+        self.neet11 = book_set("neet", 11)
 
     def order(self, items, key="key-00000001", c=None, **extra):
         return (c or self.c).post("/api/v1/orders", {"idempotency_key": key, "items": items, **DETAILS, **extra}, format="json")
 
     @override_settings(OWNER_WHATSAPP_NUMBER="910000000000")
     def test_server_prices_and_free_delivery(self):
-        r = self.order([{"book_id": self.b1.pk, "quantity": 1}, {"book_id": self.b2.pk, "quantity": 1}],
+        r = self.order([{"set_id": self.jee12.pk, "quantity": 1}, {"set_id": self.neet11.pk, "quantity": 1}],
                        total="1", discount="9999", price="1")
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.data["total"], "1248.00")
+        self.assertEqual(r.data["total"], "10500.00")
         self.assertEqual(r.data["shipping_fee"], "0.00")
         self.assertIn("wa.me/910000000000", r.data["whatsapp_url"])
         self.assertEqual(r.data["status"], "pending")
+        self.assertEqual(sorted(i["book_set_id"] for i in r.data["items"]), sorted([self.jee12.pk, self.neet11.pk]))
+        # Fewer than 10 sets: the whole amount is paid in advance.
+        self.assertFalse(r.data["is_bulk"])
+        self.assertEqual(r.data["advance_due"], "10500.00")
+        self.assertIn("(100%)", r.data["whatsapp_message"])
 
-    def test_shipping_below_threshold(self):
-        cheap = make_book("Small Book", 200, 250, stock=3)
-        r = self.order([{"book_id": cheap.pk, "quantity": 1}])
-        self.assertEqual(r.data["total"], "249.00")
+    def test_bulk_order_pays_75_percent_in_advance(self):
+        r = self.order([{"set_id": self.jee12.pk, "quantity": 7}, {"set_id": self.neet11.pk, "quantity": 3}])
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["total"], "51500.00")
+        self.assertTrue(r.data["is_bulk"])
+        self.assertEqual(r.data["advance_due"], "38625")
+        self.assertIn("₹12,875 on delivery", r.data["whatsapp_message"])
+
+    def test_single_books_are_refused(self):
+        r = self.order([{"book_id": self.b1.pk, "quantity": 1}])
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data["error"]["code"], "sets_only")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_hidden_set_is_refused(self):
+        self.jee12.is_active = False
+        self.jee12.save()
+        r = self.order([{"set_id": self.jee12.pk, "quantity": 1}])
+        self.assertEqual(r.data["error"]["code"], "set_unavailable")
 
     def test_same_key_same_order(self):
-        r1 = self.order([{"book_id": self.b1.pk, "quantity": 1}])
-        r2 = self.order([{"book_id": self.b1.pk, "quantity": 2}])
+        r1 = self.order([{"set_id": self.jee12.pk, "quantity": 1}])
+        r2 = self.order([{"set_id": self.jee12.pk, "quantity": 2}])
         self.assertEqual(r1.data["order_number"], r2.data["order_number"])
         self.assertEqual(Order.objects.count(), 1)
 
-    def test_out_of_stock_rejected(self):
-        r = self.order([{"book_id": self.b2.pk, "quantity": 2}])
-        self.assertEqual(r.data["error"]["code"], "out_of_stock")
+    def test_too_many_sets_rejected(self):
+        r = self.order([{"set_id": self.jee12.pk, "quantity": 501}])
+        self.assertEqual(r.status_code, 400)
 
     def test_unverified_cannot_order(self):
         c = client_for(make_user("u@example.com", verified=False))
-        self.assertEqual(self.order([{"book_id": self.b1.pk, "quantity": 1}], c=c).status_code, 403)
+        self.assertEqual(self.order([{"set_id": self.jee12.pk, "quantity": 1}], c=c).status_code, 403)
 
-    def test_confirm_takes_stock_cancel_returns_it(self):
+    def test_public_set_price_list(self):
+        r = APIClient().get("/api/v1/book-sets")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.data), 6)
+        self.assertEqual({(s["kind"], s["class_level"], s["price"]) for s in r.data if s["class_level"] == 12},
+                         {("jee", 12, "5000.00"), ("neet", 12, "5500.00")})
+
+    def test_set_order_confirms_without_stock(self):
         from orders import services
 
         admin = make_user("admin@example.com", role="admin")
-        num = self.order([{"book_id": self.b1.pk, "quantity": 2}]).data["order_number"]
+        num = self.order([{"set_id": self.jee12.pk, "quantity": 2}]).data["order_number"]
         order = Order.objects.get(order_number=num)
-        services.transition(order.pk, "confirmed", admin)
-        self.assertEqual(Book.objects.get(pk=self.b1.pk).stock, 3)
-        services.transition(order.pk, "confirmed", admin)  # repeated click
-        self.assertEqual(Book.objects.get(pk=self.b1.pk).stock, 3)
-        services.transition(order.pk, "cancelled", admin)
-        self.assertEqual(Book.objects.get(pk=self.b1.pk).stock, 5)
+        self.assertEqual(services.transition(order.pk, "confirmed", admin).status, "confirmed")
+        self.assertEqual(services.transition(order.pk, "cancelled", admin).status, "cancelled")
+
+    def test_older_single_book_order_still_moves(self):
+        """Orders of single books from before sets keep working, and keep the price they were placed at."""
+        from orders import services
+
+        admin = make_user("admin@example.com", role="admin")
+        order = make_book_order(self.student, self.b1, 2)
+        self.assertEqual(services.transition(order.pk, "confirmed", admin).status, "confirmed")
+        self.assertEqual(services.transition(order.pk, "confirmed", admin).status, "confirmed")  # repeated click
+        self.assertEqual(services.transition(order.pk, "cancelled", admin).status, "cancelled")
+        self.assertEqual(str(Order.objects.get(pk=order.pk).total), "1198.00")
 
     def test_student_sees_only_own_orders_and_cancels_pending_only(self):
-        num = self.order([{"book_id": self.b1.pk, "quantity": 1}]).data["order_number"]
+        num = self.order([{"set_id": self.jee12.pk, "quantity": 1}]).data["order_number"]
         other = client_for(make_user("o@example.com"))
         self.assertEqual(other.get(f"/api/v1/orders/{num}").status_code, 404)
         self.assertEqual(self.c.post(f"/api/v1/orders/{num}/cancel").data["status"], "cancelled")

@@ -48,6 +48,7 @@ function stdLabel(b: CoverBook) {
 }
 
 function examLabel(b: CoverBook) {
+  if (b.usefulFor === 'Foundation') return 'FOUNDATION'; // the set covers on the Books page
   const s = `${b.category || ''} ${b.usefulFor || ''} ${b.title}`.toUpperCase();
   const jee = s.includes('JEE');
   const neet = s.includes('NEET');
@@ -71,6 +72,7 @@ export function BookCover({
   size = 'md',
   className,
   style,
+  plain,
 }: {
   book: CoverBook;
   tone?: CoverTone;
@@ -79,6 +81,8 @@ export function BookCover({
   size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
   style?: React.CSSProperties;
+  /** Leave the class off the drawn cover ("Std. XI" and the module line), as on the home page. */
+  plain?: boolean;
 }) {
   const dims = {
     xs: 'w-8 h-11 rounded-[3px]',
@@ -104,8 +108,8 @@ export function BookCover({
   const toneBg = COVER_TONES[tone || coverTone(book)].bg;
   const look: Look = preset || { band: toneBg, accent: toneBg, pillText: '#FFFFFF' };
   const title = (preset?.name || book.subject || book.title || '').toUpperCase();
-  const std = stdLabel(book);
-  const module = book.subtitle && /\b(module|part|vol(ume)?)\b/i.test(book.subtitle) ? book.subtitle.toUpperCase() : null;
+  const std = plain ? null : stdLabel(book);
+  const module = !plain && book.subtitle && /\b(module|part|vol(ume)?)\b/i.test(book.subtitle) ? book.subtitle.toUpperCase() : null;
   const tiny = size === 'xs';
   const small = size === 'sm';
 
@@ -135,7 +139,7 @@ export function BookCover({
         <span className="absolute inset-x-0 top-[7%] flex items-center justify-center gap-[2cqw]">
           <img src="/brand/pinene-mark.png" alt="" className="h-auto w-[13cqw]" />
           {!small && (
-            <span className="text-center font-display text-[4.6cqw] font-bold leading-[1.15] text-[#02834B]">
+            <span className="text-center font-head text-[4.6cqw] font-bold leading-[1.15] text-[#02834B]">
               Pinene Academy
               <br />
               New Delhi
@@ -161,7 +165,7 @@ export function BookCover({
       {!tiny && (
         <>
           {std && (
-            <span className="absolute left-[11%] top-[59.5%] font-display font-extrabold leading-[0.9] text-white">
+            <span className="absolute left-[11%] top-[59.5%] font-head font-extrabold leading-[0.9] text-white">
               <span className="block text-[4.6cqw]">Std.</span>
               <span className={cn('block', std.length > 3 ? 'text-[6.5cqw]' : 'text-[10.5cqw]')}>{std}</span>
             </span>
@@ -169,9 +173,9 @@ export function BookCover({
 
           {/* Title and pill stack up from the bottom, so a two-line title grows upwards. */}
           <span className="absolute inset-x-[8%] bottom-[5.5%] flex flex-col items-center text-white">
-            {module && !small && <span className="self-end pr-[6%] font-display text-[4.4cqw] font-semibold leading-none">{module}</span>}
+            {module && !small && <span className="self-end pr-[6%] font-head text-[4.4cqw] font-semibold leading-none">{module}</span>}
             <span
-              className="mt-[1.5cqw] line-clamp-2 text-center font-display font-extrabold leading-[0.95] tracking-[-0.01em]"
+              className="mt-[1.5cqw] line-clamp-2 text-center font-head font-extrabold leading-[0.95] tracking-[-0.01em]"
               style={{ fontSize: titleSize(title) }}
             >
               {title}

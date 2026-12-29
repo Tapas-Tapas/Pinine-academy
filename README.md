@@ -252,7 +252,6 @@ and it keeps the prices and stock you set in the admin.
 - [ ] Sign up with a real email: the code arrives in the inbox, not spam.
 - [ ] Place a book order: WhatsApp opens to the owner's number with the order typed in.
 - [ ] Footer and Contact page show the phone, email and both offices; the WhatsApp button opens a chat with +91 98612 47722.
-- [ ] Home page: replace the `[X]` numbers (students, tests, titles, `[YEAR]`) and the toppers cards (`[STUDENT NAME]`, `[RANK]`) in `app/(main)/page.tsx` with real figures, or remove those two sections. Show toppers only with their written permission.
 - [ ] In `/admin`: upload a book cover, import questions from Excel, publish a notice.
 - [ ] Run a practice exam end to end; let a scheduled exam open and close by itself (checks cron).
 - [ ] Restore a backup into a scratch database once, so you know the backups work.

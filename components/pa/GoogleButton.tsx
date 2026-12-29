@@ -133,9 +133,9 @@ export function GoogleButton({
     return (
       <div>
         <Placeholder label={LABELS[text]} />
-        <p className="mt-2 text-xs text-slate">
-          Google sign-in isn&apos;t set up yet. Add <code className="font-semibold text-ink">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> to{' '}
-          <code className="font-semibold text-ink">.env.local</code> and restart <code className="font-semibold text-ink">npm run dev</code>.
+        <p className="mt-2 text-[13px] text-h5-muted">
+          Google sign-in isn&apos;t set up yet. Add <code className="font-semibold text-h5-text">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> to{' '}
+          <code className="font-semibold text-h5-text">.env.local</code> and restart <code className="font-semibold text-h5-text">npm run dev</code>.
           This note is not shown on the live site.
         </p>
       </div>
@@ -144,7 +144,7 @@ export function GoogleButton({
 
   if (state === 'failed') {
     return (
-      <p className="rounded-lg border border-line bg-white px-3 py-2.5 text-center text-[13px] text-slate">
+      <p className="rounded-lg border border-h5-edge bg-white px-3 py-2.5 text-center text-[14px] text-h5-muted">
         Google sign-in couldn&apos;t load. Check your connection, or use your email below.
       </p>
     );
@@ -162,7 +162,7 @@ function Placeholder({ label, loading }: { label: string; loading?: boolean }) {
   return (
     <div
       aria-hidden={loading}
-      className={`flex h-[44px] w-full items-center justify-center gap-3 rounded-lg border border-line bg-white text-[14px] font-medium text-ink ${
+      className={`flex h-[44px] w-full items-center justify-center gap-3 rounded-lg border border-h5-edge bg-white text-[15px] font-medium text-h5-text${
         loading ? 'animate-pulse' : 'cursor-not-allowed opacity-60'
       }`}
     >

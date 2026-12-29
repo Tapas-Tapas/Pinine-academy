@@ -2,7 +2,9 @@
 
 * Prices always come from the database; anything the browser sends about price is ignored.
 * The same idempotency key from the same student returns the same order (double taps, retries).
-* Stock drops only when an admin confirms; cancelling a confirmed order puts it back.
+* Books are sold only as complete sets, one per student. An order of BULK_SETS sets or more is a
+  bulk order: the student pays 75% in advance and the rest on delivery; otherwise 100% in advance.
+  Payment is asked for only after we call and confirm the order.
 """
 import secrets
 import urllib.parse
@@ -10,9 +12,9 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F
 
-from books.models import Book
+
+from books.models import BookSet
 from core.audit import audit
 from core.exceptions import AppError
 
@@ -30,6 +32,25 @@ TRANSITIONS = {
 }
 STUDENT_CANCELLABLE = {S.PENDING, S.CONTACTED}
 
+MAX_SETS = 500  # sets of one kind in one order (matches the orderitem_qty_range constraint)
+BULK_SETS = 10
+BULK_ADVANCE = Decimal("0.75")
+
+
+def set_count(order):
+    return sum(i.quantity for i in order.items.all() if i.book_set_id)
+
+
+def is_bulk(order):
+    return set_count(order) >= BULK_SETS
+
+
+def advance_due(order):
+    """What the student pays before we send the books: 100%, or 75% (rounded up to a rupee) for a bulk order."""
+    if not is_bulk(order):
+        return order.total
+    return (order.total * BULK_ADVANCE).quantize(Decimal("1"), rounding="ROUND_CEILING")
+
 
 def _order_number():
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -41,23 +62,23 @@ def place_order(user, items, details, idempotency_key):
     if existing:
         return existing, False
 
+    if any(it.get("book_id") for it in items):
+        raise AppError("sets_only", "Books are sold only as complete sets. Add a set for your class.")
     merged = {}
     for it in items:
-        merged[it["book_id"]] = merged.get(it["book_id"], 0) + it["quantity"]
+        merged[it["set_id"]] = merged.get(it["set_id"], 0) + it["quantity"]
     if not merged:
-        raise AppError("empty_order", "Add at least one book.")
-    books = Book.objects.in_bulk(list(merged.keys()))
+        raise AppError("empty_order", "Add at least one set.")
+    sets = BookSet.objects.in_bulk(list(merged.keys()))
     lines, subtotal = [], Decimal("0")
-    for book_id, qty in merged.items():
-        book = books.get(book_id)
-        if not book or not book.is_active:
-            raise AppError("book_unavailable", "One of the books is no longer available.", fields={"book_id": book_id})
-        if qty > 20:
-            raise AppError("too_many", f"You can order at most 20 copies of {book.title}.")
-        if qty > book.stock:
-            raise AppError("out_of_stock", f"Only {book.stock} copies of {book.title} are left.", fields={"book_id": book_id})
-        lines.append((book, qty))
-        subtotal += book.price * qty
+    for set_id, qty in merged.items():
+        bs = sets.get(set_id)
+        if not bs or not bs.is_active:
+            raise AppError("set_unavailable", "One of the sets is no longer available.", fields={"set_id": set_id})
+        if qty > MAX_SETS:
+            raise AppError("too_many", f"You can order at most {MAX_SETS} of the {bs} in one order. For more, talk to us.")
+        lines.append((bs, qty))
+        subtotal += bs.price * qty
 
     shipping = Decimal("0") if subtotal >= settings.FREE_DELIVERY_THRESHOLD else Decimal(settings.SHIPPING_FEE)
     try:
@@ -71,7 +92,7 @@ def place_order(user, items, details, idempotency_key):
                 subtotal=subtotal, shipping_fee=shipping, total=subtotal + shipping, **details,
             )
             OrderItem.objects.bulk_create(
-                [OrderItem(order=order, book=b, title=b.title, unit_price=b.price, quantity=q) for b, q in lines]
+                [OrderItem(order=order, book_set=bs, title=str(bs), unit_price=bs.price, quantity=q) for bs, q in lines]
             )
             OrderEvent.objects.create(order=order, to_status=S.PENDING, actor=user, note="Placed on website")
     except IntegrityError:
@@ -84,9 +105,11 @@ def whatsapp_message(order):
     lines = [f"New book order {order.order_number} – Pinene Academy", ""]
     for it in order.items.all():
         lines.append(f"• {it.title} × {it.quantity} = ₹{it.unit_price * it.quantity:,.0f}")
+    adv = advance_due(order)
     lines += [
         f"Delivery: {'Free' if not order.shipping_fee else f'₹{order.shipping_fee:,.0f}'}",
         f"Total: ₹{order.total:,.0f}",
+        f"Advance after you confirm: ₹{adv:,.0f}" + (f" (75%), ₹{order.total - adv:,.0f} on delivery" if adv != order.total else " (100%)"),
         "",
         f"Name: {order.name}",
         f"WhatsApp: {order.whatsapp}",
@@ -113,24 +136,8 @@ def transition(order_id, to_status, actor, note="", by_admin=True):
         if not by_admin and (to_status != S.CANCELLED or frm not in STUDENT_CANCELLABLE):
             raise AppError("cannot_cancel", "This order can no longer be cancelled online. Message us on WhatsApp.", 409)
 
-        if to_status == S.CONFIRMED and not order.stock_decremented:
-            items = list(order.items.all())
-            books = {b.pk: b for b in Book.objects.select_for_update().filter(pk__in=[i.book_id for i in items])}
-            short = [i.title for i in items if books[i.book_id].stock < i.quantity]
-            if short:
-                raise AppError("out_of_stock", "Not enough stock to confirm: " + ", ".join(short), 409)
-            for i in items:
-                b = books[i.book_id]
-                b.stock -= i.quantity
-                b.save(update_fields=["stock", "updated_at"])
-            order.stock_decremented = True
-        if to_status == S.CANCELLED and order.stock_decremented:
-            for i in order.items.all():
-                Book.objects.filter(pk=i.book_id).update(stock=F("stock") + i.quantity)
-            order.stock_decremented = False
-
         order.status = to_status
-        order.save(update_fields=["status", "stock_decremented", "updated_at"])
+        order.save(update_fields=["status", "updated_at"])
         OrderEvent.objects.create(order=order, from_status=frm, to_status=to_status, note=note[:300], actor=actor)
         if by_admin:
             audit(actor, "order.transition", order, before={"status": frm}, after={"status": to_status, "note": note})

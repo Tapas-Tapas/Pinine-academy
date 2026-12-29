@@ -12,7 +12,7 @@ from .models import Order, OrderEvent, OrderItem
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
-        fields = ["book_id", "title", "unit_price", "quantity"]
+        fields = ["book_id", "book_set_id", "title", "unit_price", "quantity"]
 
 
 class OrderEventSerializer(serializers.ModelSerializer):
@@ -24,19 +24,36 @@ class OrderEventSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     events = OrderEventSerializer(many=True, read_only=True)
+    # Payment policy: what to pay in advance after we confirm (100%, or 75% for 10 sets or more).
+    is_bulk = serializers.SerializerMethodField()
+    advance_due = serializers.SerializerMethodField()
+
+    def get_is_bulk(self, obj):
+        return services.is_bulk(obj)
+
+    def get_advance_due(self, obj):
+        return str(services.advance_due(obj))
 
     class Meta:
         model = Order
         fields = [
             "order_number", "status", "subtotal", "shipping_fee", "total", "payment_status", "payment_method",
             "name", "whatsapp", "address", "pin_code", "city", "state", "note", "courier", "tracking_number", "tracking_url",
-            "items", "events", "created_at",
+            "items", "events", "is_bulk", "advance_due", "created_at",
         ]
 
 
 class OrderLineIn(serializers.Serializer):
-    book_id = serializers.IntegerField(min_value=1)
-    quantity = serializers.IntegerField(min_value=1, max_value=20)
+    # Books are sold only as sets. book_id is accepted here only so place_order can answer
+    # an old browser cart with a clear message instead of a field error.
+    set_id = serializers.IntegerField(min_value=1, required=False)
+    book_id = serializers.IntegerField(min_value=1, required=False)
+    quantity = serializers.IntegerField(min_value=1, max_value=services.MAX_SETS)
+
+    def validate(self, data):
+        if not data.get("set_id") and not data.get("book_id"):
+            raise serializers.ValidationError("Choose a set.")
+        return data
 
 
 class PlaceOrderIn(serializers.Serializer):

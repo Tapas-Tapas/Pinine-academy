@@ -29,11 +29,11 @@ const EMPTY: Draft = { name: '', designation: '', photo_public_id: '', photo_url
 
 function Thumb({ m, className }: { m: { name: string; photo_url: string }; className?: string }) {
   return (
-    <div className={cn('relative shrink-0 overflow-hidden rounded-xl bg-teal-soft', className)}>
+    <div className={cn('relative shrink-0 overflow-hidden rounded-xl bg-h5-green-soft', className)}>
       {m.photo_url ? (
         <Image src={m.photo_url} alt="" fill sizes="120px" className="object-cover" />
       ) : (
-        <span className="absolute inset-0 grid place-items-center font-display font-bold text-teal">{m.name.trim().slice(0, 1).toUpperCase() || '?'}</span>
+        <span className="absolute inset-0 grid place-items-center font-head font-bold text-h5-green">{m.name.trim().slice(0, 1).toUpperCase() || '?'}</span>
       )}
     </div>
   );
@@ -112,7 +112,7 @@ export default function TeamAdminPage() {
         title="About page team"
         sub={items.length ? `${shown} of ${items.length} shown on the About page, in this order.` : 'The people who run Pinene Academy, shown on the About page.'}
       >
-        <button onClick={() => setDraft({ ...EMPTY })} className="btn btn-teal">
+        <button onClick={() => setDraft({ ...EMPTY })} className="h5-btn h5-btn-green">
           <Plus className="h-4 w-4" aria-hidden /> Add person
         </button>
       </AdminHeader>
@@ -120,43 +120,43 @@ export default function TeamAdminPage() {
         {loading ? (
           <div className="grid place-items-center py-16"><Spinner /></div>
         ) : error ? (
-          <div className="pa-card p-8 text-center">
-            <p className="text-sm text-slate">Couldn&apos;t load the team.</p>
-            <button onClick={reload} className="btn btn-ghost btn-sm mt-3">Try again</button>
+          <div className="h5-box p-8 text-center">
+            <p className="text-[15px] text-h5-muted">Couldn&apos;t load the team.</p>
+            <button onClick={reload} className="h5-btn h5-btn-line h5-btn-sm mt-3">Try again</button>
           </div>
         ) : items.length === 0 ? (
-          <div className="pa-card p-10 text-center">
-            <p className="font-display text-lg font-semibold">Add the people who run Pinene Academy</p>
-            <p className="mx-auto mt-1 max-w-[380px] text-sm text-slate">
+          <div className="h5-box p-10 text-center">
+            <p className="font-head text-lg font-semibold">Add the people who run Pinene Academy</p>
+            <p className="mx-auto mt-1 max-w-[380px] text-[15px] text-h5-muted">
               Founders, directors and heads of department. Each shows on the About page with their photo, name and designation. The section stays hidden until you add someone.
             </p>
-            <button onClick={() => setDraft({ ...EMPTY })} className="btn btn-teal mt-5">
+            <button onClick={() => setDraft({ ...EMPTY })} className="h5-btn h5-btn-green mt-5">
               <Plus className="h-4 w-4" aria-hidden /> Add person
             </button>
           </div>
         ) : (
-          <ol className="pa-card divide-y divide-line">
+          <ol className="h5-box divide-y divide-h5-edge">
             {items.map((m, i) => (
-              <li key={m.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 p-3 sm:flex-nowrap sm:gap-4 sm:px-5', !m.is_visible && 'bg-paper/60')}>
-                <span className="w-5 text-center text-[13px] font-semibold text-slate">{i + 1}</span>
+              <li key={m.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 p-3 sm:flex-nowrap sm:gap-4 sm:px-5', !m.is_visible && 'bg-h5-soft/60')}>
+                <span className="w-5 text-center text-[14px] font-semibold text-h5-muted">{i + 1}</span>
                 <Thumb m={m} className={cn('h-[60px] w-12', !m.is_visible && 'opacity-50')} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{m.name}</p>
-                  <p className="truncate text-[13px] text-slate">{m.designation}</p>
-                  {!m.is_visible && <span className="tag mt-1 bg-paper-2 text-slate">Hidden</span>}
+                  <p className="truncate text-[14px] text-h5-muted">{m.designation}</p>
+                  {!m.is_visible && <span className="h5-k mt-1 bg-h5-ice text-h5-muted">Hidden</span>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end">
-                  <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-11 w-11 place-items-center rounded-lg text-slate hover:bg-paper disabled:opacity-30" aria-label={`Move ${m.name} up`}>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-11 w-11 place-items-center rounded-lg text-h5-muted hover:bg-h5-soft disabled:opacity-30" aria-label={`Move ${m.name} up`}>
                     <ArrowUp className="h-4 w-4" />
                   </button>
-                  <button onClick={() => move(i, 1)} disabled={i === items.length - 1} className="grid h-11 w-11 place-items-center rounded-lg text-slate hover:bg-paper disabled:opacity-30" aria-label={`Move ${m.name} down`}>
+                  <button onClick={() => move(i, 1)} disabled={i === items.length - 1} className="grid h-11 w-11 place-items-center rounded-lg text-h5-muted hover:bg-h5-soft disabled:opacity-30" aria-label={`Move ${m.name} down`}>
                     <ArrowDown className="h-4 w-4" />
                   </button>
-                  <button onClick={() => toggle(m)} className="btn btn-ghost btn-sm max-sm:mr-auto max-sm:ml-8">{m.is_visible ? 'Hide' : 'Show'}</button>
-                  <button onClick={() => setDraft({ ...m })} className="grid h-11 w-11 place-items-center rounded-lg text-teal hover:bg-teal-soft" aria-label={`Edit ${m.name}`}>
+                  <button onClick={() => toggle(m)} className="h5-btn h5-btn-line h5-btn-sm max-sm:mr-auto max-sm:ml-8">{m.is_visible ? 'Hide' : 'Show'}</button>
+                  <button onClick={() => setDraft({ ...m })} className="grid h-11 w-11 place-items-center rounded-lg text-h5-green hover:bg-h5-green-soft" aria-label={`Edit ${m.name}`}>
                     <Pencil className="h-4 w-4" />
                   </button>
-                  <button onClick={() => setRemoving(m)} className="grid h-11 w-11 place-items-center rounded-lg text-live hover:bg-live-soft" aria-label={`Remove ${m.name}`}>
+                  <button onClick={() => setRemoving(m)} className="grid h-11 w-11 place-items-center rounded-lg text-h5-red hover:bg-h5-red-soft" aria-label={`Remove ${m.name}`}>
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
@@ -217,30 +217,30 @@ function MemberForm({ draft, busy, onCancel, onSave }: { draft: Draft; busy: boo
         <div>
           <Thumb m={d} className="aspect-[4/5] w-full max-sm:w-[120px]" />
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="team-photo" onChange={(e) => pick(e.target.files?.[0])} />
-          <label htmlFor="team-photo" className={cn('btn btn-ghost btn-sm mt-2 w-full cursor-pointer max-sm:w-[120px]', uploading && 'pointer-events-none opacity-60')}>
+          <label htmlFor="team-photo" className={cn('h5-btn h5-btn-line h5-btn-sm mt-2 w-full cursor-pointer max-sm:w-[120px]', uploading && 'pointer-events-none opacity-60')}>
             <ImagePlus className="h-4 w-4" aria-hidden /> {uploading ? 'Uploading…' : d.photo_url ? 'Change photo' : 'Add photo'}
           </label>
           {d.photo_url && !uploading && (
-            <button type="button" onClick={() => setD({ ...d, photo_url: '', photo_public_id: '' })} className="mt-1 w-full text-[12px] text-slate underline max-sm:w-[120px]">
+            <button type="button" onClick={() => setD({ ...d, photo_url: '', photo_public_id: '' })} className="mt-1 w-full text-[13px] text-h5-muted underline max-sm:w-[120px]">
               Remove photo
             </button>
           )}
         </div>
         <div className="space-y-4">
           <Field label="Name">
-            <input className="field" value={d.name} maxLength={80} autoFocus onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Dr. Ananya Mishra" aria-invalid={tried && nameMissing} />
-            {tried && nameMissing && <p className="mt-1 text-[12px] text-live">Enter the person’s name.</p>}
+            <input className="h5-input" value={d.name} maxLength={80} autoFocus onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Dr. Ananya Mishra" aria-invalid={tried && nameMissing} />
+            {tried && nameMissing && <p className="mt-1 text-[13px] text-h5-red">Enter the person’s name.</p>}
           </Field>
           <Field label="Designation">
-            <input className="field" value={d.designation} maxLength={80} onChange={(e) => setD({ ...d, designation: e.target.value })} placeholder="Founder and Director" aria-invalid={tried && roleMissing} />
-            {tried && roleMissing && <p className="mt-1 text-[12px] text-live">Enter their designation.</p>}
+            <input className="h5-input" value={d.designation} maxLength={80} onChange={(e) => setD({ ...d, designation: e.target.value })} placeholder="Founder and Director" aria-invalid={tried && roleMissing} />
+            {tried && roleMissing && <p className="mt-1 text-[13px] text-h5-red">Enter their designation.</p>}
           </Field>
           <Check label="Show on the About page" checked={d.is_visible} onChange={(v) => setD({ ...d, is_visible: v })} />
-          <p className="text-[12px] text-slate">Photos are cropped to a 4:5 portrait. Without a photo, their initial shows instead.</p>
+          <p className="text-[13px] text-h5-muted">Photos are cropped to a 4:5 portrait. Without a photo, their initial shows instead.</p>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-          <button type="button" onClick={onCancel} disabled={busy} className="btn btn-ghost btn-lg">Cancel</button>
-          <button type="submit" disabled={busy || uploading} className="btn btn-teal btn-lg">{busy ? 'Saving…' : draft.id ? 'Save changes' : 'Add person'}</button>
+          <button type="button" onClick={onCancel} disabled={busy} className="h5-btn h5-btn-line h5-btn-lg">Cancel</button>
+          <button type="submit" disabled={busy || uploading} className="h5-btn h5-btn-green h5-btn-lg">{busy ? 'Saving…' : draft.id ? 'Save changes' : 'Add person'}</button>
         </div>
       </form>
       {cropDialog}

@@ -13,15 +13,6 @@ from .models import module_label
 
 COVERS = "/books/covers"
 
-# Starting prices (₹) per module, per series kind; a set costs this times its modules.
-# Change them in Admin → Books.
-PRICES = {
-    "foundation": (299, 349),
-    "board": (349, 399),
-    "jee": (399, 449),
-    "neet": (399, 449),
-}
-
 ROMAN = {9: "IX", 10: "X", 11: "XI", 12: "XII"}
 
 # Colours of the printed covers, used for drawn covers and the module map on the site.
@@ -46,10 +37,8 @@ def _slug(text):
     return text.lower().replace(" ", "-")
 
 
-def _book(*, slug, title, series, first, last=None, category, cls, subject, useful_for, kind, subtitle,
+def _book(*, slug, title, series, first, last=None, category, cls, subject, useful_for, subtitle,
           cover=True, description=""):
-    per, per_mrp = PRICES[kind]
-    count = (last or first) - first + 1
     return {
         "slug": slug,
         "title": title,
@@ -62,8 +51,6 @@ def _book(*, slug, title, series, first, last=None, category, cls, subject, usef
         "useful_for": useful_for,
         "subtitle": subtitle,
         "description": description,
-        "price": per * count,
-        "mrp": per_mrp * count,
         "cover_url": f"{COVERS}/{slug}.webp" if cover else "",
         "cover_color": COLORS.get(subject, "#161A47"),
         "author": "Pinene Academy, New Delhi",
@@ -82,7 +69,7 @@ def catalogue():
                 slug=f"class-{cls}-foundation-{_slug(subject)}-modules-{first}-{last}",
                 title=f"Class {cls} {subject}", series=f"Class {cls} Foundation", first=first, last=last,
                 category="class_9_10", cls=cls, subject=subject, useful_for=f"Class {cls} · IIT-JEE and NEET foundation",
-                kind="foundation", subtitle=f"Std. {ROMAN[cls]} · {mods}",
+                subtitle=f"Std. {ROMAN[cls]} · {mods}",
                 description=f"{mods} of the {foundation_total}-module Class {cls} foundation set: {subject.lower()} for school exams, "
                             "written to build the base for IIT-JEE and NEET.",
             ))
@@ -92,13 +79,13 @@ def catalogue():
         books.append(_book(
             slug=slug, title=f"Class {cls} Mental Ability", series=f"Class {cls} Mental Ability", first=1,
             category="class_9_10", cls=cls, subject="Mental Ability", useful_for=f"Class {cls} · Olympiads and NTSE",
-            kind="foundation", subtitle=f"Std. {ROMAN[cls]}", cover=cls == 9,
+            subtitle=f"Std. {ROMAN[cls]}", cover=cls == 9,
             description=f"Mental ability and reasoning practice for Class {cls}.",
         ))
     books.append(_book(
         slug="class-9-social-studies-module-1", title="Class 9 Social Studies", series="Class 9 Social Studies",
         first=1, category="class_9_10", cls=9, subject="Social Studies", useful_for="Class 9",
-        kind="foundation", subtitle="Std. IX · Module 1", description="Social studies for Class 9 school exams.",
+        subtitle="Std. IX · Module 1", description="Social studies for Class 9 school exams.",
     ))
 
     # Class 11 and 12 board set: one module per subject (earlier covers).
@@ -108,7 +95,7 @@ def catalogue():
                 slug=f"class-{cls}-{subject.lower()}-module-{module}",
                 title=f"Class {cls} {subject}", series=f"Class {cls} IIT-JEE / NEET", first=module,
                 category="class_11_12", cls=cls, subject=subject, useful_for=f"Class {cls} · IIT-JEE and NEET",
-                kind="board", subtitle=f"Std. {ROMAN[cls]} · Module {module}", cover=cls == 11,
+                subtitle=f"Std. {ROMAN[cls]} · Module {module}", cover=cls == 11,
                 description=f"Module {module} of the Class {cls} set: {subject.lower()} for boards, IIT-JEE and NEET.",
             ))
 
@@ -122,7 +109,7 @@ def catalogue():
                     slug=f"{exam}-{_slug(subject)}-class-{cls}-modules-{first}-{last}",
                     title=f"{exam.upper()} {subject} for Class {cls}", series=f"{exam.upper()} {subject}",
                     first=first, last=last, category=exam, cls=cls, subject=subject,
-                    useful_for=f"Class {cls} · {label}", kind=exam, subtitle=f"Std. {ROMAN[cls]} · {mods} of {total}",
+                    useful_for=f"Class {cls} · {label}", subtitle=f"Std. {ROMAN[cls]} · {mods} of {total}",
                     description=f"{mods} of the {total}-module {exam.upper()} {subject.lower()} course: everything for "
                                 f"Class {cls}. Modules 1–{half} cover Class 11 and {half + 1}–{total} cover Class 12.",
                 ))
