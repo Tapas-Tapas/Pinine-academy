@@ -89,23 +89,23 @@ function BookSetsPage() {
       {/* Pick a class and exam; see the set and its price. */}
       <section id="pick" className="scroll-mt-[100px] overflow-hidden bg-[linear-gradient(180deg,#EAF5FF_0,#CBE6FF_100%)]">
         <div className={H5_WRAP}>
-          <div className="pt-6 md:pt-[52px] xl:pt-[60px]">
-            <h1 className="font-head text-[29px] font-bold leading-[1.12] tracking-[0.035em] text-h5-text [word-spacing:0.06em] md:text-[40px] xl:text-[46px]">
+          <div className="pt-5 md:pt-[52px] xl:pt-[60px]">
+            <h1 className="font-head text-[26px] font-bold leading-[1.12] tracking-[0.035em] text-h5-text [word-spacing:0.06em] md:text-[40px] xl:text-[46px]">
               <span className="whitespace-nowrap">FOUNDATION (9–10)</span>
               <span aria-hidden className="mx-[0.32em] font-normal">|</span>
               IIT-JEE
               <span aria-hidden className="mx-[0.32em] font-normal">|</span>
               NEET
             </h1>
-            <p className="mt-2.5 max-w-[640px] text-[17px] font-medium text-h5-text md:text-[19px]">
+            <p className="mt-2 max-w-[640px] text-[16px] font-medium text-h5-text md:mt-2.5 md:text-[19px]">
               Tell us the class and the exam. We will show you the right set.
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] [grid-template-areas:'ask'_'stage'_'buy'] md:mt-6 md:grid-cols-2 md:gap-x-9 md:[grid-template-areas:'ask_buy'_'stage_stage'] xl:mt-[30px] xl:grid-cols-[384px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-11 xl:[grid-template-areas:'ask_stage'_'buy_stage']">
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] [grid-template-areas:'ask'_'stage'_'buy'] md:mt-6 md:grid-cols-2 md:gap-x-9 md:[grid-template-areas:'ask_buy'_'stage_stage'] xl:mt-[30px] xl:grid-cols-[384px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-11 xl:[grid-template-areas:'ask_stage'_'buy_stage']">
             <div className="[grid-area:ask]">
               <fieldset>
-                <legend className="mb-2 font-head text-[21px] font-bold [font-stretch:90%]">Which class?</legend>
+                <legend className="mb-1.5 font-head text-[19px] font-bold [font-stretch:90%] md:mb-2 md:text-[21px]">Which class?</legend>
                 <div className="grid grid-cols-4 gap-2">
                   {CLASSES.map((c) => (
                     <button
@@ -115,23 +115,23 @@ function BookSetsPage() {
                       aria-pressed={cls === c}
                       aria-label={`Class ${c}`}
                       onClick={() => choose(c)}
-                      className={cn(pickBtn, 'min-h-14 text-[25px] md:min-h-[62px] md:text-[27px]')}
+                      className={cn(pickBtn, 'min-h-12 text-[23px] md:min-h-[62px] md:text-[27px]')}
                     >
                       {c}
                     </button>
                   ))}
                 </div>
               </fieldset>
-              <fieldset className="mt-5">
-                <legend className="mb-2 font-head text-[21px] font-bold [font-stretch:90%]">Which exam?</legend>
+              <fieldset className="mt-3.5 md:mt-5">
+                <legend className="mb-1.5 font-head text-[19px] font-bold [font-stretch:90%] md:mb-2 md:text-[21px]">Which exam?</legend>
                 {junior ? (
-                  <p className="flex min-h-14 items-center border-l-[5px] border-[#C24600] pl-3.5 text-[17px] font-medium">
+                  <p className="flex min-h-12 items-center border-l-[5px] border-[#C24600] pl-3.5 text-[17px] font-medium">
                     Class 9 and 10 use one set for all exams: Foundation.
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {(['jee', 'neet'] as const).map((g) => (
-                      <button key={g} type="button" aria-pressed={goal === g} onClick={() => choose(cls, g)} className={cn(pickBtn, 'min-h-14 text-[21px]')}>
+                      <button key={g} type="button" aria-pressed={goal === g} onClick={() => choose(cls, g)} className={cn(pickBtn, 'min-h-12 text-[20px] md:min-h-14 md:text-[21px]')}>
                         {SET_LOOK[g].short}
                       </button>
                     ))}
@@ -141,7 +141,7 @@ function BookSetsPage() {
             </div>
 
             {/* The box of volumes and the covers inside it */}
-            <div className="-mx-4 mt-[22px] flex flex-col justify-end [grid-area:stage] md:mx-0 md:mt-7 xl:mt-0">
+            <div className="-mx-4 mt-4 flex flex-col justify-end [grid-area:stage] md:mx-0 md:mt-7 xl:mt-0">
               <div
                 role="img"
                 aria-label={`${set?.name || look.short + ' Set'} for Class ${cls}: a box of ${set?.volumes ?? ''} volumes and its covers`}
@@ -171,7 +171,7 @@ function BookSetsPage() {
                     return (
                       <div
                         key={sub}
-                        className="min-w-0 max-w-[124px] flex-1 basis-0 motion-safe:animate-set-in md:max-w-[176px] xl:max-w-[240px]"
+                        className="min-w-0 max-w-[76px] flex-1 basis-0 motion-safe:animate-set-in md:max-w-[176px] xl:max-w-[240px]"
                         style={{ animationDelay: `${i * 50}ms` }}
                       >
                         {printed ? <RealCover book={printed} className="rounded-[3px_8px_0_0]" /> : <SetCover subject={sub} cls={cls} />}
@@ -180,11 +180,11 @@ function BookSetsPage() {
                   })}
                 </div>
               </div>
-              <div className="h-3 bg-[#0A1652] md:-mx-[200px] md:h-4 xl:ml-0 xl:mr-[-400px]" />
+              <div className="h-2 bg-[#0A1652] md:-mx-[200px] md:h-4 xl:ml-0 xl:mr-[-400px]" />
               <div className="hidden h-[26px] md:block" />
             </div>
 
-            <div className="-mx-4 bg-white px-4 pb-7 pt-[18px] [grid-area:buy] md:mx-0 md:bg-transparent md:p-0 xl:pb-[34px] xl:pt-6">
+            <div className="-mx-4 bg-white px-4 pb-7 pt-3.5 [grid-area:buy] md:mx-0 md:bg-transparent md:p-0 xl:pb-[34px] xl:pt-6">
               {loading && !set ? (
                 <Spinner />
               ) : error && !set ? (
@@ -192,14 +192,14 @@ function BookSetsPage() {
               ) : set ? (
                 <>
                   <div role="status">
-                    <h2 className="font-head text-[28px] font-bold leading-[1.1] text-h5-text md:text-[31px]">
+                    <h2 className="font-head text-[25px] font-bold leading-[1.1] text-h5-text md:text-[31px]">
                       {set.name}, Class {cls}
                     </h2>
                     <p className="mt-1 text-[17px] font-medium">
                       {set.volumes} volumes: {set.subjects}
                     </p>
-                    <div className="mt-3 flex items-baseline gap-3">
-                      <b className="num font-head text-[52px] font-bold leading-none tracking-[-0.02em] [font-stretch:88%] md:text-[54px] xl:text-[60px]">
+                    <div className="mt-2 flex items-baseline gap-3 md:mt-3">
+                      <b className="num font-head text-[44px] font-bold leading-none tracking-[-0.02em] [font-stretch:88%] md:text-[54px] xl:text-[60px]">
                         {inr(set.price)}
                       </b>
                       <span className="text-[17px] font-semibold">per student</span>
@@ -215,7 +215,7 @@ function BookSetsPage() {
                       </Link>
                     </>
                   ) : (
-                    <button type="button" onClick={() => order(set)} className="h5-btn mt-4 min-h-[60px] w-full text-[19px]">
+                    <button type="button" onClick={() => order(set)} className="h5-btn mt-3 min-h-14 w-full text-[19px] md:mt-4 md:min-h-[60px]">
                       Order Sets
                     </button>
                   )}
@@ -236,11 +236,64 @@ function BookSetsPage() {
                       </Link>
                     )}
                   </div>
+                  <p className="mt-1 text-[15px] font-medium text-[#3B4675] md:text-[16px]">Prices are per student for one class. Books are sold only as complete sets.</p>
                 </>
               ) : (
                 <p className="text-[17px] font-medium">This set is not on sale right now. Message us on WhatsApp to ask about it.</p>
               )}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How to order, and the payment policy */}
+      <section className="bg-[#0A1652] text-white">
+        <div className={cn(H5_WRAP, 'grid grid-cols-[minmax(0,1fr)] gap-10 pb-7 pt-[38px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:pb-14 md:pt-[52px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] xl:gap-[72px]')}>
+          <div>
+            <h2 className="font-head text-[29px] font-bold text-white md:text-[34px]">How to order</h2>
+            <ol className="mt-5">
+              {['Add your sets and send the order on WhatsApp.', 'We call you to confirm it.', 'You pay the advance by UPI.', 'We send the books to your address.'].map(
+                (t, i, all) => (
+                  <li key={t} className="relative grid grid-cols-[46px_1fr] items-start gap-3.5 pb-[22px] text-[18px] font-medium">
+                    <span className="z-[1] grid h-[46px] w-[46px] place-items-center rounded-full border-2 border-h5-yellow bg-[#0A1652] font-head text-[20px] font-bold text-h5-yellow">
+                      {i + 1}
+                    </span>
+                    {i < all.length - 1 && <span aria-hidden className="absolute bottom-0 left-[22px] top-[46px] w-0.5 bg-h5-yellow" />}
+                    <span className="pt-2.5">{t}</span>
+                  </li>
+                ),
+              )}
+            </ol>
+          </div>
+          <div>
+            <h2 className="font-head text-[29px] font-bold text-white md:text-[34px]">Payment Policy</h2>
+            {[
+              { name: 'Single or more sets', note: set ? `${look.short}: ${inr(set.price)} in advance` : '', parts: [100], text: 'Pay the full amount in advance.' },
+              {
+                name: 'Bulk set',
+                note: set ? `${look.short}: ${inr(Number(set.price) * 0.75)} in advance, ${inr(Number(set.price) * 0.25)} on delivery` : '',
+                parts: [75, 25],
+                text: 'Pay 75% in advance and 25% when the books are delivered.',
+              },
+            ].map((w) => (
+              <div key={w.name} className="mt-[22px]">
+                <strong className="flex flex-col text-[20px] xl:flex-row xl:justify-between xl:gap-4">
+                  {w.name}
+                  <span className="self-start text-[16px] font-medium text-[#DCE6FF] xl:self-end xl:text-right">{w.note}</span>
+                </strong>
+                <div className="mt-2 flex h-[52px] overflow-hidden rounded-[5px] font-tight text-[17px] font-bold text-h5-text">
+                  {w.parts.map((p, i) => (
+                    <b key={p} className={cn('grid place-items-center whitespace-nowrap', i ? 'bg-white' : 'bg-h5-yellow')} style={{ width: `${p}%` }}>
+                      {i ? `${p}%` : `${p}% advance`}
+                    </b>
+                  ))}
+                </div>
+                <p className="mt-2 font-medium text-[#DCE6FF]">{w.text}</p>
+              </div>
+            ))}
+            <p className="mt-[22px] font-medium text-[#DCE6FF]">
+              An order of 10 sets or more becomes a bulk order by itself. You pay the advance after we confirm your order. We send the books after that.
+            </p>
           </div>
         </div>
       </section>
@@ -281,58 +334,20 @@ function BookSetsPage() {
             );
           })}
         </ul>
-        <p className="mt-3.5 font-medium">Prices are per student for one class. Books are sold only as complete sets.</p>
       </section>
 
-      {/* Payment policy and how to order */}
-      <section className="bg-[#0A1652] text-white">
-        <div className={cn(H5_WRAP, 'grid grid-cols-[minmax(0,1fr)] gap-10 pb-7 pt-[38px] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:pb-14 md:pt-[52px] xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:gap-[72px]')}>
+      {/* Schools */}
+      <section className="bg-h5-yellow">
+        <div className={cn(H5_WRAP, 'grid grid-cols-[minmax(0,1fr)] items-center gap-[18px] py-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:py-9')}>
           <div>
-            <h2 className="font-head text-[29px] font-bold text-white md:text-[34px]">Payment Policy</h2>
-            {[
-              { name: 'Single or more sets', note: set ? `${look.short}: ${inr(set.price)} in advance` : '', parts: [100], text: 'Pay the full amount in advance.' },
-              {
-                name: 'Bulk set',
-                note: set ? `${look.short}: ${inr(Number(set.price) * 0.75)} in advance, ${inr(Number(set.price) * 0.25)} on delivery` : '',
-                parts: [75, 25],
-                text: 'Pay 75% in advance and 25% when the books are delivered.',
-              },
-            ].map((w) => (
-              <div key={w.name} className="mt-[22px]">
-                <strong className="flex flex-col text-[20px] xl:flex-row xl:justify-between xl:gap-4">
-                  {w.name}
-                  <span className="self-start text-[16px] font-medium text-[#DCE6FF] xl:self-end xl:text-right">{w.note}</span>
-                </strong>
-                <div className="mt-2 flex h-[52px] overflow-hidden rounded-[5px] font-tight text-[17px] font-bold text-h5-text">
-                  {w.parts.map((p, i) => (
-                    <b key={p} className={cn('grid place-items-center whitespace-nowrap', i ? 'bg-white' : 'bg-h5-yellow')} style={{ width: `${p}%` }}>
-                      {i ? `${p}%` : `${p}% advance`}
-                    </b>
-                  ))}
-                </div>
-                <p className="mt-2 font-medium text-[#DCE6FF]">{w.text}</p>
-              </div>
-            ))}
-            <p className="mt-[22px] font-medium text-[#DCE6FF]">
-              An order of 10 sets or more becomes a bulk order by itself. You pay the advance after we confirm your order. We send the books after that.
+            <h2 className="font-head text-[29px] font-bold text-h5-text md:text-[32px]">Schools and Coaching Centres</h2>
+            <p className="mt-1.5 max-w-[760px] text-[18px] font-medium">
+              Books are supplied per student, as per your enrolment. Online modular and chapter-wise tests cost ₹1,500 per student per year.
             </p>
           </div>
-          <div>
-            <h2 className="font-head text-[29px] font-bold text-white md:text-[34px]">How to order</h2>
-            <ol className="mt-5">
-              {['Add your sets and send the order on WhatsApp.', 'We call you to confirm it.', 'You pay the advance by UPI.', 'We send the books to your address.'].map(
-                (t, i, all) => (
-                  <li key={t} className="relative grid grid-cols-[46px_1fr] items-start gap-3.5 pb-[22px] text-[18px] font-medium">
-                    <span className="z-[1] grid h-[46px] w-[46px] place-items-center rounded-full border-2 border-h5-yellow bg-[#0A1652] font-head text-[20px] font-bold text-h5-yellow">
-                      {i + 1}
-                    </span>
-                    {i < all.length - 1 && <span aria-hidden className="absolute bottom-0 left-[22px] top-[46px] w-0.5 bg-h5-yellow" />}
-                    <span className="pt-2.5">{t}</span>
-                  </li>
-                ),
-              )}
-            </ol>
-          </div>
+          <Link href="/contact" className="h5-btn w-full px-8 md:w-auto">
+            Talk to us
+          </Link>
         </div>
       </section>
 
@@ -399,21 +414,6 @@ function BookSetsPage() {
               </div>
             );
           })}
-        </div>
-      </section>
-
-      {/* Schools */}
-      <section className="bg-h5-yellow">
-        <div className={cn(H5_WRAP, 'grid grid-cols-[minmax(0,1fr)] items-center gap-[18px] py-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:py-9')}>
-          <div>
-            <h2 className="font-head text-[29px] font-bold text-h5-text md:text-[32px]">Schools and Coaching Centres</h2>
-            <p className="mt-1.5 max-w-[760px] text-[18px] font-medium">
-              Books are supplied per student, as per your enrolment. Online modular and chapter-wise tests cost ₹1,500 per student per year.
-            </p>
-          </div>
-          <Link href="/contact" className="h5-btn w-full px-8 md:w-auto">
-            Talk to us
-          </Link>
         </div>
       </section>
 
