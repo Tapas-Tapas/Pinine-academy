@@ -25,7 +25,7 @@ const APPROACH = [
 
 const CLASSROOM = ['Classes taught from our own books', 'An online mock test after every chapter', 'Doubts solved in class, the same day'];
 
-const centre = SITE.offices.find((o) => o.address.includes('Odisha')) ?? SITE.offices[SITE.offices.length - 1];
+const centre = SITE.offices.find((o) => o.city === 'Bhubaneswar') ?? SITE.offices[0];
 
 const H2 = 'font-head font-bold leading-[1.15] tracking-[-0.01em] [font-stretch:90%]';
 
@@ -56,8 +56,8 @@ export default async function AboutPage() {
           <Image
             src="/home/students.webp"
             alt="Two smiling students in Pinene Academy T-shirts holding books"
-            width={1280}
-            height={1030}
+            width={2570}
+            height={2058}
             priority
             sizes="(min-width: 1280px) 500px, (min-width: 768px) 350px, 300px"
             className="h-auto w-[300px] self-center md:w-[350px] md:self-end xl:w-[500px]"

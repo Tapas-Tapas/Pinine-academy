@@ -65,7 +65,7 @@ const FAQ = [
   { q: 'Can I attempt a mock test after the scheduled time?', a: 'Live tests can be attempted only during their window, once. After the window closes the paper moves to PYQ papers, where you can practise it any time without a rank.' },
   { q: 'When are results published?', a: 'Results are usually published within 24 hours of the window closing. You get a notification and the result appears under Results & history.' },
   { id: 'refunds', q: 'How do I return a damaged book?', a: 'Message us on WhatsApp within 7 days of delivery with your order ID and a photo of the damage. We send a replacement at no cost.' },
-  { id: 'privacy', q: 'What do you do with my details?', a: 'We use your details to run your account and tests, deliver your orders and send the notices you ask for. We never sell them, and share them only with services that do this work for us, such as couriers. Our privacy policy (link at the bottom of the page) has the full details.' },
+  { id: 'privacy', q: 'What do you do with my details?', a: 'We use your details to manage registrations, process book orders, conduct tests, and share important updates. Your information remains secure and confidential. We never sell or rent your data and share it only with trusted service providers when essential to deliver our services.' },
 ];
 
 function Contact() {
@@ -143,8 +143,8 @@ function Contact() {
               </a>
             </div>
 
-            <div className="divide-y divide-white/15 border-t border-white/15 px-4 md:border-r md:px-7 xl:border-t-0 xl:border-l">
-              <div className="flex items-start gap-3.5 py-5 md:py-6">
+            <div className="divide-y divide-white/15 border-t border-white/15 px-4 md:col-span-2 md:grid md:grid-cols-2 md:divide-x md:divide-y-0 md:px-0 xl:col-span-2 xl:border-l xl:border-t-0">
+              <div className="flex items-start gap-3.5 py-5 md:px-7 md:py-6">
                 <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10">
                   <Phone className="h-[22px] w-[22px] text-h5-yellow" />
                 </span>
@@ -156,7 +156,7 @@ function Contact() {
                   <CopyButton value={SITE.phone} label="phone number" dark />
                 </span>
               </div>
-              <div className="flex items-start gap-3.5 py-5 md:py-6">
+              <div className="flex items-start gap-3.5 py-5 md:px-7 md:py-6">
                 <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10">
                   <Mail className="h-[22px] w-[22px] text-h5-yellow" />
                 </span>
@@ -171,9 +171,10 @@ function Contact() {
               </div>
             </div>
 
-            <ul className="divide-y divide-white/15 border-t border-white/15 px-4 md:px-7">
+            {/* The three offices share one row on tablets and computers */}
+            <ul className="divide-y divide-white/15 border-t border-white/15 px-4 md:col-span-2 md:grid md:grid-cols-3 md:divide-x md:divide-y-0 md:px-0 xl:col-span-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
               {SITE.offices.map((o) => (
-                <li key={o.label} className="flex items-start gap-3.5 py-5 md:py-6">
+                <li key={o.label} className="flex items-start gap-3.5 py-5 md:flex-col md:gap-3 md:px-6 md:py-6 lg:flex-row lg:gap-3.5 lg:px-7">
                   <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-h5-yellow">
                     <MapPin className="h-[22px] w-[22px] text-[#0A1652]" />
                   </span>

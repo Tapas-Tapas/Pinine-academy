@@ -23,12 +23,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-/** "Sector 26, Noida, New Delhi" → "Noida": the city is the second part of the address. */
-const city = (address: string) => {
-  const parts = address.split(',').map((p) => p.trim());
-  return parts.length > 1 ? parts[parts.length - 2] : address;
-};
-
 /** Whether the section should show its content. The server page sends it visible, so the names are
  *  readable without JavaScript; in the browser, a section still below the screen is hidden and
  *  animates in once it scrolls into view. */
@@ -93,7 +87,10 @@ const PROMISES = [
   {
     icon: MapPin,
     title: 'Offices you can visit',
-    text: SITE.offices.map((o) => `${city(o.address)} (${o.label.toLowerCase()})`).join(' and '),
+    text: SITE.offices
+      .map((o) => `${o.city} (${o.label.toLowerCase()})`)
+      .join(', ')
+      .replace(/, ([^,]*)$/, ' and $1'),
   },
   { icon: Phone, title: 'A phone that gets answered', text: `${SITE.phone}, ${SITE.hours}`, href: telHref(SITE.phone) },
   { icon: Clock, title: 'Replies you can count on', text: `Every message is answered ${SITE.replyTime}.` },

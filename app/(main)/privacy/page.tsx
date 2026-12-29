@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { LegalPage, List } from '@/components/pa/LegalPage';
-import { SITE } from '@/lib/pinene';
+import { REGISTERED_OFFICE, SITE } from '@/lib/pinene';
 
 export const metadata = {
   title: 'Privacy policy',
@@ -154,7 +154,7 @@ export default function PrivacyPage() {
               <p className="rounded-2xl bg-h5-green-soft px-4 py-3">
                 Grievance Officer, Pinine Academy
                 <br />
-                {SITE.offices[1].address}
+                {REGISTERED_OFFICE.address}
                 <br />
                 Email: {mail} · Phone: {SITE.phone}
               </p>

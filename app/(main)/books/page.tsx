@@ -145,7 +145,7 @@ function BookSetsPage() {
               NEET
             </h1>
             <p className="mt-2 max-w-[640px] text-[16px] font-medium text-h5-text md:mt-2.5 md:text-[19px]">
-              Tell us the class and the exam. We will show you the right set.
+              Your Goals. Your Class. Your Perfect Book Set. Start Preparing to Succeed!
             </p>
           </div>
 
@@ -303,7 +303,7 @@ function BookSetsPage() {
                       </Link>
                     )}
                   </div>
-                  <p className="mt-1 text-[15px] font-medium text-[#3B4675] md:text-[16px]">Prices are per student for one class. Books are sold only as complete sets.</p>
+                  <p className="mt-1 text-[15px] font-medium text-[#3B4675] md:text-[16px]">Books are available exclusively in complete sets, with prices clearly listed for each class.</p>
                 </>
               ) : (
                 <p className="text-[17px] font-medium">This set is not on sale right now. Message us on WhatsApp to ask about it.</p>
@@ -465,13 +465,10 @@ function BookSetsPage() {
         <h2 className="font-head text-[29px] font-bold leading-[1.12] text-h5-text md:text-[34px]">Questions before you order</h2>
         <div>
           {[
-            ['Can I buy one book?', 'No. Books are sold only as complete sets, so every subject for the class comes together.'],
-            ['Can I order Class 11 and Class 12 together?', 'Yes. Add the set for each class. Each class has its own price.'],
-            [
-              'What do PCM and PCB mean?',
-              'PCM is Physics, Chemistry and Mathematics, for IIT-JEE. PCB is Physics, Chemistry and Biology, for NEET. Both are taken from the full PCMB set.',
-            ],
-            ['When do I pay?', 'Only after we call and confirm your order. We send the UPI details on WhatsApp.'],
+            ['Can I buy one book?', 'No. Books are available only as complete class-wise sets.'],
+            ['Can I order Class 11 and Class 12 together?', 'Yes. You can order complete book sets for both classes.'],
+            ['What do PCM and PCB mean?', 'PCM stands for Physics, Chemistry and Mathematics. PCB stands for Physics, Chemistry and Biology.'],
+            ['When do I pay?', 'Payment details will be shared via WhatsApp. Advance payment is required to confirm your order.'],
           ].map(([q, a]) => (
             <details key={q} className="group border-b-[1.5px] border-[#B9C6EA] first:border-t-[3px] first:border-t-[#0A1652]">
               <summary className="flex min-h-[62px] cursor-pointer list-none items-center justify-between gap-4 text-[18px] font-bold focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#0A4DD0] [&::-webkit-details-marker]:hidden">

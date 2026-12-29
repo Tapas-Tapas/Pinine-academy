@@ -18,12 +18,17 @@ export const SITE = {
   // One place for opening hours and reply time, so every page promises the same thing.
   hours: 'Mon–Sat, 10 AM–7 PM',
   replyTime: 'within one working day',
+  // `city` is the short name used in one-line lists (the phone footer, the About page).
   offices: [
-    { label: 'Head office', address: 'Sector 26, Noida, New Delhi' },
-    { label: 'Regional office', address: 'Kalinga Vihar, Bhubaneswar, Odisha' },
+    { label: 'Head office', city: 'Noida', address: 'Sector 26, Noida, New Delhi' },
+    { label: 'Corporate office', city: 'Bhubaneswar', address: 'Kalinga Vihar, Bhubaneswar, Odisha' },
+    { label: 'Registered office', city: 'Khordha', address: 'M-20, BDA Colony, Khordha, Odisha, India' },
   ],
   freeDeliveryAbove: 500,
 };
+
+/** The registered office: the legal address in the terms and privacy policy. */
+export const REGISTERED_OFFICE = SITE.offices.find((o) => o.label === 'Registered office')!;
 
 /** The phone number for a tel: link: + and digits only. */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
