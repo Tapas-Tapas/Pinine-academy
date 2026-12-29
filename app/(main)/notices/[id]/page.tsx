@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { Spinner, Unreachable, isUnreachable } from '@/components/pa/Section';
-import { ApiNotice, Notice, fromApiNotice, noticeType } from '@/lib/pinene';
+import { ApiNotice, Notice, fromApiNotice, noticeType, fmtDate } from '@/lib/pinene';
 import { MathText } from '@/components/pa/MathText';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +52,7 @@ export default function NoticeDetailPage() {
           <div className="p-6 md:p-8">
           <div className="flex items-center gap-3 text-[14px] text-h5-muted">
             <span className={cn('h5-k', noticeType(n.category).cls)}>{noticeType(n.category).label}</span>
-            {new Date(n.publish_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {fmtDate(n.publish_date, 'date')}
           </div>
           <h1 className="mt-3 font-head text-[28px] font-bold leading-tight">{n.title}</h1>
           {n.short_description && <p className="mt-2 text-[17px] text-h5-muted">{n.short_description}</p>}

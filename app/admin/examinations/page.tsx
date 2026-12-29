@@ -6,7 +6,7 @@ import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
-import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
+import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam, fmtDate } from '@/lib/pinene';
 import { AdminBody, AdminHeader, ExamStatusPill, Table, Td } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Spinner } from '@/components/pa/Section';
@@ -107,7 +107,7 @@ export default function AdminExamsPage() {
                     </Link>
                   </Td>
                   <Td>{examMeta(e).type}</Td>
-                  <Td className="whitespace-nowrap">{e.kind ? 'Any time' : `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} · ${fmtTime(d)}`}</Td>
+                  <Td className="whitespace-nowrap">{e.kind ? 'Any time' : `${fmtDate(d, 'dayPad')} · ${fmtTime(d)}`}</Td>
                   <Td className="whitespace-nowrap">{fmtDuration(e.duration_minutes)}</Td>
                   <Td className="num">{e.question_count ?? 0}</Td>
                   <Td>

@@ -7,6 +7,7 @@ import { errorMessage, useList } from '@/lib/data';
 import { AdminBody, AdminHeader } from '@/components/pa/admin';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
+import { fmtDate } from '@/lib/pinene';
 
 interface Message {
   id: number;
@@ -82,7 +83,7 @@ export default function MessagesPage() {
                     </p>
                     <p className="text-[14px] text-h5-muted">
                       {TOPIC[m.topic] || m.topic}
-                      {m.order_number && ` · order ${m.order_number}`} · {new Date(m.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                      {m.order_number && ` · order ${m.order_number}`} · {fmtDate(m.created_at, 'dateTime')}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

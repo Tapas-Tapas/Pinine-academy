@@ -13,6 +13,7 @@ import { SiteFooter } from '@/components/pa/SiteFooter';
 import { MobileTabBar } from '@/components/pa/MobileTabBar';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
+import { fmtDate } from '@/lib/pinene';
 
 interface Result {
   exam_title: string;
@@ -182,7 +183,7 @@ export default function ResultPage() {
     );
 
   const published = r.rank != null;
-  const date = new Date(r.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const date = fmtDate(r.submitted_at, 'dayLong');
   const counts = { c: r.correct, w: r.wrong, s: r.unattempted };
   const shown = open || review.find((q) => mark(q) === 'w') || review[0] || null;
   const tiles: [string, string][] = [

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-reac
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
-import { uploadImage } from '@/lib/upload';
+import { uploadError, uploadImage } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { CROP, useImageCropper } from '@/components/pa/ImageCropper';
 import { AdminBody, AdminHeader, Check, Field } from '@/components/pa/admin';
@@ -196,7 +196,7 @@ function MemberForm({ draft, busy, onCancel, onSave }: { draft: Draft; busy: boo
       const { url, public_id } = await uploadImage(file, 'team', d.name);
       setD((x) => ({ ...x, photo_url: url, photo_public_id: public_id }));
     } catch (e) {
-      toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the photo.'));
+      toast.error(uploadError(e, 'Could not upload the photo.'));
     } finally {
       setUploading(false);
     }

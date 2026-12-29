@@ -13,6 +13,7 @@ import { Modal } from '@/components/pa/Modal';
 import { ACCESS_LABEL, AccessKind, fmtAccessDate, todayIST } from '@/lib/access';
 import { initials } from '@/components/pa/SiteHeader';
 import { cn } from '@/lib/utils';
+import { fmtDate } from '@/lib/pinene';
 
 interface Student {
   id: number;
@@ -297,7 +298,7 @@ function Students() {
                 <Td className="whitespace-nowrap">{s.whatsapp || '—'}</Td>
                 <Td className="num">{s.tests_taken}</Td>
                 <Td className="num">{s.order_count}</Td>
-                <Td className="whitespace-nowrap">{new Date(s.date_joined).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</Td>
+                <Td className="whitespace-nowrap">{fmtDate(s.date_joined, 'datePad')}</Td>
                 <Td className="whitespace-nowrap text-right text-[14px] font-semibold">
                   {!s.is_active && (
                     <button onClick={() => turnOn(s)} className="mr-4 text-h5-blue font-bold">

@@ -8,15 +8,14 @@ import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { STUDENT_CLASSES, useAuth } from '@/lib/AuthContext';
 import { MyRegistration, errorMessage, useMyRegistrations } from '@/lib/data';
-import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
+import { ApiExam, Exam, examMeta, fmtDuration, fmtTime, fromApiExam, fmtDate, fmtDay } from '@/lib/pinene';
 import { H5_WRAP, PageBand } from '@/components/pa/h5';
 import { displayName } from '@/components/pa/SiteHeader';
 import { Spinner } from '@/components/pa/Section';
 
 const LBL = 'flex min-w-0 flex-col gap-1.5 text-[15.5px] font-semibold';
 const OUTLINE = 'h5-btn h5-btn-white border-[1.5px] border-[#8E9CC8] !shadow-none';
-const longDate = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-const shortDate = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const longDate = (d: Date) => fmtDate(d, 'weekday');
 
 /** A calendar file for the test window, so the student can add it to their phone's calendar. */
 function calendarFile(exam: Exam) {
@@ -146,7 +145,7 @@ export default function RegisterForTestPage() {
                   <dl className="mt-[18px] grid grid-cols-2 gap-3.5">
                     {[
                       ['Candidate', shown.name_on_result],
-                      ['Opens', `${shortDate(start)}, ${fmtTime(start)}`],
+                      ['Opens', `${fmtDay(start)}, ${fmtTime(start)}`],
                       ['Medium', shown.medium],
                       ['Closes', fmtTime(end)],
                     ].map(([k, v]) => (

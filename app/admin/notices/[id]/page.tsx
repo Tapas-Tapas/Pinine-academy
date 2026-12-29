@@ -6,14 +6,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
-import { AdminNotice, NOTICE_AUDIENCES, fromApiNotice, noticeType } from '@/lib/pinene';
+import { AdminNotice, NOTICE_AUDIENCES, fromApiNotice, noticeType, fmtDate } from '@/lib/pinene';
 import { AdminBody, AdminHeader, StatusPill } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { MathText } from '@/components/pa/MathText';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
 
-const fmt = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const fmt = (iso: string) => fmtDate(iso, 'dateTime');
 
 export default function AdminNoticeDetail() {
   const { id } = useParams<{ id: string }>();

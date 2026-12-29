@@ -8,7 +8,7 @@ import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
 import { BookCover } from '@/components/pa/BookCover';
 import { Swoosh } from '@/components/pa/h5';
 import { useBooks, useExams, usePYQs } from '@/lib/data';
-import { bookHref, Exam, examMeta, fmtDuration, fmtTime } from '@/lib/pinene';
+import { bookHref, Exam, examMeta, fmtDuration, fmtTime, fmtDay } from '@/lib/pinene';
 import { useAuth } from '@/lib/AuthContext';
 import { pickHeroExam } from '@/lib/heroExam';
 import { cn } from '@/lib/utils';
@@ -137,7 +137,7 @@ const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 function when(e: Exam) {
   const start = new Date(e.start_datetime);
   const end = new Date(e.end_datetime);
-  const day = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^(\w+)/, '$1,');
+  const day = (d: Date) => fmtDay(d).replace(/^(\w+)/, '$1,');
   if (e.current_status === 'ONGOING') return `Closes ${end.toDateString() === new Date().toDateString() ? 'Today' : day(end)}, ${fmtTime(end)}`;
   return `${day(start)} • ${fmtTime(start)}`;
 }

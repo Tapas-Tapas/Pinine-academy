@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { fmtDate } from '@/lib/pinene';
 
 /** Order as the API sends it (GET /orders, GET /admin/orders). */
 export interface OrderItem {
@@ -103,8 +104,6 @@ export function OrderStatusPill({ status }: { status: string }) {
 
 const STEP_STATUS: OrderStatus[] = ['pending', 'contacted', 'confirmed', 'packed', 'shipped', 'delivered'];
 const STEP_NAME: Record<string, string> = { pending: 'Placed', contacted: 'Contacted', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered' };
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
 /** Placed → Delivered as a ticked list, with the day each step happened. */
 export function OrderSteps({ order }: { order: Order }) {
   if (order.status === 'cancelled') return <p className="text-[16px] font-semibold text-[#9E0808]">This order was cancelled.</p>;
@@ -137,7 +136,7 @@ export function OrderSteps({ order }: { order: Order }) {
             <span className="pt-1 text-[17px] font-semibold">
               {STEP_NAME[st]}
               <span className="block text-[15px] font-medium text-[#3B4675]">
-                {done && at[st] ? shortDay(at[st]) : next ? 'Next step' : ''}
+                {done && at[st] ? fmtDate(at[st]) : next ? 'Next step' : ''}
               </span>
             </span>
           </li>
@@ -165,8 +164,6 @@ export function OrderProgress({ status }: { status: OrderStatus }) {
 /** An event that keeps the status the same is an update the admin posted. */
 export const isUpdate = (e: OrderEvent) => !!e.from_status && e.from_status === e.to_status;
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-
 /** Everything that happened to the order, newest first. */
 export function OrderTimeline({ order }: { order: Order }) {
   const events = [...order.events].reverse();
@@ -186,7 +183,7 @@ export function OrderTimeline({ order }: { order: Order }) {
             <div className="min-w-0 flex-1">
               <p className="text-[15px]">
                 <b className={cn(i === 0 && 'text-h5-text')}>{update ? 'Update' : !e.from_status ? 'Order placed' : ORDER_STATUS_LABEL[e.to_status] || e.to_status}</b>
-                <span className="ml-2 text-[13px] text-h5-muted">{when(e.created_at)}</span>
+                <span className="ml-2 text-[13px] text-h5-muted">{fmtDate(e.created_at, 'dayTime')}</span>
               </p>
               {e.note && !(e.note === 'Placed on website' && !e.from_status) && (
                 <p className={cn('mt-0.5 break-words text-[14px]', update ? 'text-h5-text' : 'text-h5-muted')}>{e.note}</p>
@@ -200,7 +197,7 @@ export function OrderTimeline({ order }: { order: Order }) {
           <span className="relative mt-1 h-[11px] w-[11px] shrink-0 rounded-full bg-h5-muted/40 ring-4 ring-white" />
           <p className="text-[15px]">
             <b>Order placed</b>
-            <span className="ml-2 text-[13px] text-h5-muted">{when(order.created_at)}</span>
+            <span className="ml-2 text-[13px] text-h5-muted">{fmtDate(order.created_at, 'dayTime')}</span>
           </p>
         </li>
       )}

@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import apiClient, { listOf } from '@/lib/apiClient';
 import { errorMessage, qs } from '@/lib/data';
-import { inr } from '@/lib/pinene';
+import { inr, fmtDate } from '@/lib/pinene';
 import { AdminBody, AdminHeader, Table, Td } from '@/components/pa/admin';
 import { Order, OrderStatusPill } from '@/components/pa/orders';
 import { Spinner } from '@/components/pa/Section';
@@ -95,7 +95,7 @@ function OrdersInner() {
                       {o.payment_status === 'paid' && <span className="ml-1 text-[12px] font-semibold text-h5-green">Paid</span>}
                     </Td>
                     <Td className={cn('whitespace-nowrap', late && 'font-semibold text-h5-red')}>
-                      {new Date(o.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                      {fmtDate(o.created_at, 'dayPadTime')}
                       {late && <span className="block text-[12px]">Waiting over a day</span>}
                     </Td>
                     <Td>

@@ -6,13 +6,11 @@ import { BookOpen, CircleCheck, Copy, ExternalLink, MessageCircle, Truck } from 
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
-import { inr, whatsappLink } from '@/lib/pinene';
+import { inr, whatsappLink, fmtDate } from '@/lib/pinene';
 import { SET_LOOK } from '@/lib/sets';
 import { Panel } from '@/components/pa/dash';
 import { Modal } from '@/components/pa/Modal';
 import { Order, OrderStatusPill, OrderSteps, OrderTimeline, advanceText, lineTotal, studentCanCancel } from '@/components/pa/orders';
-
-const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The colour of the set's cover, guessed from the line's title ("NEET Set, Class 12"). */
 function toneFor(title: string, isSet: boolean) {
@@ -52,7 +50,7 @@ export function OrderView({ order, others = [], onChange }: { order: Order; othe
           <div className="flex flex-wrap items-center justify-between gap-3.5">
             <div>
               <h2 className="font-head text-[26px] font-bold leading-[1.2] md:text-[29px]">Order {o.order_number}</h2>
-              <p className="text-[#3B4675]">Placed on {longDay(o.created_at)}</p>
+              <p className="text-[#3B4675]">Placed on {fmtDate(o.created_at, 'date')}</p>
             </div>
             <OrderStatusPill status={o.status} />
           </div>
@@ -122,7 +120,7 @@ export function OrderView({ order, others = [], onChange }: { order: Order; othe
                     <span className="min-w-[180px] flex-1">
                       <strong className="group-hover:underline">{x.order_number}</strong>
                       <span className="block text-[15px] text-[#3B4675]">
-                        {x.items.map((i) => i.title).join(', ')}, {new Date(x.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+                        {x.items.map((i) => i.title).join(', ')}, {fmtDate(x.created_at, 'dayLong')}
                       </span>
                     </span>
                     <strong className="num">{inr(x.total)}</strong>
