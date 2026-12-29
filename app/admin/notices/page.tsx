@@ -6,7 +6,7 @@ import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage, useList } from '@/lib/data';
-import { AdminNotice, fromApiNotice, noticeType } from '@/lib/pinene';
+import { AdminNotice, fromApiNotice, noticeType, fmtDate } from '@/lib/pinene';
 import { AdminBody, AdminHeader, StatusPill, Table, Td } from '@/components/pa/admin';
 import { ConfirmDelete } from '@/components/pa/ConfirmDelete';
 import { Spinner } from '@/components/pa/Section';
@@ -21,7 +21,7 @@ const TABS = [
 
 const when = (n: AdminNotice) => {
   const iso = n.published_at || n.publish_at;
-  return iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+  return iso ? fmtDate(iso, 'dayPadTime') : '—';
 };
 
 export default function AdminNoticesPage() {

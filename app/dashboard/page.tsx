@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, ClipboardCheck, Percent, Trophy } from 'lucide-react';
 import { classLabel, targetLabel, useAuth } from '@/lib/AuthContext';
 import { useExams, useMyAttempts, useMyOrders, useNotifications } from '@/lib/data';
-import { dayMonth, fmtDuration, fmtTime } from '@/lib/pinene';
+import { dayMonth, fmtDuration, fmtTime, fmtDate } from '@/lib/pinene';
 import { DashBody, DashHeader, HistoryTable, Panel, StatTile, TrendBars, attemptStats } from '@/components/pa/dash';
 import { useExamAction } from '@/components/pa/exam';
 import { ExamAccessPanel, NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
@@ -17,7 +17,7 @@ function ago(iso: string) {
   if (d < 3600) return `${Math.max(1, Math.round(d / 60))} min ago`;
   if (d < 86400) return 'Today';
   if (d < 172800) return 'Yesterday';
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return fmtDate(iso);
 }
 
 const DOT: Record<string, string> = { exam_reminder: 'bg-[#D90A0A]', order: 'bg-[#0B49D8]', result: 'bg-h5-green', notice: 'bg-[#0B49D8]' };

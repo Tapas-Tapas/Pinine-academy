@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, BarChart3, CalendarClock, ChevronRight, Mail, MailCheck, Package, PenLine, Plus, Search, Users } from 'lucide-react';
 import apiClient, { listOf } from '@/lib/apiClient';
-import { ApiExam, EXAM_TYPES } from '@/lib/pinene';
+import { ApiExam, EXAM_TYPES, fmtDate } from '@/lib/pinene';
 import { activityText, AdminBody, AdminHeader, shortAgo } from '@/components/pa/admin';
 import { StatTile } from '@/components/pa/dash';
 import { cn } from '@/lib/utils';
@@ -58,7 +58,7 @@ export default function AdminDashboard() {
     .slice(0, 6)
     .reverse();
   const top = Math.max(1, ...chart.map((e) => e.registration_count || 0));
-  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = fmtDate(new Date(), 'weekday');
 
   const attention: { k: keyof typeof ATTN; icon: typeof Package; title: string; sub: string; href: string }[] = d
     ? [

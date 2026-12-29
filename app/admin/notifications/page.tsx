@@ -8,6 +8,7 @@ import apiClient, { errorMessage } from '@/lib/apiClient';
 import { activityText, AdminBody, AdminHeader, Table, Td } from '@/components/pa/admin';
 import { StatTile } from '@/components/pa/dash';
 import { Spinner } from '@/components/pa/Section';
+import { fmtDate } from '@/lib/pinene';
 
 interface Entry {
   actor: string | null;
@@ -152,7 +153,7 @@ export default function EmailActivityPage() {
                   )}
                 </Td>
                 <Td className="whitespace-nowrap">{e.actor || 'System'}</Td>
-                <Td className="whitespace-nowrap">{new Date(e.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Td>
+                <Td className="whitespace-nowrap">{fmtDate(e.created_at, 'dateTime')}</Td>
               </tr>
             ))}
             {!log.length && (

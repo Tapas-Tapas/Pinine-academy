@@ -397,15 +397,33 @@ export function fmtTime(d: Date) {
   return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace('am', 'AM').replace('pm', 'PM');
 }
 
-export function fmtDay(d: Date) {
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ',');
+/** Every date style the site shows, so the same kind of date always looks the same.
+ * Examples are for Thu 5 March 2026, 3:45 pm. */
+const DATE_STYLES = {
+  day: ['en-GB', { day: 'numeric', month: 'short' }], // 5 Mar
+  dayLong: ['en-GB', { day: 'numeric', month: 'long' }], // 5 March
+  date: ['en-GB', { day: 'numeric', month: 'long', year: 'numeric' }], // 5 March 2026
+  dayPad: ['en-GB', { day: '2-digit', month: 'short' }], // 05 Mar
+  datePad: ['en-GB', { day: '2-digit', month: 'short', year: 'numeric' }], // 05 Mar 2026
+  weekday: ['en-GB', { weekday: 'long', day: 'numeric', month: 'long' }], // Thursday 5 March
+  weekdayShort: ['en-GB', { weekday: 'short', day: 'numeric', month: 'short' }], // Thu 5 Mar
+  dateTime: ['en-IN', { dateStyle: 'medium', timeStyle: 'short' }], // 5 Mar 2026, 3:45 pm
+  dayTime: ['en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }], // 5 Mar, 3:45 pm
+  dayPadTime: ['en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }], // 05 Mar, 3:45 pm
+} satisfies Record<string, [string, Intl.DateTimeFormatOptions]>;
+
+export function fmtDate(d: Date | string, style: keyof typeof DATE_STYLES = 'day') {
+  const [locale, options] = DATE_STYLES[style];
+  return new Date(d).toLocaleString(locale, options);
 }
+
+export const fmtDay = (d: Date) => fmtDate(d, 'weekdayShort');
 
 export function dayMonth(iso: string) {
   const d = new Date(iso);
   return {
     day: String(d.getDate()).padStart(2, '0'),
-    month: d.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase(),
+    month: d.toLocaleString('en-GB', { month: 'short' }).toUpperCase(),
   };
 }
 

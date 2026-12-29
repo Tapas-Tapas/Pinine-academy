@@ -1,4 +1,4 @@
-import apiClient from './apiClient';
+import apiClient, { errorMessage } from './apiClient';
 
 /** Upload an image straight to Cloudinary with a short-lived signature from the backend.
  * `label` (a book or notice title, a name) becomes a readable file name, so files can be told
@@ -22,3 +22,7 @@ export async function uploadImage(
   if (!res.ok) throw new Error(body?.error?.message || 'Upload failed.');
   return { url: body.secure_url, public_id: body.public_id };
 }
+
+/** The sentence to show when an upload fails: our own size/Cloudinary message, or the server's. */
+export const uploadError = (e: unknown, fallback: string) =>
+  e instanceof Error && !('response' in e) ? e.message : errorMessage(e, fallback);

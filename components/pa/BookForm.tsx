@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { ApiBook, BOOK_CATEGORIES, bookCategoryLabel, fromApiBook } from '@/lib/pinene';
-import { uploadImage } from '@/lib/upload';
+import { uploadError, uploadImage } from '@/lib/upload';
 import { CROP, useImageCropper } from './ImageCropper';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
 import { BookCover, CoverTile } from './BookCover';
@@ -66,7 +66,7 @@ export function BookForm({ book }: { book?: ApiBook }) {
       setF((x) => ({ ...x, cover_url: url, cover_public_id: public_id }));
       toast.success('Cover uploaded');
     } catch (e) {
-      toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the cover.'), {
+      toast.error(uploadError(e, 'Could not upload the cover.'), {
         description: 'You can paste an image URL instead.',
       });
     } finally {

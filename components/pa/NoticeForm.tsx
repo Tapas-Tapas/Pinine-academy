@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import apiClient, { listOf } from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { AdminNotice, ApiExam, NOTICE_AUDIENCES, dayMonth, fromApiNotice, noticeType } from '@/lib/pinene';
-import { uploadImage } from '@/lib/upload';
+import { uploadError, uploadImage } from '@/lib/upload';
 import { CROP, useImageCropper } from './ImageCropper';
 import { AdminBody, AdminHeader, Check, Field, FormCard, MobileActions } from './admin';
 import { MathText } from './MathText';
@@ -83,7 +83,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
       setF((x) => ({ ...x, attachment_url: url }));
       toast.success('File attached');
     } catch (e) {
-      toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the file.'), { description: 'You can paste a link instead.' });
+      toast.error(uploadError(e, 'Could not upload the file.'), { description: 'You can paste a link instead.' });
     } finally {
       setUploading(false);
     }
@@ -100,7 +100,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
       const { url } = await uploadImage(file, 'notice', `${f.title} poster`);
       setF((x) => ({ ...x, image_url: url }));
     } catch (e) {
-      toast.error(e instanceof Error && !('response' in e) ? e.message : errorMessage(e, 'Could not upload the poster.'));
+      toast.error(uploadError(e, 'Could not upload the poster.'));
     } finally {
       setPosterBusy(false);
     }

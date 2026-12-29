@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/AuthContext';
 import { useNotices, useNotifications } from '@/lib/data';
-import { dayMonth, noticeType } from '@/lib/pinene';
+import { dayMonth, noticeType, fmtDate } from '@/lib/pinene';
 import { DashBody, DashHeader, Panel } from '@/components/pa/dash';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
@@ -37,7 +37,7 @@ export default function StudentNoticesPage() {
                       {n.body && <span className="block text-[15px] text-[#3B4675]">{n.body}</span>}
                     </span>
                     <span className="shrink-0 text-[15px] text-[#3B4675]">
-                      {new Date(n.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      {fmtDate(n.created_at)}
                     </span>
                   </Link>
                 </li>

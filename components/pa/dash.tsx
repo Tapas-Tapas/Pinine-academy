@@ -6,6 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import { H5_WRAP, PageBand } from '@/components/pa/h5';
 import { cn } from '@/lib/utils';
 import type { MyAttempt } from '@/lib/data';
+import { fmtDate } from '@/lib/pinene';
 
 const TABS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -204,7 +205,7 @@ export function HistoryTable({ rows }: { rows: MyAttempt[] }) {
             <td className={cn(cell, 'max-md:col-span-2 max-md:!text-[17px] md:table-cell md:pl-0')}>
               <strong>{h.exam_title}</strong>
             </td>
-            <td className={cn(cell, 'md:table-cell')}>{new Date(h.submitted_at || h.started_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td>
+            <td className={cn(cell, 'md:table-cell')}>{fmtDate(h.submitted_at || h.started_at)}</td>
             {h.result_ready ? (
               <>
                 <td data-l="Marks" className={cn(cell, tag, 'num md:table-cell md:before:hidden')}>
