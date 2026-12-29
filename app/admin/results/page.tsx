@@ -77,29 +77,29 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-[19px] font-semibold">{exam.title}</h2>
-          <p className="text-[13px] text-slate">
+          <h2 className="font-head text-[19px] font-semibold">{exam.title}</h2>
+          <p className="text-[14px] text-h5-muted">
             {rows.length} graded{pending ? `, ${pending} still writing or being checked` : ''}
             {avg !== null && rows[0] ? ` · average ${avg} / ${rows[0].max_score}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-ghost btn-sm" onClick={csv} disabled={!rows.length}>
+          <button className="h5-btn h5-btn-line h5-btn-sm" onClick={csv} disabled={!rows.length}>
             Download CSV
           </button>
           {exam.category === 'live' && status === 'closed' && (
-            <button className="btn btn-teal btn-sm" onClick={publish} disabled={busy || pending > 0}>
+            <button className="h5-btn h5-btn-green h5-btn-sm" onClick={publish} disabled={busy || pending > 0}>
               {busy ? 'Publishing…' : 'Publish results'}
             </button>
           )}
           {status === 'published' && (
-            <Link href={`/admin/notices/create?exam=${exam.id}&type=result`} className="btn btn-ghost btn-sm">
+            <Link href={`/admin/notices/create?exam=${exam.id}&type=result`} className="h5-btn h5-btn-line h5-btn-sm">
               Post a result notice
             </Link>
           )}
         </div>
       </div>
-      {pending > 0 && status === 'closed' && <p className="rounded-lg bg-mustard-soft px-3 py-2 text-[13px] text-mustard-dark">Publishing unlocks once every attempt is graded. Grading runs every minute.</p>}
+      {pending > 0 && status === 'closed' && <p className="rounded-lg bg-h5-yellow-soft px-3 py-2 text-[14px] text-h5-yellow-ink">Publishing unlocks once every attempt is graded. Grading runs every minute.</p>}
       {!data ? (
         <div className="grid place-items-center py-10">
           <Spinner />
@@ -111,9 +111,9 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
               <Td className="num font-semibold">{r.rank ?? '—'}</Td>
               <Td>
                 <span className="block font-semibold">{r.name}</span>
-                <span className="text-[12px] text-slate">{r.student}</span>
+                <span className="text-[13px] text-h5-muted">{r.student}</span>
               </Td>
-              <Td className="font-mono text-[12px]">{r.reg_code || '—'}</Td>
+              <Td className="font-mono text-[13px]">{r.reg_code || '—'}</Td>
               <Td className="num whitespace-nowrap">
                 {r.score} / {r.max_score}
               </Td>
@@ -122,17 +122,17 @@ function ExamResults({ exam, onPublished }: { exam: ApiExam; onPublished: () => 
               </Td>
               <Td className="num">{Math.round(r.accuracy)}%</Td>
               <Td className="num whitespace-nowrap">{mins(r.time_used_seconds)}</Td>
-              <Td className={r.end_reason ? 'font-semibold text-live' : 'num text-slate'}>
+              <Td className={r.end_reason ? 'font-semibold text-h5-red' : 'num text-h5-muted'}>
                 <span className="num">
                   {r.tab_switches} left · {r.screenshot_attempts} screenshot
                 </span>
-                {r.end_reason && <span className="block text-[12px]">Auto-submitted</span>}
+                {r.end_reason && <span className="block text-[13px]">Auto-submitted</span>}
               </Td>
             </tr>
           ))}
           {!rows.length && (
             <tr>
-              <Td className="py-8 text-center text-slate">No graded attempts yet.</Td>
+              <Td className="py-8 text-center text-h5-muted">No graded attempts yet.</Td>
             </tr>
           )}
         </Table>
@@ -162,20 +162,20 @@ function ResultsInner() {
         ) : (
           <Table head={['Exam', 'Closed', 'Attempts', 'Status', { label: '', className: 'text-right' }]}>
             {exams.map((e) => (
-              <tr key={e.id} className={String(e.id) === selected ? 'bg-teal-soft/40' : ''}>
+              <tr key={e.id} className={String(e.id) === selected ? 'bg-h5-green-soft/40' : ''}>
                 <Td className="font-semibold">{e.title}</Td>
                 <Td className="whitespace-nowrap">{e.closes_at ? fmtDay(new Date(e.closes_at)) : 'Any time'}</Td>
                 <Td className="num">{e.registration_count ?? '—'} registered</Td>
                 <Td>
                   {waiting(e) ? (
-                    <span className="tag bg-mustard-soft text-mustard-dark">Waiting to publish</span>
+                    <span className="h5-k bg-h5-yellow-soft text-h5-yellow-ink">Waiting to publish</span>
                   ) : (
                     <ExamStatusPill exam={{ status: e.effective_status || e.status, category: e.category }} />
                   )}
                 </Td>
-                <Td className="text-right text-[13px] font-semibold">
+                <Td className="text-right text-[14px] font-semibold">
                   <button
-                    className="text-teal hover:underline"
+                    className="text-h5-green hover:underline"
                     onClick={() => {
                       router.replace(`/admin/results?exam=${e.id}`, { scroll: false });
                       // The results open under the list; bring them into view.
@@ -189,7 +189,7 @@ function ResultsInner() {
             ))}
             {!exams.length && (
               <tr>
-                <Td className="py-8 text-center text-slate">Results appear once an exam is scheduled and students take it.</Td>
+                <Td className="py-8 text-center text-h5-muted">Results appear once an exam is scheduled and students take it.</Td>
               </tr>
             )}
           </Table>

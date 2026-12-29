@@ -1,5 +1,6 @@
 'use client';
 
+import { Children, cloneElement, Fragment, isValidElement } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -16,77 +17,108 @@ export function AdminHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 px-4 pt-5 sm:flex-row sm:items-end sm:justify-between md:px-8 md:pt-7">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
         {back && (
-          <Link href={back.href} className="mb-1 inline-flex items-center gap-1 text-[13px] font-semibold text-teal">
-            <ChevronLeft className="h-3.5 w-3.5" /> {back.label}
+          <Link href={back.href} className="h5-link -mt-2 mb-0.5 min-h-10 text-[15px]">
+            <ChevronLeft className="h-4 w-4" aria-hidden /> {back.label}
           </Link>
         )}
-        <h1 className="font-display text-[26px] font-bold leading-tight md:text-[28px]">{title}</h1>
-        {sub && <p className="mt-0.5 text-[14px] text-slate">{sub}</p>}
+        <h1 className="font-head text-[30px] font-bold leading-[1.1] text-h5-text [font-stretch:90%] md:text-[36px]">{title}</h1>
+        {sub && <p className="mt-[5px] font-medium text-[#3B4675]">{sub}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex w-full flex-wrap items-center gap-2.5 max-md:[&>*]:flex-[1_1_auto] md:w-auto">{children}</div>}
     </div>
   );
 }
 
 export function AdminBody({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('space-y-4 px-4 pt-5 md:px-8 md:pt-6', className)}>{children}</div>;
+  return <div className={cn('flex flex-col gap-[18px] md:gap-[22px]', className)}>{children}</div>;
 }
 
+/** Colour of each status label, using the site's small coloured tags. */
 export function StatusPill({ status }: { status: string }) {
   const s = status.toUpperCase();
-  const map: Record<string, [string, string]> = {
-    LIVE: ['Live', 'bg-live-soft text-live'],
-    ONGOING: ['Live', 'bg-live-soft text-live'],
-    SCHEDULED: ['Scheduled', 'bg-mustard-soft text-mustard-dark'],
-    UPCOMING: ['Scheduled', 'bg-mustard-soft text-mustard-dark'],
-    DRAFT: ['Draft', 'bg-paper-2 text-ink'],
-    PUBLISHED: ['Published', 'bg-teal-soft text-teal'],
-    ACTIVE: ['Published', 'bg-teal-soft text-teal'],
-    COMPLETED: ['Completed', 'bg-brand-blue-soft text-brand-blue'],
-    EXPIRED: ['Expired', 'bg-paper-2 text-slate'],
-    CLOSED: ['Closed', 'bg-brand-blue-soft text-brand-blue'],
-    RESULTS: ['Results out', 'bg-teal-soft text-teal'],
+  const map: Record<string, [string, string?]> = {
+    LIVE: ['Live', 'r'],
+    ONGOING: ['Live', 'r'],
+    SCHEDULED: ['Scheduled', 'v'],
+    UPCOMING: ['Scheduled', 'v'],
+    DRAFT: ['Draft'],
+    PUBLISHED: ['Published', 'g'],
+    ACTIVE: ['Published', 'g'],
+    COMPLETED: ['Completed', 'b'],
+    EXPIRED: ['Expired'],
+    CLOSED: ['Closed', 'y'],
+    RESULTS: ['Results out', 'g'],
   };
-  const [label, cls] = map[s] || [status, 'bg-paper-2 text-ink'];
-  return <span className={cn('tag', cls)}>{label}</span>;
+  const [label, k] = map[s] || [status];
+  return (
+    <span className="h5-k" data-k={k}>
+      {label}
+    </span>
+  );
 }
 
+/**
+ * A white card holding a table. On phones each row becomes a small card: the first cell is the title
+ * and the others show their column name in front, so nothing needs sideways scrolling.
+ */
 export function Table({ head, children, className }: { head: (string | { label: string; className?: string })[]; children: React.ReactNode; className?: string }) {
+  const labels = head.map((h) => (typeof h === 'string' ? h : h.label));
+  const label = (row: React.ReactNode): React.ReactNode => {
+    if (!isValidElement<{ children?: React.ReactNode }>(row)) return row;
+    if (row.type === Fragment) return Children.map(row.props.children, label);
+    if (row.type !== 'tr') return row;
+    let i = 0;
+    return cloneElement(
+      row,
+      {},
+      Children.map(row.props.children, (cell) => {
+        if (!isValidElement(cell)) return cell;
+        const l = labels[i++] || '';
+        return cloneElement(cell as React.ReactElement<{ 'data-l'?: string }>, { 'data-l': l });
+      }),
+    );
+  };
   return (
-    <div className={cn('pa-card overflow-x-auto', className)}>
-      <table className="w-full min-w-[640px] text-left text-[14px]">
-        <thead className="bg-paper/70 text-[12px] text-slate">
-          <tr>
-            {head.map((h, i) => {
-              const o = typeof h === 'string' ? { label: h } : h;
-              return (
-                <th key={i} className={cn('px-4 py-2.5 font-medium first:pl-5 last:pr-5', o.className)}>
-                  {o.label}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
-      </table>
+    <div className={cn('h5-card !px-4 !py-2 md:!px-[22px] md:!py-3', className)}>
+      <div className="lg:overflow-x-auto">
+        <table className="pa-rt w-full text-left lg:min-w-[640px]">
+          <thead>
+            <tr>
+              {head.map((h, i) => {
+                const o = typeof h === 'string' ? { label: h } : h;
+                return (
+                  <th key={i} className={cn('whitespace-nowrap border-b-2 border-[#CBD9F6] px-3 py-2.5 text-[15px] font-semibold text-[#3B4675] first:pl-0 last:pr-0', o.className)}>
+                    {o.label}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>{Children.map(children, label)}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-export function Td({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <td className={cn('px-4 py-3 first:pl-5 last:pr-5', className)}>{children}</td>;
+export function Td({ children, className, ...rest }: { children?: React.ReactNode; className?: string; colSpan?: number }) {
+  return (
+    <td className={cn('px-3 py-[13px] align-middle text-[16px] font-medium first:pl-0 last:pr-0', className)} {...rest}>
+      {children}
+    </td>
+  );
 }
 
 export function FormCard({ title, hint, children, action, className }: { title: string; hint?: string; children: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('pa-card p-5', className)}>
+    <section className={cn('h5-card', className)}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-[17px] font-semibold">{title}</h2>
-          {hint && <p className="mt-0.5 text-[13px] text-slate">{hint}</p>}
+          <h2 className="font-head text-[23px] font-bold leading-[1.2] [font-stretch:90%] md:text-[25px]">{title}</h2>
+          {hint && <p className="mt-1 text-[15px] text-[#3B4675]">{hint}</p>}
         </div>
         {action}
       </div>
@@ -98,8 +130,8 @@ export function FormCard({ title, hint, children, action, className }: { title: 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (
     <label className={cn('block', className)}>
-      <span className="field-label">{label}</span>
-      {hint && <span className="-mt-1 mb-1.5 block text-[12px] text-slate">{hint}</span>}
+      <span className="h5-label">{label}</span>
+      {hint && <span className="-mt-1 mb-1.5 block text-[14px] text-[#3B4675]">{hint}</span>}
       {children}
     </label>
   );
@@ -107,16 +139,16 @@ export function Field({ label, hint, children, className }: { label: string; hin
 
 export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-2.5 py-1 text-[14px]">
-      <input type="checkbox" className="check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex min-h-11 items-center gap-2.5 py-1 text-[16px]">
+      <input type="checkbox" className="h-5 w-5 accent-h5-green" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
 }
 
-/** Sticky action bar on mobile for long admin forms. */
+/** Sticky action bar on mobile for long admin forms, sitting above the phone menu bar. */
 export function MobileActions({ children }: { children: React.ReactNode }) {
-  return <div className="fixed inset-x-0 bottom-[57px] z-30 grid grid-cols-[1fr_1.6fr] gap-3 border-t border-line bg-white p-3 md:hidden">{children}</div>;
+  return <div className="fixed inset-x-0 bottom-[78px] z-30 grid grid-cols-[1fr_1.6fr] gap-3 border-t border-[#D5DEF5] bg-white p-3 md:hidden">{children}</div>;
 }
 
 const ACTION_WORDS: Record<string, string> = {
@@ -190,6 +222,11 @@ export const shortAgo = (iso: string) => {
  * Practice and PYQ papers go straight from draft to "Open". */
 export function ExamStatusPill({ exam }: { exam: { status?: string; category?: string } }) {
   const s = exam.status || 'draft';
-  if (exam.category && exam.category !== 'live' && s !== 'draft') return <span className="tag bg-teal-soft text-teal">Open</span>;
+  if (exam.category && exam.category !== 'live' && s !== 'draft')
+    return (
+      <span className="h5-k" data-k="g">
+        Open
+      </span>
+    );
   return <StatusPill status={s === 'published' ? 'RESULTS' : s} />;
 }

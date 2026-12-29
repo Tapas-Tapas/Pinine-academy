@@ -11,7 +11,7 @@ from core.models import AuditLog, ContactMessage
 from exams import services as exam_services
 from orders.models import Order
 
-from .helpers import client_for, make_book, make_exam, make_user, open_exam
+from .helpers import client_for, make_book, make_book_order, make_exam, make_user, open_exam
 from .test_accounts_orders import DETAILS
 
 API = "/api/v1/admin"
@@ -59,22 +59,18 @@ class StudentPowerTests(AdminTestCase):
 class OrderPowerTests(AdminTestCase):
     def setUp(self):
         super().setUp()
-        self.book = make_book(stock=5)
-        student = client_for(make_user("s@example.com"))
-        num = student.post("/api/v1/orders", {"idempotency_key": "key-00000001",
-                                              "items": [{"book_id": self.book.pk, "quantity": 2}], **DETAILS},
-                           format="json").data["order_number"]
-        self.order = Order.objects.get(order_number=num)
+        self.book = make_book()
+        # An older single-book order, from before books were sold only as sets.
+        self.order = make_book_order(make_user("s@example.com"), self.book, 2)
 
     def move(self, to):
         return self.admin.post(f"{API}/orders/{self.order.pk}/transition", {"to_status": to, "note": "ok"}, format="json")
 
-    def test_full_delivery_path_and_stock(self):
+    def test_full_delivery_path(self):
         for to in ["contacted", "confirmed", "packed", "shipped", "delivered"]:
             r = self.move(to)
             self.assertEqual(r.status_code, 200, (to, r.data))
             self.assertEqual(r.data["status"], to)
-        self.assertEqual(Book.objects.get(pk=self.book.pk).stock, 3)
         self.assertEqual(self.order.events.count(), 6)  # placed, then five moves
 
     def test_wrong_moves_are_refused(self):
@@ -139,10 +135,10 @@ class ContactAndChapterTests(AdminTestCase):
         self.assertEqual(self.admin.get(f"{API}/contact-messages", {"handled": "false"}).data["count"], 0)
 
     def test_chapters_show_on_the_book_page(self):
+        from books.models import Chapter
+
         b = make_book()
-        r = self.admin.post(f"{API}/chapters", {"book": b.pk, "number": 1, "title": "Motion"}, format="json")
-        self.assertEqual(r.status_code, 201)
-        self.assertEqual(self.admin.post(f"{API}/chapters", {"book": b.pk, "number": 1, "title": "Again"}, format="json").status_code, 400)
+        Chapter.objects.create(book=b, number=1, title="Motion")
         titles = [c["title"] for c in APIClient().get(f"/api/v1/books/{b.slug}/chapters").data]
         self.assertEqual(titles, ["Motion"])
 
@@ -151,12 +147,11 @@ class BookPowerTests(AdminTestCase):
     """Books in the new format: one book covers a range of modules in a series."""
 
     BOOK = {"title": "JEE Physics for Class 11", "slug": "jee-physics-class-11-modules-1-4", "category": "jee",
-            "subject": "Physics", "series": "JEE Physics", "module": 1, "module_to": 4,
-            "price": "1596.00", "mrp": "1996.00", "stock": 20}
+            "subject": "Physics", "series": "JEE Physics", "module": 1, "module_to": 4}
 
     def test_admin_list_has_every_book(self):
         # 100 hidden older books plus 5 on the store: the admin page must reach all of them.
-        Book.objects.bulk_create([Book(title=f"Old {i}", slug=f"old-{i}", category="jee", price=1, mrp=1, is_active=False)
+        Book.objects.bulk_create([Book(title=f"Old {i}", slug=f"old-{i}", category="jee", is_active=False)
                                   for i in range(100)])
         for i in range(5):
             make_book(f"Zeta {i}")
@@ -191,10 +186,9 @@ class BookPowerTests(AdminTestCase):
 class DashboardAndUploadTests(AdminTestCase):
     def test_dashboard_counts(self):
         make_user("s@example.com")
-        make_book(stock=3)
         ContactMessage.objects.create(name="Asha", email="a@example.com", message="Hi")
         d = self.admin.get(f"{API}/dashboard").data
-        self.assertEqual((d["students"], d["books_low_stock"], d["contact_unhandled"]), (1, 1, 1))
+        self.assertEqual((d["students"], d["contact_unhandled"]), (1, 1))
 
     @override_settings(CLOUDINARY_URL="")
     def test_upload_without_cloudinary_says_so(self):
@@ -220,3 +214,26 @@ class DashboardAndUploadTests(AdminTestCase):
         from core.cloudinary import sign as cl_sign
         params = {k: a[k] for k in ("folder", "public_id", "timestamp")}
         self.assertEqual(a["signature"], cl_sign(params, "secret456"))
+
+
+class BookSetAdminTests(AdminTestCase):
+    def test_admin_changes_price_but_not_which_set_it_is(self):
+        from books.models import BookSet
+
+        s = BookSet.objects.get(kind="neet", class_level=12)
+        r = self.admin.patch(f"{API}/book-sets/{s.pk}", {"price": "5800", "kind": "jee", "class_level": 9}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        s.refresh_from_db()
+        self.assertEqual((s.kind, s.class_level, str(s.price)), ("neet", 12, "5800.00"))
+        self.assertTrue(AuditLog.objects.filter(action="bookset.update").exists())
+        self.assertEqual(self.admin.patch(f"{API}/book-sets/{s.pk}", {"price": "0"}, format="json").status_code, 400)
+
+    def test_sets_cannot_be_added_or_deleted_and_students_are_refused(self):
+        from books.models import BookSet
+
+        s = BookSet.objects.first()
+        self.assertEqual(self.admin.delete(f"{API}/book-sets/{s.pk}").status_code, 405)
+        self.assertEqual(self.admin.post(f"{API}/book-sets", {"kind": "jee", "class_level": 11}, format="json").status_code, 405)
+        student = client_for(make_user("st@example.com"))
+        self.assertEqual(student.patch(f"{API}/book-sets/{s.pk}", {"price": "1"}, format="json").status_code, 403)
+        self.assertEqual(BookSet.objects.count(), 6)

@@ -7,7 +7,7 @@ import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { inr } from '@/lib/pinene';
 import { AdminBody, AdminHeader, Field, FormCard } from '@/components/pa/admin';
-import { ORDER_NEXT, ORDER_STATUS_LABEL, Order, OrderProgress, OrderStatus, OrderStatusPill, OrderTimeline, lineTotal } from '@/components/pa/orders';
+import { ORDER_NEXT, ORDER_STATUS_LABEL, Order, OrderProgress, OrderStatus, OrderStatusPill, OrderTimeline, advanceText, lineTotal } from '@/components/pa/orders';
 import { Spinner } from '@/components/pa/Section';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +54,7 @@ export default function AdminOrderDetail() {
       .catch(() => setError(true));
   }, [id]);
 
-  if (error) return <p className="px-8 py-16 text-center text-slate">Couldn&apos;t load this order.</p>;
+  if (error) return <p className="px-8 py-16 text-center text-h5-muted">Couldn&apos;t load this order.</p>;
   if (!o) return <div className="grid place-items-center py-24"><Spinner /></div>;
 
   const move = async (to: OrderStatus) => {
@@ -110,7 +110,7 @@ export default function AdminOrderDetail() {
   return (
     <>
       <AdminHeader title={o.order_number} back={{ href: '/admin/orders', label: 'Orders' }} sub={<OrderStatusPill status={o.status} />}>
-        <a href={`https://wa.me/${toWa(o.whatsapp)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="btn btn-wa">
+        <a href={`https://wa.me/${toWa(o.whatsapp)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="h5-btn h5-btn-wa">
           Message on WhatsApp
         </a>
       </AdminHeader>
@@ -122,9 +122,9 @@ export default function AdminOrderDetail() {
             </FormCard>
           )}
           <FormCard title="Books">
-            <ul className="divide-y divide-line text-sm">
+            <ul className="divide-y divide-h5-edge text-[15px]">
               {o.items.map((i) => (
-                <li key={i.book_id} className="flex justify-between gap-3 py-2.5">
+                <li key={i.book_set_id ? `s${i.book_set_id}` : `b${i.book_id}`} className="flex justify-between gap-3 py-2.5">
                   <span>
                     <b>{i.title}</b> × {i.quantity}
                   </span>
@@ -132,25 +132,31 @@ export default function AdminOrderDetail() {
                 </li>
               ))}
             </ul>
-            <dl className="mt-2 space-y-1 border-t border-line pt-3 text-sm">
+            <dl className="mt-2 space-y-1 border-t border-h5-edge pt-3 text-[15px]">
               <div className="flex justify-between">
-                <dt className="text-slate">Books</dt>
+                <dt className="text-h5-muted">Books</dt>
                 <dd className="num">{inr(Number(o.subtotal))}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate">Delivery</dt>
+                <dt className="text-h5-muted">Delivery</dt>
                 <dd>{Number(o.shipping_fee) ? inr(Number(o.shipping_fee)) : 'Free'}</dd>
               </div>
               <div className="flex justify-between font-semibold">
                 <dt>Total</dt>
                 <dd className="num">{inr(Number(o.total))}</dd>
               </div>
+              {advanceText(o) && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-h5-muted">Advance</dt>
+                  <dd className="num text-right">{advanceText(o)}</dd>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-1">
-                <dt className="text-slate">Payment</dt>
-                <dd className={cn('font-semibold', o.payment_status === 'paid' ? 'text-ok' : 'text-mustard-dark')}>
+                <dt className="text-h5-muted">Payment</dt>
+                <dd className={cn('font-semibold', o.payment_status === 'paid' ? 'text-h5-green' : 'text-h5-yellow-ink')}>
                   {o.payment_status === 'paid' ? `Paid${o.payment_method ? ` · ${o.payment_method.replace('_', ' ')}` : ''}` : o.payment_status === 'refunded' ? 'Refunded' : 'Not paid yet'}
                   {o.payment_status === 'unpaid' && o.status !== 'cancelled' && (
-                    <button onClick={markPaid} disabled={!!busy} className="ml-3 text-[13px] text-teal underline">
+                    <button onClick={markPaid} disabled={!!busy} className="ml-3 text-[14px] text-h5-blue underline font-bold">
                       Mark paid
                     </button>
                   )}
@@ -167,33 +173,33 @@ export default function AdminOrderDetail() {
             {next.length ? (
               <div className="space-y-3">
                 <Field label="Note for the history (optional)">
-                  <input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Paid by UPI, courier AWB 1234…" />
+                  <input className="h5-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Paid by UPI, courier AWB 1234…" />
                 </Field>
                 {next.map((s) => (
                   <div key={s}>
-                    <button onClick={() => move(s)} disabled={!!busy} className={cn('btn w-full', s === 'cancelled' ? 'btn-ghost text-live' : 'btn-teal')}>
+                    <button onClick={() => move(s)} disabled={!!busy} className={cn('h5-btn w-full', s === 'cancelled' ? 'h5-btn-line text-h5-red' : 'h5-btn-green')}>
                       {busy === s ? 'Saving…' : ACTION_LABEL[s]}
                     </button>
-                    {ACTION_HINT[s] && <p className="mt-1 text-[12px] text-slate">{ACTION_HINT[s]}</p>}
+                    {ACTION_HINT[s] && <p className="mt-1 text-[13px] text-h5-muted">{ACTION_HINT[s]}</p>}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate">{o.status === 'delivered' ? 'This order is complete.' : 'This order was cancelled.'}</p>
+              <p className="text-[15px] text-h5-muted">{o.status === 'delivered' ? 'This order is complete.' : 'This order was cancelled.'}</p>
             )}
           </FormCard>
           {o.status !== 'cancelled' && (
             <FormCard title="Post an update" hint="For news that isn't a status change. The student gets a notification.">
               <div className="space-y-3">
                 <textarea
-                  className="field min-h-[84px]"
+                  className="h5-input min-h-[84px]"
                   value={update}
                   onChange={(e) => setUpdate(e.target.value)}
                   maxLength={300}
                   placeholder="Book 3 is reprinting, so the set ships on Monday."
                   aria-label="Update for the student"
                 />
-                <button onClick={() => postUpdate('note')} disabled={!!busy || !update.trim()} className="btn btn-teal w-full">
+                <button onClick={() => postUpdate('note')} disabled={!!busy || !update.trim()} className="h5-btn h5-btn-green w-full">
                   {busy === 'note' ? 'Sending…' : 'Send update'}
                 </button>
               </div>
@@ -203,22 +209,22 @@ export default function AdminOrderDetail() {
             <FormCard title="Courier details" hint="Shown to the student with a Track parcel button. Saving them the first time also emails the student.">
               <div className="space-y-3">
                 <Field label="Courier">
-                  <input className="field" value={courier.courier} maxLength={60} placeholder="India Post, DTDC…" onChange={(e) => setCourier({ ...courier, courier: e.target.value })} />
+                  <input className="h5-input" value={courier.courier} maxLength={60} placeholder="India Post, DTDC…" onChange={(e) => setCourier({ ...courier, courier: e.target.value })} />
                 </Field>
                 <Field label="Tracking number">
-                  <input className="field" value={courier.tracking_number} maxLength={60} onChange={(e) => setCourier({ ...courier, tracking_number: e.target.value })} />
+                  <input className="h5-input" value={courier.tracking_number} maxLength={60} onChange={(e) => setCourier({ ...courier, tracking_number: e.target.value })} />
                 </Field>
                 <Field label="Tracking link (optional)">
-                  <input className="field" type="url" inputMode="url" value={courier.tracking_url} maxLength={300} placeholder="https://" onChange={(e) => setCourier({ ...courier, tracking_url: e.target.value })} />
+                  <input className="h5-input" type="url" inputMode="url" value={courier.tracking_url} maxLength={300} placeholder="https://" onChange={(e) => setCourier({ ...courier, tracking_url: e.target.value })} />
                 </Field>
-                <button onClick={() => postUpdate('courier')} disabled={!!busy || !courierChanged} className="btn btn-ghost w-full">
+                <button onClick={() => postUpdate('courier')} disabled={!!busy || !courierChanged} className="h5-btn h5-btn-line w-full">
                   {busy === 'courier' ? 'Saving…' : 'Save courier details'}
                 </button>
               </div>
             </FormCard>
           )}
           <FormCard title="Deliver to">
-            <p className="text-sm leading-relaxed">
+            <p className="text-[15px] leading-relaxed">
               <b>{o.name}</b>
               <br />
               WhatsApp {o.whatsapp}
@@ -234,7 +240,7 @@ export default function AdminOrderDetail() {
               {o.city}
               {o.state && `, ${o.state}`} – {o.pin_code}
             </p>
-            {o.note && <p className="mt-3 rounded-lg bg-paper p-3 text-[13px]">Note from student: {o.note}</p>}
+            {o.note && <p className="mt-3 rounded-lg bg-h5-soft p-3 text-[14px]">Note from student: {o.note}</p>}
           </FormCard>
         </div>
       </AdminBody>

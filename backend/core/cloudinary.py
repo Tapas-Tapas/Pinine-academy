@@ -94,12 +94,12 @@ def refs_of(obj) -> set:
     from exams.models import Exam, Question
     from notices.models import Notice
 
-    from .models import TeamMember, WeeklyTopper
+    from .models import TeamMember
 
     found = set()
     if isinstance(obj, Book):
         found |= {image_ref(obj.cover_public_id), ref_from_url(obj.cover_url)} | refs_in_text(obj.description)
-    elif isinstance(obj, (TeamMember, WeeklyTopper)):
+    elif isinstance(obj, TeamMember):
         found |= {image_ref(obj.photo_public_id), ref_from_url(obj.photo_url)}
     elif isinstance(obj, Notice):
         found |= {ref_from_url(obj.image_url), ref_from_url(obj.attachment_url)} | refs_in_text(obj.body)
@@ -122,10 +122,10 @@ def in_use() -> set:
     from exams.models import Exam, Question
     from notices.models import Notice
 
-    from .models import TeamMember, WeeklyTopper
+    from .models import TeamMember
 
     used = set()
-    for qs in (Book.objects.all(), TeamMember.objects.all(), WeeklyTopper.objects.all(), Notice.objects.all(),
+    for qs in (Book.objects.all(), TeamMember.objects.all(), Notice.objects.all(),
                Exam.objects.all(), Question.objects.select_related("key")):
         for obj in qs.iterator(chunk_size=500):
             used |= refs_of(obj)

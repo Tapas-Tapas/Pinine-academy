@@ -22,9 +22,6 @@ class Book(models.Model):
     edition = models.CharField(max_length=40, blank=True)
     pages = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
-    price = models.DecimalField(max_digits=8, decimal_places=2)
-    mrp = models.DecimalField(max_digits=8, decimal_places=2)
-    stock = models.PositiveIntegerField(default=0)
     weight_grams = models.PositiveIntegerField(null=True, blank=True)
     cover_public_id = models.CharField(max_length=200, blank=True)
     # A Cloudinary https:// link, or a path to a cover shipped with the site (/books/covers/...).
@@ -35,15 +32,13 @@ class Book(models.Model):
     module_to = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Last module, when the book has several")
     cover_color = models.CharField(max_length=7, default="#0F1B2D", help_text="Fallback cover colour")
     is_active = models.BooleanField(default=True)
-    is_featured = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-is_featured", "series", "module", "title"]
+        # Books are sold only in sets (BookSet has the prices); a book is the description and cover of its modules.
+        ordering = ["series", "module", "title"]
         constraints = [
-            models.CheckConstraint(condition=Q(price__gte=0), name="book_price_nonneg"),
-            models.CheckConstraint(condition=Q(price__lte=F("mrp")), name="book_price_le_mrp"),
             models.CheckConstraint(condition=Q(module__isnull=True) | Q(module__gte=1), name="book_module_positive"),
             models.CheckConstraint(condition=Q(module_to__isnull=True) | Q(module__isnull=False, module_to__gte=F("module")),
                                    name="book_module_range_valid"),
@@ -67,6 +62,44 @@ class Chapter(models.Model):
 
     def __str__(self):
         return f"{self.book.title} – ch. {self.number} {self.title}"
+
+
+class BookSet(models.Model):
+    """A complete set of books for one class, sold per student. Books are sold only as sets.
+
+    Foundation is for Class 9 and 10 (all four subjects); IIT-JEE (PCM) and NEET (PCB) are for
+    Class 11 and 12. Each class has its own set, so there are six in all.
+    """
+
+    class Kind(models.TextChoices):
+        FOUNDATION = "foundation", "Foundation"
+        JEE = "jee", "IIT-JEE"
+        NEET = "neet", "NEET"
+
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    class_level = models.PositiveSmallIntegerField(help_text="9, 10, 11 or 12")
+    name = models.CharField(max_length=80, help_text="e.g. IIT-JEE Set")
+    subjects = models.CharField(max_length=120, help_text="e.g. Physics, Chemistry and Mathematics (PCM)")
+    volumes = models.PositiveSmallIntegerField()
+    price = models.DecimalField(max_digits=8, decimal_places=2, help_text="Per student")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["class_level", "kind"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "class_level"], name="bookset_kind_class_unique"),
+            models.CheckConstraint(condition=Q(price__gt=0), name="bookset_price_positive"),
+            models.CheckConstraint(condition=Q(volumes__gte=1), name="bookset_volumes_positive"),
+            # Foundation only for Class 9–10; IIT-JEE and NEET only for Class 11–12.
+            models.CheckConstraint(
+                condition=Q(kind="foundation", class_level__in=[9, 10]) | Q(kind__in=["jee", "neet"], class_level__in=[11, 12]),
+                name="bookset_kind_class_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name}, Class {self.class_level}"
 
 
 def module_label(first, last):

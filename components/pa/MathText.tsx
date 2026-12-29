@@ -20,13 +20,13 @@ export function MathText({ children, inline, className }: { children: string; in
         skipHtml
         components={{
           a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer noopener" className="text-teal underline">
+            <a href={href} target="_blank" rel="noreferrer noopener" className="text-h5-blue underline font-bold">
               {children}
             </a>
           ),
           img: ({ src, alt }) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={typeof src === 'string' ? src : ''} alt={alt || ''} className="my-3 max-h-72 max-w-full rounded-lg border border-line" />
+            <img src={typeof src === 'string' ? src : ''} alt={alt || ''} className="my-3 max-h-72 max-w-full rounded-lg border border-h5-edge" />
           ),
         }}
       >

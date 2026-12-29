@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Outfit } from 'next/font/google';
+import { Instrument_Sans, Inter, Inter_Tight, Kalam, Outfit, Playball } from 'next/font/google';
 import './globals.css';
 import Providers from './providers';
 import { ScrollManager } from '@/components/pa/ScrollManager';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', weight: ['500', '600', '700', '800'], display: 'swap' });
+// Site type: Instrument Sans headings, Inter Tight text, Outfit for the logo word, Kalam and Playball for the hand-drawn notes.
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', weight: ['700', '800'], display: 'swap' });
+// Inter: the footer only, as in the design.
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', weight: ['400', '600'], display: 'swap' });
+const instrument = Instrument_Sans({ subsets: ['latin'], variable: '--font-instrument', axes: ['wdth'], display: 'swap' });
+const interTight = Inter_Tight({ subsets: ['latin'], variable: '--font-inter-tight', weight: ['400', '500', '600', '700'], display: 'swap' });
+const kalam = Kalam({ subsets: ['latin'], variable: '--font-kalam', weight: '700', display: 'swap' });
+const playball = Playball({ subsets: ['latin'], variable: '--font-playball', weight: '400', display: 'swap' });
 
 export const metadata: Metadata = {
   title: {
@@ -17,14 +23,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#161A47',
+  themeColor: '#0B1F6B',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
+    <html lang="en" className={`${inter.variable} ${outfit.variable} ${instrument.variable} ${interTight.variable} ${kalam.variable} ${playball.variable}`}>
       <body className="min-h-screen">
         <ScrollManager />
         <Providers>{children}</Providers>

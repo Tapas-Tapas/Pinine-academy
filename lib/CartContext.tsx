@@ -3,65 +3,55 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { SITE } from './pinene';
+import type { BookSet, SetKind } from './sets';
 
 /**
- * The order being built ("Your order"). It lives in this browser only; the backend
- * gets it once, when the student places the order (POST /orders). Prices shown here
- * are for display: the server always recalculates them from its own book prices.
+ * The order being built ("Your order"): book sets, one per student. It lives in this
+ * browser only; the backend gets it once, when the student places the order (POST /orders).
+ * Prices shown here are for display: the server always uses its own set prices.
  */
-export interface CartBookItem {
-  book_id: number;
-  slug?: string;
-  title: string;
+export interface CartSetItem {
+  set_id: number;
+  kind: SetKind;
+  class_level: number;
+  name: string;
+  volumes: number;
   price: number;
-  category?: string;
-  subject?: string;
-  image_url?: string;
   quantity: number;
-  stock_quantity?: number;
-  inStock?: boolean;
 }
 
-type AddableBook = {
-  id: number | string;
-  slug?: string;
-  title: string;
-  price: number;
-  category?: string;
-  subject?: string;
-  image_url?: string;
-  inStock?: boolean;
-  stock_quantity?: number;
-};
-
 interface CartContextType {
-  items: CartBookItem[];
+  items: CartSetItem[];
+  /** Number of sets (students) in the order. */
   itemCount: number;
   subtotal: number;
   shippingCharges: number;
   grandTotal: number;
   isLoading: boolean;
-  addToCart: (book: AddableBook, quantity?: number) => Promise<boolean>;
-  updateQuantity: (bookId: number, quantity: number) => Promise<boolean>;
-  removeFromCart: (bookId: number) => Promise<boolean>;
+  hasSet: (setId: number) => boolean;
+  addSet: (set: BookSet, quantity?: number) => boolean;
+  updateQuantity: (setId: number, quantity: number) => boolean;
+  removeFromCart: (setId: number) => void;
   clearCart: () => Promise<void>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'pinine_cart';
-const MAX_PER_BOOK = 20; // the backend refuses more than 20 copies of one book
+// A new key: carts of single books from before books were sold as sets are dropped.
+const STORAGE_KEY = 'pinine_sets';
+export const MAX_SETS = 500; // the backend refuses more of one set in one order
 export const SHIPPING_FEE = 49;
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartBookItem[]>([]);
+  const [items, setItems] = useState<CartSetItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setItems(JSON.parse(stored));
-      localStorage.removeItem('pinine_cart_guest'); // from the old cart sync
+      if (stored) setItems((JSON.parse(stored) as CartSetItem[]).filter((i) => i && i.set_id));
+      localStorage.removeItem('pinine_cart');
+      localStorage.removeItem('pinine_cart_guest');
     } catch {}
     setIsLoading(false);
   }, []);
@@ -78,61 +68,43 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const shippingCharges = items.length === 0 || subtotal >= SITE.freeDeliveryAbove ? 0 : SHIPPING_FEE;
   const grandTotal = Math.round((subtotal + shippingCharges) * 100) / 100;
 
-  const cap = (it: Pick<CartBookItem, 'stock_quantity'>) => Math.min(MAX_PER_BOOK, it.stock_quantity ?? MAX_PER_BOOK);
+  const label = (i: Pick<CartSetItem, 'name' | 'class_level'>) => `${i.name}, Class ${i.class_level}`;
+  const hasSet = (setId: number) => items.some((i) => i.set_id === setId);
 
-  const addToCart = async (book: AddableBook, quantity = 1) => {
-    const bookId = typeof book.id === 'string' ? parseInt(book.id, 10) : book.id;
-    if (Number.isNaN(bookId)) return false;
-    if (book.inStock === false) {
-      toast.error(`${book.title} is out of stock.`);
-      return false;
-    }
-    const existing = items.find((it) => it.book_id === bookId);
-    const max = cap({ stock_quantity: book.stock_quantity });
-    if ((existing?.quantity || 0) + quantity > max) {
-      toast.error(`You can order at most ${max} copies of ${book.title}.`);
-      return false;
-    }
-    const next = existing
-      ? items.map((it) => (it.book_id === bookId ? { ...it, quantity: it.quantity + quantity } : it))
-      : [
-          ...items,
-          {
-            book_id: bookId,
-            slug: book.slug,
-            title: book.title,
-            price: Number(book.price),
-            category: book.category,
-            subject: book.subject,
-            image_url: book.image_url,
-            quantity,
-            stock_quantity: book.stock_quantity,
-            inStock: book.inStock ?? true,
-          },
-        ];
-    setItems(next);
-    toast.success(`Added ${book.title} to your order`, {
-      description: `${next.reduce((s, i) => s + i.quantity, 0)} books in your order`,
-    });
+  const addSet = (set: BookSet, quantity = 1) => {
+    if (hasSet(set.id)) return true;
+    const item: CartSetItem = {
+      set_id: set.id,
+      kind: set.kind,
+      class_level: set.class_level,
+      name: set.name,
+      volumes: set.volumes,
+      price: Number(set.price),
+      quantity: Math.min(quantity, MAX_SETS),
+    };
+    setItems((prev) => [...prev, item]);
+    toast.success(`Added the ${label(item)} to your order`);
     return true;
   };
 
-  const removeFromCart = async (bookId: number) => {
-    const item = items.find((it) => it.book_id === bookId);
-    setItems(items.filter((it) => it.book_id !== bookId));
-    if (item) toast.info(`Removed ${item.title} from your order`);
-    return true;
+  const removeFromCart = (setId: number) => {
+    const item = items.find((it) => it.set_id === setId);
+    setItems((prev) => prev.filter((it) => it.set_id !== setId));
+    if (item) toast.info(`Removed the ${label(item)} from your order`);
   };
 
-  const updateQuantity = async (bookId: number, quantity: number) => {
-    if (quantity <= 0) return removeFromCart(bookId);
-    const item = items.find((it) => it.book_id === bookId);
+  const updateQuantity = (setId: number, quantity: number) => {
+    if (quantity <= 0) {
+      removeFromCart(setId);
+      return true;
+    }
+    const item = items.find((it) => it.set_id === setId);
     if (!item) return false;
-    if (quantity > cap(item)) {
-      toast.error(`You can order at most ${cap(item)} copies of ${item.title}.`);
+    if (quantity > MAX_SETS) {
+      toast.error(`You can order at most ${MAX_SETS} of one set online. For more, talk to us.`);
       return false;
     }
-    setItems(items.map((it) => (it.book_id === bookId ? { ...it, quantity } : it)));
+    setItems((prev) => prev.map((it) => (it.set_id === setId ? { ...it, quantity } : it)));
     return true;
   };
 
@@ -145,7 +117,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <CartContext.Provider
-      value={{ items, itemCount, subtotal, shippingCharges, grandTotal, isLoading, addToCart, updateQuantity, removeFromCart, clearCart }}
+      value={{ items, itemCount, subtotal, shippingCharges, grandTotal, isLoading, hasSet, addSet, updateQuantity, removeFromCart, clearCart }}
     >
       {children}
     </CartContext.Provider>

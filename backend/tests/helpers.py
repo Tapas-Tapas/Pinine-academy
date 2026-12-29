@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from books.models import Book
+from books.models import Book, BookSet
 from exams.models import Exam, Question, QuestionKey
 
 
@@ -26,9 +26,26 @@ def client_for(user):
     return c
 
 
-def make_book(title="Mastering Physics", price=599, mrp=699, stock=10, slug=None):
-    return Book.objects.create(title=title, slug=slug or title.lower().replace(" ", "-"), category="class_11_12",
-                               price=Decimal(price), mrp=Decimal(mrp), stock=stock)
+def make_book(title="Mastering Physics", slug=None):
+    return Book.objects.create(title=title, slug=slug or title.lower().replace(" ", "-"), category="class_11_12")
+
+
+def book_set(kind="jee", class_level=12):
+    """One of the six sets the migration adds (IIT-JEE Class 12 is ₹5,000)."""
+    return BookSet.objects.get(kind=kind, class_level=class_level)
+
+
+def make_book_order(user, book, quantity=1, number="PA-OLD001", unit_price=599):
+    """An order of single books, as placed before books were sold only as sets (the line keeps its price)."""
+    from orders.models import Order, OrderEvent, OrderItem
+
+    price = Decimal(unit_price)
+    order = Order.objects.create(order_number=number, user=user, idempotency_key=number, subtotal=price * quantity,
+                                 shipping_fee=0, total=price * quantity, name="Old", whatsapp="9876543210",
+                                 address="A", pin_code="751001", city="C")
+    OrderItem.objects.create(order=order, book=book, title=book.title, unit_price=price, quantity=quantity)
+    OrderEvent.objects.create(order=order, to_status="pending", actor=user)
+    return order
 
 
 def make_exam(n_questions=3, category="live", opens_in=timedelta(hours=1), length=timedelta(hours=3),

@@ -2,17 +2,19 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, Copy, Mail, MapPin, MessageCircle, Minus, Phone, Plus } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { SITE, inr, mapsHref, telHref, whatsappLink } from '@/lib/pinene';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { useAuth } from '@/lib/AuthContext';
 import { displayName } from '@/components/pa/SiteHeader';
+import { CardTitle, H5_WRAP, PageBand } from '@/components/pa/h5';
+import { cn } from '@/lib/utils';
 
 // Values match backend/core/models.py ContactMessage.TOPICS and ROLES.
 /** Copies a phone number or email: on a computer, tel: and mailto: links often do nothing. */
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyButton({ value, label, dark }: { value: string; label: string; dark?: boolean }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
@@ -28,7 +30,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       type="button"
       onClick={copy}
       aria-label={done ? `${label} copied` : `Copy ${label}`}
-      className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-teal hover:bg-teal-soft focus-visible:bg-teal-soft"
+      className={cn(
+        '-ml-2 mt-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-[15px] font-bold transition-colors',
+        dark ? 'text-h5-yellow hover:bg-white/10 focus-visible:bg-white/10' : 'text-[#0A3FB0] hover:bg-[#E6EFFF] focus-visible:bg-[#E6EFFF]',
+      )}
     >
       {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
       <span aria-live="polite">{done ? 'Copied' : 'Copy'}</span>
@@ -111,153 +116,171 @@ function Contact() {
     }
   };
 
+  const label = 'flex min-w-0 flex-col gap-1.5 text-[15.5px] font-semibold';
   return (
-    <div className="container pb-24 pt-8 md:pb-20 md:pt-14">
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[1fr_1.25fr] md:gap-8">
-        <div>
-          <h1 className="font-display text-[32px] font-bold leading-tight md:text-[42px]">Get in touch</h1>
-          <p className="mt-3 max-w-[360px] text-[15px] leading-relaxed text-slate">
-            Questions about an order, a mock test or a bulk order for your school. We reply {SITE.replyTime}.
-          </p>
-          {/* The quickest way to reach us, so it leads, with the number on show. */}
-          <a
-            href={whatsappLink('Hi Pinene Academy, I have a question.')}
-            target="_blank"
-            rel="noreferrer"
-            className="group mt-6 flex items-center gap-4 rounded-2xl bg-wa p-5 text-white transition-colors hover:bg-wa-dark"
-          >
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
-              <MessageCircle className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-display text-[19px] font-semibold leading-tight">Chat on WhatsApp</span>
-              <span className="num mt-0.5 block text-[15px] text-white/90">{SITE.phone}</span>
-              <span className="mt-1 block text-[13px] text-white/80">Fastest for orders and test questions</span>
-            </span>
-          </a>
+    <div className="bg-[#FCFCFF] pb-24 font-tight text-h5-text md:pb-16">
+      <PageBand title="Contact us" intro={`Ask about an order, a mock test or a bulk order for your school. We reply ${SITE.replyTime}.`} />
 
-          <section aria-labelledby="call-email" className="pa-card mt-4">
-            <h2 id="call-email" className="px-5 pt-4 font-display text-[16px] font-semibold">
-              Call or email
-            </h2>
-            <ul className="divide-y divide-line">
-              <li className="flex items-start gap-3 px-5 py-4">
-                <Phone className="mt-1 h-4 w-4 shrink-0 text-slate" aria-hidden />
+      <div className={cn(H5_WRAP, 'flex flex-col gap-[18px] pt-5 md:gap-[22px] md:pt-[30px]')}>
+        {/* Ways to reach us, on one navy desk: WhatsApp leads as a chat bubble, being the quickest */}
+        <section aria-label="Ways to reach us" className="pa-rise relative overflow-hidden rounded-2xl bg-[#0A1652] text-white">
+          <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-h5-yellow" />
+          <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="p-4 pt-6 md:col-span-2 md:p-7 xl:col-span-1 xl:pr-5">
+              <a
+                href={whatsappLink('Hi Pinene Academy, I have a question.')}
+                target="_blank"
+                rel="noreferrer"
+                className="group relative flex items-start gap-3.5 rounded-[20px_20px_20px_6px] bg-h5-green p-5 text-white shadow-[0_18px_30px_-18px_rgba(0,0,0,.6)] transition-[filter,translate] duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-h5-yellow md:p-6"
+              >
+                <MessageCircle className="mt-1 h-8 w-8 shrink-0" aria-hidden />
+                <span className="min-w-0">
+                  <strong className="block text-[19px]">Chat on WhatsApp</strong>
+                  <span className="num block font-head text-[27px] font-bold leading-[1.15] tracking-[-0.01em] md:text-[31px]">{SITE.phone}</span>
+                  <span className="mt-1 block text-white/90">Fastest for orders and test questions</span>
+                </span>
+                <span aria-hidden className="absolute -bottom-[9px] left-0 h-0 w-0 border-l-[16px] border-t-[12px] border-l-transparent border-t-h5-green [filter:inherit]" />
+              </a>
+            </div>
+
+            <div className="divide-y divide-white/15 border-t border-white/15 px-4 md:border-r md:px-7 xl:border-t-0 xl:border-l">
+              <div className="flex items-start gap-3.5 py-5 md:py-6">
+                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10">
+                  <Phone className="h-[22px] w-[22px] text-h5-yellow" />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <a href={telHref(SITE.phone)} className="num block whitespace-nowrap font-semibold hover:text-teal">
+                  <a href={telHref(SITE.phone)} className="num block whitespace-nowrap font-head text-[21px] font-bold hover:text-h5-yellow">
                     {SITE.phone}
                   </a>
-                  <span className="block text-[13px] text-slate">{SITE.hours}</span>
+                  <span className="block text-[#C9D6FF]">{SITE.hours}</span>
+                  <CopyButton value={SITE.phone} label="phone number" dark />
                 </span>
-                <CopyButton value={SITE.phone} label="phone number" />
-              </li>
-              <li className="flex items-start gap-3 px-5 py-4">
-                <Mail className="mt-1 h-4 w-4 shrink-0 text-slate" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <a href={`mailto:${SITE.email}`} className="block font-semibold hover:text-teal">
+              </div>
+              <div className="flex items-start gap-3.5 py-5 md:py-6">
+                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10">
+                  <Mail className="h-[22px] w-[22px] text-h5-yellow" />
+                </span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <a href={`mailto:${SITE.email}`} className="block font-head text-[19px] font-bold hover:text-h5-yellow">
                     {SITE.email.split('@')[0]}
                     <wbr />@{SITE.email.split('@')[1]}
                   </a>
-                  <span className="block text-[13px] text-slate">We reply {SITE.replyTime}</span>
+                  <span className="block text-[#C9D6FF]">We reply {SITE.replyTime}</span>
+                  <CopyButton value={SITE.email} label="email address" dark />
                 </span>
-                <CopyButton value={SITE.email} label="email address" />
-              </li>
-            </ul>
-          </section>
+              </div>
+            </div>
 
-          <section aria-labelledby="offices" className="pa-card mt-4">
-            <h2 id="offices" className="px-5 pt-4 font-display text-[16px] font-semibold">
-              Visit us
-            </h2>
-            <ul className="grid divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <ul className="divide-y divide-white/15 border-t border-white/15 px-4 md:px-7">
               {SITE.offices.map((o) => (
-                <li key={o.label} className="flex flex-col px-5 py-4">
-                  <span className="flex items-center gap-1.5 text-[13px] text-slate">
-                    <MapPin className="h-3.5 w-3.5" aria-hidden /> {o.label}
+                <li key={o.label} className="flex items-start gap-3.5 py-5 md:py-6">
+                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-h5-yellow">
+                    <MapPin className="h-[22px] w-[22px] text-[#0A1652]" />
                   </span>
-                  <address className="mt-1 not-italic font-semibold leading-snug">{o.address}</address>
-                  <a
-                    href={mapsHref(o.address)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-auto pt-3 text-[13px] font-semibold text-teal hover:underline"
-                  >
-                    Get directions
-                    <span className="sr-only"> to the {o.label.toLowerCase()} (opens Google Maps)</span>
-                  </a>
+                  <span className="min-w-0">
+                    <strong className="block text-[18px]">{o.label}</strong>
+                    <address className="not-italic text-[#C9D6FF]">{o.address}</address>
+                    <a href={mapsHref(o.address)} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex min-h-9 items-center text-[15px] font-bold text-h5-yellow underline-offset-4 hover:underline">
+                      Get directions
+                      <span className="sr-only"> to the {o.label.toLowerCase()} (opens Google Maps)</span>
+                    </a>
+                  </span>
                 </li>
               ))}
             </ul>
-          </section>
-        </div>
-
-        <form onSubmit={submit} className="pa-card relative self-start p-5 md:p-7">
-          <h2 className="font-display text-xl font-bold">Send us a message</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label>
-              <span className="field-label">Your name</span>
-              <input className="field" placeholder="Full name" value={f.name} onChange={set('name')} autoComplete="name" />
-            </label>
-            <label>
-              <span className="field-label">Mobile number</span>
-              <input className="field" placeholder="+91" inputMode="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" />
-            </label>
-            <label>
-              <span className="field-label">Email</span>
-              <input className="field" type="email" placeholder="you@example.com" value={f.email} onChange={set('email')} autoComplete="email" />
-            </label>
-            <label>
-              <span className="field-label">Topic</span>
-              <select className="field" value={f.topic} onChange={set('topic')}>
-                {TOPICS.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">Order ID (if any)</span>
-              <input className="field" placeholder="PA-XXXXXX" value={f.order} onChange={set('order')} />
-            </label>
-            <label>
-              <span className="field-label">I am a</span>
-              <select className="field" value={f.role} onChange={set('role')}>
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="sm:col-span-2">
-              <span className="field-label">Message</span>
-              <textarea className="field min-h-[110px]" placeholder="Tell us what you need help with" value={f.message} onChange={set('message')} />
-            </label>
           </div>
-          {/* Hidden from people; bots fill it in and their message is dropped. */}
-          <input type="text" name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button disabled={busy} className="btn btn-teal btn-lg">
+        </section>
+
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] md:gap-[22px] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <form onSubmit={submit} className="h5-card relative flex flex-col gap-4 md:p-7">
+            <CardTitle>Send us a message</CardTitle>
+            {sent && (
+              <div className="flex items-center gap-3 rounded-[14px] border border-[#8ED7A5] bg-[#DDF6E0] px-4 py-3.5 font-semibold text-[#07491A]" role="status">
+                <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden /> Message sent. We will reply by phone or email.
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#EEF2FC] p-1" role="group" aria-label="I am a">
+              {ROLES.map((r) => (
+                <button
+                  key={r.value}
+                  type="button"
+                  data-on={f.role === r.value}
+                  aria-pressed={f.role === r.value}
+                  onClick={() => setF({ ...f, role: r.value })}
+                  className="flex min-h-12 items-center justify-center rounded-[9px] px-2 text-center text-[15.5px] font-semibold leading-tight text-h5-text transition-[background-color,color,box-shadow] duration-200 hover:bg-white/70 data-[on=true]:bg-h5-navy data-[on=true]:text-white data-[on=true]:shadow-[0_6px_14px_-8px_rgba(10,22,82,.8)] md:text-[16px]"
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={label}>
+                Your name
+                <input className="h5-input" placeholder="Full name" value={f.name} onChange={set('name')} autoComplete="name" />
+              </label>
+              <label className={label}>
+                Topic
+                <select className="h5-input" value={f.topic} onChange={set('topic')}>
+                  {TOPICS.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={label}>
+                Mobile number
+                <input className="h5-input" placeholder="10-digit number" inputMode="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" />
+              </label>
+              <label className={label}>
+                Email
+                <input className="h5-input" type="email" placeholder="you@example.com" value={f.email} onChange={set('email')} autoComplete="email" />
+                <small className="text-[14px] font-medium text-[#3B4675]">Give a mobile number or an email, so we can reply.</small>
+              </label>
+            </div>
+            <label className={label}>
+              Order ID (if any)
+              <input className="h5-input" placeholder="PA-XXXXXX" value={f.order} onChange={set('order')} />
+            </label>
+            <label className={label}>
+              Message
+              <textarea className="h5-input min-h-[120px] py-3 leading-[1.45]" placeholder="Tell us what you need help with" value={f.message} onChange={set('message')} />
+            </label>
+            {/* Hidden from people; bots fill it in and their message is dropped. */}
+            <input type="text" name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+            <button type="submit" disabled={busy} className="h5-btn h5-btn-green w-full sm:w-auto sm:self-start">
               {busy ? 'Sending…' : 'Send message'}
             </button>
-            <span className="text-[12px] text-slate">{sent ? 'Sent. We will reply by phone or email.' : `We reply ${SITE.replyTime}.`}</span>
-          </div>
-        </form>
-      </div>
+          </form>
 
-      <section id="faq" className="mx-auto mt-16 max-w-[640px] scroll-mt-24">
-        <h2 className="font-display text-2xl font-bold">Common questions</h2>
-        <ul className="pa-card mt-4 divide-y divide-line">
-          {FAQ.map((x, i) => (
-            <li key={x.q} id={x.id}>
-              <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-semibold">
-                {x.q}
-                {open === i ? <Minus className="h-4 w-4 shrink-0 text-slate" /> : <Plus className="h-4 w-4 shrink-0 text-slate" />}
-              </button>
-              {open === i && <p className="max-w-[60ch] px-5 pb-5 text-sm leading-relaxed text-slate">{x.a}</p>}
-            </li>
-          ))}
-        </ul>
-      </section>
+          <section id="faq" className="scroll-mt-[124px] xl:pt-2">
+            <CardTitle className="mb-3">Common questions</CardTitle>
+            <ul className="border-t-[3px] border-[#0A1652]">
+              {FAQ.map((x, i) => {
+                const on = open === i;
+                return (
+                  <li key={x.q} id={x.id} className="border-b-[1.5px] border-[#B9C6EA]">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(on ? -1 : i)}
+                      aria-expanded={on}
+                      className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2 text-left text-[17px] font-bold focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#0A4DD0]"
+                    >
+                      {x.q}
+                      <span aria-hidden className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full font-tight text-[24px] font-semibold leading-none transition-colors duration-200', on ? 'bg-h5-navy text-white' : 'bg-[#EEF2FC] text-h5-text')}>
+                        {on ? '−' : '+'}
+                      </span>
+                    </button>
+                    <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')} inert={!on}>
+                      <p className="overflow-hidden pr-10 font-medium leading-relaxed text-[#3B4675]">
+                        <span className="block pb-4">{x.a}</span>
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

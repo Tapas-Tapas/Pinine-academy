@@ -41,7 +41,7 @@ export function ModuleMap({
                   key={i}
                   className={cn(
                     'num grid min-w-0 flex-1 place-items-center font-semibold',
-                    compact ? 'h-6 text-[11px]' : 'h-8 text-[12px]',
+                    compact ? 'h-6 text-[12px]' : 'h-8 text-[13px]',
                     !asExample && 'transition-[filter] group-hover:brightness-110',
                     i === 0 && 'rounded-l-md',
                     i === count - 1 && 'rounded-r-md',
@@ -54,9 +54,9 @@ export function ModuleMap({
             </span>
             <span
               className={cn(
-                'mt-1.5 block text-[11px] leading-tight sm:text-[12px]',
+                'mt-1.5 block text-[12px] leading-tight sm:text-[13px]',
                 !showLabels && 'sr-only',
-                here ? 'font-semibold text-ink' : asExample ? 'text-slate' : 'text-slate group-hover:text-ink',
+                here ? 'font-semibold text-h5-text' : asExample ? 'text-h5-muted' : 'text-h5-muted group-hover:text-h5-text',
               )}
             >
               {s.label}
@@ -77,7 +77,7 @@ export function ModuleMap({
                 href={bookHref(s.book)}
                 aria-current={here ? 'page' : undefined}
                 aria-label={`${moduleRange(s.book)}, ${s.label}: ${s.book.title}`}
-                className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-h5-text"
               >
                 {body}
               </Link>

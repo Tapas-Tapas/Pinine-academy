@@ -23,7 +23,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Bottom"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#D5DEF5] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-5">
         {tabs.map((t) => {
@@ -33,9 +33,12 @@ export function MobileTabBar() {
               <Link
                 href={t.href}
                 aria-current={active ? 'page' : undefined}
-                className={cn('flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium', active ? 'text-teal' : 'text-slate')}
+                className={cn('flex min-h-[54px] flex-col items-center justify-center gap-0.5 py-1.5 font-tight text-[12.5px] font-semibold transition-colors active:scale-95', active ? 'text-h5-navy' : 'text-[#3B4675]')}
               >
-                <t.icon className="h-5 w-5" strokeWidth={active ? 2.3 : 1.8} />
+                {/* The current page sits in a navy pill, as in the design */}
+                <span className={cn('grid h-7 w-[52px] place-items-center rounded-full transition-[background-color,color,transform] duration-300', active && 'pa-badge bg-h5-navy text-white')}>
+                  <t.icon className="h-[21px] w-[21px]" strokeWidth={2.2} />
+                </span>
                 {t.label}
               </Link>
             </li>

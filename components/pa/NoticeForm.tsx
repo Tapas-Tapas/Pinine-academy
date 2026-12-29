@@ -151,15 +151,15 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
   const { day, month } = dayMonth(f.when === 'later' ? new Date(f.publish_at).toISOString() : new Date().toISOString());
 
   const actions = published ? (
-    <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="btn btn-teal">
+    <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="h5-btn h5-btn-green">
       {busy ? 'Saving…' : 'Save changes'}
     </button>
   ) : (
     <>
-      <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="btn btn-ghost">
+      <button onClick={() => save(false)} disabled={!!busy || uploading || posterBusy} className="h5-btn h5-btn-line">
         {busy === 'draft' ? 'Saving…' : 'Save as draft'}
       </button>
-      <button onClick={() => save(true)} disabled={!!busy || uploading || posterBusy} className="btn btn-teal">
+      <button onClick={() => save(true)} disabled={!!busy || uploading || posterBusy} className="h5-btn h5-btn-green">
         {busy === 'publish' ? 'Publishing…' : f.when === 'later' ? 'Schedule notice' : 'Publish now'}
       </button>
     </>
@@ -181,29 +181,29 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                   role="radio"
                   aria-checked={f.type === n.value}
                   onClick={() => setF({ ...f, type: n.value })}
-                  className={cn('rounded-xl border p-3 text-left', f.type === n.value ? 'border-teal bg-teal-soft' : 'border-line bg-white hover:border-slate-light')}
+                  className={cn('rounded-xl border p-3 text-left', f.type === n.value ? 'border-h5-green bg-h5-green-soft' : 'border-h5-edge bg-white hover:border-h5-muted')}
                 >
-                  <span className="block text-sm font-semibold">{n.label}</span>
-                  <span className="text-[12px] text-slate">{n.hint}</span>
+                  <span className="block text-[15px] font-semibold">{n.label}</span>
+                  <span className="text-[13px] text-h5-muted">{n.hint}</span>
                 </button>
               ))}
             </div>
             <div className="mt-4 space-y-4">
               <Field label="Title">
-                <input className="field" value={f.title} onChange={set('title')} maxLength={200} placeholder="Results out: JEE Main Mock Test 03" />
+                <input className="h5-input" value={f.title} onChange={set('title')} maxLength={200} placeholder="Results out: JEE Main Mock Test 03" />
               </Field>
               <Field label="Short summary" hint={`Shown in the list and in the notification. ${300 - f.summary.length} characters left.`}>
-                <input className="field" value={f.summary} onChange={set('summary')} maxLength={300} placeholder="Scores, ranks and topic analysis are on your dashboard." />
+                <input className="h5-input" value={f.summary} onChange={set('summary')} maxLength={300} placeholder="Scores, ranks and topic analysis are on your dashboard." />
               </Field>
               <Field label="Full notice" hint="Plain text with **bold**, lists and $...$ equations.">
-                <textarea className="field min-h-[140px]" value={f.body} onChange={set('body')} />
+                <textarea className="h5-input min-h-[140px]" value={f.body} onChange={set('body')} />
               </Field>
               {preview && f.body && (
-                <div className="rounded-lg border border-line bg-paper p-4 text-sm">
+                <div className="rounded-lg border border-h5-edge bg-h5-soft p-4 text-[15px]">
                   <MathText>{f.body}</MathText>
                 </div>
               )}
-              <button type="button" className="text-[13px] font-semibold text-teal" onClick={() => setPreview((p) => !p)}>
+              <button type="button" className="text-[14px] font-bold text-h5-blue" onClick={() => setPreview((p) => !p)}>
                 {preview ? 'Hide preview' : 'Preview the full notice'}
               </button>
             </div>
@@ -223,18 +223,18 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
             />
             {f.image_url ? (
               <div className="grid gap-4 sm:grid-cols-[220px_1fr] sm:items-start">
-                <div className="overflow-hidden rounded-xl border border-line bg-paper-2">
+                <div className="overflow-hidden rounded-xl border border-h5-edge bg-h5-ice">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={f.image_url} alt="Poster preview" className="aspect-[16/9] w-full object-contain" />
                 </div>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-ghost" disabled={posterBusy} onClick={() => posterRef.current?.click()}>
+                    <button type="button" className="h5-btn h5-btn-line" disabled={posterBusy} onClick={() => posterRef.current?.click()}>
                       <ImagePlus className="h-4 w-4" /> {posterBusy ? 'Uploading…' : 'Replace'}
                     </button>
                     <button
                       type="button"
-                      className="btn btn-ghost text-live"
+                      className="h5-btn h5-btn-line text-h5-red"
                       onClick={() => {
                         setF((x) => ({ ...x, image_url: '' }));
                         setOpts((o) => ({ ...o, show_on_home: false }));
@@ -244,7 +244,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                     </button>
                   </div>
                   <Check label="Show this poster on the home page" checked={opts.show_on_home} onChange={(v) => setOpts({ ...opts, show_on_home: v })} />
-                  <p className="ml-7 text-[12px] text-slate">
+                  <p className="ml-7 text-[13px] text-h5-muted">
                     {opts.show_on_home
                       ? f.audience === 'public'
                         ? 'It appears under the next live test once published. If several notices have this ticked, the newest one shows.'
@@ -264,11 +264,11 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                   const file = e.dataTransfer.files?.[0];
                   if (file) addPoster(file);
                 }}
-                className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-line bg-paper px-4 py-7 text-center hover:border-teal"
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-h5-edge bg-h5-soft px-4 py-7 text-center hover:border-h5-green"
               >
-                <ImagePlus className="h-6 w-6 text-teal" />
-                <span className="text-sm font-semibold">{posterBusy ? 'Uploading…' : 'Add a poster (optional)'}</span>
-                <span className="text-[12px] text-slate">JPG, PNG or WebP. After choosing, you crop it: wide fits the home page best.</span>
+                <ImagePlus className="h-6 w-6 text-h5-green" />
+                <span className="text-[15px] font-semibold">{posterBusy ? 'Uploading…' : 'Add a poster (optional)'}</span>
+                <span className="text-[13px] text-h5-muted">JPG, PNG or WebP. After choosing, you crop it: wide fits the home page best.</span>
               </button>
             )}
           </FormCard>
@@ -276,7 +276,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
           <FormCard title="Exam, file and button">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Linked exam (optional)">
-                <select className="field" value={f.linked_exam} onChange={set('linked_exam')}>
+                <select className="h5-input" value={f.linked_exam} onChange={set('linked_exam')}>
                   <option value="">None</option>
                   {exams.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -287,7 +287,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               </Field>
               <Field label="Attachment (PDF or image)">
                 <div className="flex gap-2">
-                  <input className="field" type="url" placeholder="https://…" value={f.attachment_url} onChange={set('attachment_url')} />
+                  <input className="h5-input" type="url" placeholder="https://…" value={f.attachment_url} onChange={set('attachment_url')} />
                   <input
                     ref={fileRef}
                     type="file"
@@ -299,16 +299,16 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                       if (file) attach(file);
                     }}
                   />
-                  <button type="button" className="btn btn-ghost shrink-0" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                  <button type="button" className="h5-btn h5-btn-line shrink-0" disabled={uploading} onClick={() => fileRef.current?.click()}>
                     <Paperclip className="h-4 w-4" /> {uploading ? 'Uploading…' : 'Upload'}
                   </button>
                 </div>
               </Field>
               <Field label="Button text (optional)">
-                <input className="field" value={f.cta_label} onChange={set('cta_label')} maxLength={40} placeholder="Register now" />
+                <input className="h5-input" value={f.cta_label} onChange={set('cta_label')} maxLength={40} placeholder="Register now" />
               </Field>
               <Field label="Button link">
-                <input className="field" value={f.cta_link} onChange={set('cta_link')} maxLength={200} placeholder={exam ? `/examinations/${exam.id}` : '/examinations'} />
+                <input className="h5-input" value={f.cta_link} onChange={set('cta_link')} maxLength={200} placeholder={exam ? `/examinations/${exam.id}` : '/examinations'} />
               </Field>
             </div>
             {f.linked_exam && exam?.category === 'live' && (
@@ -319,9 +319,9 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
                   onChange={(v) => setOpts({ ...opts, publish_results: v })}
                 />
                 {opts.publish_results && examStatus !== 'closed' && examStatus !== 'published' && (
-                  <p className="ml-7 text-[12px] text-mustard-dark">This exam hasn&apos;t closed yet. Schedule the notice for after it closes.</p>
+                  <p className="ml-7 text-[13px] text-h5-yellow-ink">This exam hasn&apos;t closed yet. Schedule the notice for after it closes.</p>
                 )}
-                {examStatus === 'published' && <p className="ml-7 text-[12px] text-slate">Results for this exam are already published.</p>}
+                {examStatus === 'published' && <p className="ml-7 text-[13px] text-h5-muted">Results for this exam are already published.</p>}
               </div>
             )}
           </FormCard>
@@ -329,7 +329,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
           <FormCard title="Who sees it and when">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Audience">
-                <select className="field" value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value as AdminNotice['audience'], audience_value: '' })}>
+                <select className="h5-input" value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value as AdminNotice['audience'], audience_value: '' })}>
                   {NOTICE_AUDIENCES.map((a) => (
                     <option key={a.value} value={a.value}>
                       {a.label}
@@ -339,7 +339,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               </Field>
               {f.audience === 'class' && (
                 <Field label="Class">
-                  <select className="field" value={f.audience_value} onChange={set('audience_value')}>
+                  <select className="h5-input" value={f.audience_value} onChange={set('audience_value')}>
                     <option value="">Choose</option>
                     {[
                       ['9', 'Class 9'],
@@ -357,7 +357,7 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               )}
               {f.audience === 'target' && (
                 <Field label="Preparing for">
-                  <select className="field" value={f.audience_value} onChange={set('audience_value')}>
+                  <select className="h5-input" value={f.audience_value} onChange={set('audience_value')}>
                     <option value="">Choose</option>
                     <option value="jee">JEE</option>
                     <option value="neet">NEET</option>
@@ -368,14 +368,14 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               {!published && (
                 <>
                   <Field label="Publish">
-                    <select className="field" value={f.when} onChange={set('when')}>
+                    <select className="h5-input" value={f.when} onChange={set('when')}>
                       <option value="now">Now</option>
                       <option value="later">At a set time</option>
                     </select>
                   </Field>
                   {f.when === 'later' && (
                     <Field label="Publish at">
-                      <input type="datetime-local" className="field" value={f.publish_at} onChange={set('publish_at')} />
+                      <input type="datetime-local" className="h5-input" value={f.publish_at} onChange={set('publish_at')} />
                     </Field>
                   )}
                 </>
@@ -385,28 +385,28 @@ export function NoticeForm({ notice }: { notice?: AdminNotice }) {
               <Check label="Pin to the top of the notice board" checked={opts.pinned} onChange={(v) => setOpts({ ...opts, pinned: v })} />
               <Check label="Send an in-app notification to the audience" checked={opts.notify_in_app} onChange={(v) => setOpts({ ...opts, notify_in_app: v })} />
               <Check label="Also send it by email" checked={opts.notify_email} onChange={(v) => setOpts({ ...opts, notify_email: v })} />
-              {f.audience === 'public' && (opts.notify_in_app || opts.notify_email) && <p className="ml-7 text-[12px] text-slate">“Everyone” notifies every student account.</p>}
+              {f.audience === 'public' && (opts.notify_in_app || opts.notify_email) && <p className="ml-7 text-[13px] text-h5-muted">“Everyone” notifies every student account.</p>}
             </div>
           </FormCard>
         </div>
 
         <aside className="lg:sticky lg:top-6 lg:self-start">
-          <section className="pa-card p-4">
-            <h2 className="mb-3 font-display text-[15px] font-semibold">Preview on the notice board</h2>
-            <div className="flex gap-3 rounded-xl bg-paper p-3">
+          <section className="h5-box p-4">
+            <h2 className="mb-3 font-head text-[16px] font-semibold">Preview on the notice board</h2>
+            <div className="flex gap-3 rounded-xl bg-h5-soft p-3">
               <span className="w-8 text-center leading-none">
-                <span className="block font-display text-lg font-semibold">{day}</span>
-                <span className="text-[10px] font-semibold text-slate">{month}</span>
+                <span className="block font-head text-lg font-semibold">{day}</span>
+                <span className="text-[11px] font-semibold text-h5-muted">{month}</span>
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn('tag mb-1', t.cls)}>{t.label}</span>
-                <span className="block text-[14px] font-semibold leading-snug">{f.title || 'Notice title'}</span>
-                <span className="block text-[12px] text-slate">{f.summary || 'Short summary'}</span>
+                <span className={cn('h5-k mb-1', t.cls)}>{t.label}</span>
+                <span className="block text-[15px] font-semibold leading-snug">{f.title || 'Notice title'}</span>
+                <span className="block text-[13px] text-h5-muted">{f.summary || 'Short summary'}</span>
               </span>
             </div>
             {opts.notify_in_app && (
-              <p className="mt-3 text-[12px] text-slate">
-                Students also get a notification: <b className="text-ink">{f.title || 'Notice title'}</b>
+              <p className="mt-3 text-[13px] text-h5-muted">
+                Students also get a notification: <b className="text-h5-text">{f.title || 'Notice title'}</b>
               </p>
             )}
           </section>

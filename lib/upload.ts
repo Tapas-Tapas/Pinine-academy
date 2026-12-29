@@ -5,7 +5,7 @@ import apiClient from './apiClient';
  * apart in the Cloudinary console. Returns the hosted URL and public id. Throws with a readable message on failure. */
 export async function uploadImage(
   file: File,
-  kind: 'cover' | 'notice' | 'question' | 'topper' | 'team',
+  kind: 'cover' | 'notice' | 'question' | 'team',
   label?: string,
 ): Promise<{ url: string; public_id: string }> {
   const { data: s } = await apiClient.post('/admin/uploads/sign', { kind, label: label?.trim() || undefined });

@@ -65,7 +65,7 @@ const reveal = (shown: boolean) =>
 function LeaderCard({ m, index, shown }: { m: TeamMember; index: number; shown: boolean }) {
   return (
     <li className={reveal(shown)} style={{ transitionDelay: shown ? `${200 + Math.min(index, 8) * 90}ms` : undefined }}>
-      <figure className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-white/5 ring-1 ring-white/10 transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-pop hover:ring-mustard/60 motion-reduce:hover:translate-y-0">
+      <figure className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-white/5 ring-1 ring-white/10 transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-pop hover:ring-h5-yellow/60 motion-reduce:hover:translate-y-0">
         {m.photo_url ? (
           <Image
             src={m.photo_url}
@@ -75,14 +75,14 @@ function LeaderCard({ m, index, shown }: { m: TeamMember; index: number; shown: 
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
           />
         ) : (
-          <span aria-hidden className="absolute inset-0 grid place-items-center bg-gradient-to-br from-teal to-brand-blue pb-16 font-display text-[44px] font-bold text-white/90">
+          <span aria-hidden className="absolute inset-0 grid place-items-center bg-gradient-to-br from-h5-green to-h5-blue pb-16 font-head text-[44px] font-bold text-white/90">
             {initials(m.name)}
           </span>
         )}
-        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/80 to-transparent px-4 pb-4 pt-16">
-          <p className="font-display text-[17px] font-bold leading-snug text-white">{m.name}</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-white/80">{m.designation}</p>
-          <span aria-hidden className="mt-3 block h-[3px] w-8 rounded-full bg-mustard transition-all duration-500 ease-out group-hover:w-16" />
+        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-h5-navy via-h5-navy/80 to-transparent px-4 pb-4 pt-16">
+          <p className="font-head text-[18px] font-bold leading-snug text-white">{m.name}</p>
+          <p className="mt-0.5 text-[14px] leading-snug text-white/80">{m.designation}</p>
+          <span aria-hidden className="mt-3 block h-[3px] w-8 rounded-full bg-h5-yellow transition-all duration-500 ease-out group-hover:w-16" />
         </figcaption>
       </figure>
     </li>
@@ -114,17 +114,17 @@ export function TeamSection({ initial }: { initial?: TeamMember[] | null }) {
   if (!loading && items.length === 0) return null;
 
   return (
-    <section ref={ref} aria-labelledby="team-title" className="relative overflow-clip bg-ink text-white">
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-teal/25 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-48 -left-32 h-[380px] w-[380px] rounded-full bg-brand-blue/40 blur-3xl" />
+    <section ref={ref} aria-labelledby="team-title" className="relative overflow-clip bg-h5-navy text-white">
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-h5-green/25 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-48 -left-32 h-[380px] w-[380px] rounded-full bg-h5-blue/40 blur-3xl" />
 
-      <div className="container relative py-16 md:py-24">
+      <div className="mx-auto w-full max-w-[1440px] px-4 md:px-[26px] xl:px-[34px] relative py-16 md:py-24">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end">
           <div className={reveal(inView)}>
-            <h2 id="team-title" className="font-display text-[30px] font-bold leading-[1.1] text-white md:text-[42px]">
+            <h2 id="team-title" className="font-head text-[30px] font-bold leading-[1.1] text-white md:text-[42px]">
               The people who run Pinene Academy
             </h2>
-            <p className="mt-4 max-w-[540px] text-[15px] leading-relaxed text-white/75 md:text-base">
+            <p className="mt-4 max-w-[540px] text-[16px] leading-relaxed text-white/75 md:text-base">
               Behind every book we print and every mock test we publish are the people below. They decide what goes into our books,
               sign off each test before students see it, and answer for both. If something isn&apos;t right with an order or a result,
               this is the team that puts it right.
@@ -133,17 +133,17 @@ export function TeamSection({ initial }: { initial?: TeamMember[] | null }) {
           <ul className={cn('grid gap-3', reveal(inView))} style={{ transitionDelay: inView ? '120ms' : undefined }}>
             {PROMISES.map(({ icon: Icon, title, text, href }) => (
               <li key={title} className="flex items-start gap-3 rounded-2xl bg-white/[.06] p-4 ring-1 ring-white/10">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mustard/15 text-mustard">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-h5-yellow/15 text-h5-yellow">
                   <Icon className="h-[18px] w-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold text-white">{title}</span>
+                  <span className="block text-[16px] font-semibold text-white">{title}</span>
                   {href ? (
-                    <a href={href} className="text-sm text-white/75 underline-offset-2 hover:text-white hover:underline">
+                    <a href={href} className="text-[15px] text-white/75 underline-offset-2 hover:text-white hover:underline">
                       {text}
                     </a>
                   ) : (
-                    <span className="text-sm text-white/75">{text}</span>
+                    <span className="text-[15px] text-white/75">{text}</span>
                   )}
                 </span>
               </li>

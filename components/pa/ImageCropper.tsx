@@ -191,22 +191,22 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
     <Modal open onOpenChange={(o) => !o && onDone(null)} title={request.title} className="md:max-w-[620px]">
       {broken ? (
         <div className="space-y-4">
-          <p className="text-sm text-slate">This picture can’t be opened here. Choose a JPG, PNG or WebP image.</p>
-          <button className="btn btn-ghost" onClick={() => onDone(null)}>
+          <p className="text-[15px] text-h5-muted">This picture can’t be opened here. Choose a JPG, PNG or WebP image.</p>
+          <button className="h5-btn h5-btn-line" onClick={() => onDone(null)}>
             Choose another picture
           </button>
         </div>
       ) : (
         <>
           {request.shapes.length > 1 && (
-            <div role="radiogroup" aria-label="Shape" className="mb-4 inline-flex flex-wrap gap-1 rounded-xl bg-paper p-1">
+            <div role="radiogroup" aria-label="Shape" className="mb-4 inline-flex flex-wrap gap-1 rounded-xl bg-h5-soft p-1">
               {request.shapes.map((s, i) => (
                 <button
                   key={s.label}
                   role="radio"
                   aria-checked={i === shapeIx}
                   onClick={() => setShapeIx(i)}
-                  className={cn('rounded-lg px-3 py-1.5 text-[13px] font-semibold', i === shapeIx ? 'bg-white text-ink shadow-sm' : 'text-slate hover:text-ink')}
+                  className={cn('rounded-lg px-3 py-1.5 text-[14px] font-semibold', i === shapeIx ? 'bg-white text-h5-text shadow-sm' : 'text-h5-muted hover:text-h5-text')}
                 >
                   {s.label}
                 </button>
@@ -238,7 +238,7 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
                 onWheel={onWheel}
                 onKeyDown={onKey}
                 className={cn(
-                  'relative mx-auto touch-none select-none overflow-hidden rounded-xl bg-ink/90 outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2',
+                  'relative mx-auto touch-none select-none overflow-hidden rounded-xl bg-h5-navy/90 outline-none focus-visible:ring-2 focus-visible:ring-h5-green focus-visible:ring-offset-2',
                   shape.aspect !== null && (dragging ? 'cursor-grabbing' : 'cursor-grab')
                 )}
                 style={{ width: W || '100%', height: H || 240 }}
@@ -256,7 +256,7 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
 
               {shape.aspect !== null && (
                 <div className="mt-4 flex items-center gap-3">
-                  <button type="button" onClick={() => zoomTo(zoom - 0.25)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-paper" aria-label="Zoom out">
+                  <button type="button" onClick={() => zoomTo(zoom - 0.25)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-h5-soft" aria-label="Zoom out">
                     <Minus className="h-4 w-4" />
                   </button>
                   <input
@@ -266,16 +266,16 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
                     step={0.01}
                     value={zoom}
                     onChange={(e) => zoomTo(Number(e.target.value))}
-                    className="h-1.5 flex-1 cursor-pointer accent-teal"
+                    className="h-1.5 flex-1 cursor-pointer accent-h5-green"
                     aria-label="Zoom"
                   />
-                  <button type="button" onClick={() => zoomTo(zoom + 0.25)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-paper" aria-label="Zoom in">
+                  <button type="button" onClick={() => zoomTo(zoom + 0.25)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-h5-soft" aria-label="Zoom in">
                     <Plus className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => nat && (setZoom(1), setPos({ x: (W - nat.w * base) / 2, y: (H - nat.h * base) / 2 }))}
-                    className="grid h-8 w-8 place-items-center rounded-lg text-slate hover:bg-paper hover:text-ink"
+                    className="grid h-8 w-8 place-items-center rounded-lg text-h5-muted hover:bg-h5-soft hover:text-h5-text"
                     aria-label="Reset"
                     title="Reset"
                   >
@@ -288,15 +288,15 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
             {/* The picture in the card it will sit in, at the size visitors see it. */}
             <figure className="flex flex-col items-center gap-2 sm:w-[160px]">
               <Preview shape={shape} W={W} src={src} placed={placed} ready={!!nat} />
-              <figcaption className="text-center text-[12px] text-slate">{previewCaption(shape)}</figcaption>
+              <figcaption className="text-center text-[13px] text-h5-muted">{previewCaption(shape)}</figcaption>
             </figure>
           </div>
 
           <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <button onClick={() => onDone(null)} className="btn btn-ghost">
+            <button onClick={() => onDone(null)} className="h5-btn h5-btn-line">
               Cancel
             </button>
-            <button onClick={save} disabled={!nat || saving} className="btn btn-teal">
+            <button onClick={save} disabled={!nat || saving} className="h5-btn h5-btn-green">
               {saving ? 'Cropping…' : shape.aspect === null ? 'Use whole picture' : 'Crop and upload'}
             </button>
           </div>
@@ -317,10 +317,10 @@ function Preview({ shape, W, src, placed, ready }: { shape: CropShape; W: number
   const pw = shape.preview === 'cover' ? 138 : shape.preview === 'avatar' ? 72 : shape.preview === 'portrait' ? 128 : 160;
   const k = W ? pw / W : 0;
   const box = cn(
-    'relative shrink-0 overflow-hidden bg-paper-2',
+    'relative shrink-0 overflow-hidden bg-h5-ice',
     shape.preview === 'cover' && 'rounded-md shadow-book',
-    shape.preview === 'avatar' && 'rounded-full ring-4 ring-mustard',
-    shape.preview === 'poster' && 'rounded-lg border border-line',
+    shape.preview === 'avatar' && 'rounded-full ring-4 ring-h5-yellow',
+    shape.preview === 'poster' && 'rounded-lg border border-h5-edge',
     shape.preview === 'portrait' && 'rounded-2xl'
   );
   const ar = shape.aspect ?? undefined;
@@ -339,7 +339,6 @@ function Preview({ shape, W, src, placed, ready }: { shape: CropShape; W: number
 /** The shapes used on the site. */
 export const CROP = {
   bookCover: { title: 'Crop the cover', shapes: [{ label: 'Book cover', aspect: 3 / 4, width: 1200, preview: 'cover' as const }] },
-  topper: { title: 'Crop the photo', shapes: [{ label: 'Round photo', aspect: 1, round: true, width: 600, preview: 'avatar' as const }] },
   team: { title: 'Crop the photo', shapes: [{ label: 'Portrait', aspect: 4 / 5, width: 800, preview: 'portrait' as const }] },
   poster: {
     title: 'Crop the poster',

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, CloudOff, EyeOff, LayoutGrid, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, CloudOff, EyeOff, ShieldAlert } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { useAuth } from '@/lib/AuthContext';
 import { PaperQuestion, QState, qState, useExamSession } from '@/lib/attempt';
@@ -15,11 +15,11 @@ import { displayName } from '@/components/pa/SiteHeader';
 import { cn } from '@/lib/utils';
 
 const STATE_CLS: Record<QState, string> = {
-  answered: 'bg-ok text-white border-ok',
-  notAnswered: 'bg-bad text-white border-bad',
-  notVisited: 'bg-paper-2 text-ink border-paper-2',
-  marked: 'bg-mark text-white border-mark',
-  markedAnswered: 'bg-mark text-white border-mark ring-2 ring-ok ring-offset-1',
+  answered: 'bg-[#0A7016] text-white',
+  notAnswered: 'bg-[#C70A0A] text-white',
+  notVisited: 'bg-[#DDE3F3] text-h5-text',
+  marked: 'bg-[#5A2DB5] text-white',
+  markedAnswered: 'bg-[#5A2DB5] text-white ring-[3px] ring-[#0A7016] ring-inset',
 };
 
 const STATE_WORD: Record<QState, string> = {
@@ -88,9 +88,9 @@ export default function TestPage() {
   if (loadError)
     return (
       <Shell>
-        <div className="pa-card mx-auto max-w-md p-8 text-center">
-          <p className="font-display text-xl font-semibold">{loadError}</p>
-          <Link href="/examinations" className="btn btn-teal mt-4">
+        <div className="h5-card mx-auto max-w-md text-center">
+          <p className="font-head text-[22px] font-bold">{loadError}</p>
+          <Link href="/examinations" className="h5-btn h5-btn-green mt-4">
             All mock tests
           </Link>
         </div>
@@ -99,7 +99,7 @@ export default function TestPage() {
 
   if (!exam || isLoadingAuth || !isAuthenticated || s.phase === 'submitted')
     return (
-      <div className="grid min-h-screen place-items-center bg-paper">
+      <div className="grid min-h-screen place-items-center bg-[#F3F6FD]">
         <Spinner />
       </div>
     );
@@ -112,18 +112,18 @@ export default function TestPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="bg-ink text-white">
-        <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-          <Link href="/examinations" aria-label="Back to mock tests">
-            <ChevronLeft className="h-5 w-5" />
+    <div className="min-h-screen bg-[#F3F6FD] font-tight text-h5-text">
+      <header className="bg-h5-navy text-white">
+        <div className="flex min-h-16 items-center gap-3 px-4 md:px-[26px]">
+          <Link href="/examinations" aria-label="Back to mock tests" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10">
+            <ChevronLeft className="h-6 w-6" />
           </Link>
-          <span className="font-display text-[17px] font-bold">
-            Pinene <span className="text-brand-light">Academy</span>
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/pinene-mark.png" alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-white p-[3px]" />
+          <span className="font-head text-[19px] font-bold">Pinene Academy</span>
         </div>
       </header>
-      <main className="px-4 py-10">{children}</main>
+      <main className="px-4 py-6 md:py-10">{children}</main>
     </div>
   );
 }
@@ -161,45 +161,45 @@ function Intro({
 
   return (
     <Shell>
-      <div className="pa-card mx-auto max-w-2xl p-6 md:p-8">
-        <p className="text-[13px] font-semibold text-teal">{m.type}</p>
-        <h1 className="mt-1 font-display text-[26px] font-bold leading-tight md:text-[30px]">{exam.title}</h1>
-        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-paper p-4 text-[13px]">
+      <div className="h5-card mx-auto max-w-[760px] md:!p-8">
+        <span className="h5-k" data-k="g">{m.type}</span>
+        <h1 className="mt-2 font-head text-[29px] font-bold leading-[1.15] md:text-[34px]">{exam.title}</h1>
+        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-[#E9EFFD] p-4">
           <div>
-            <dt className="text-xs text-slate">Questions</dt>
-            <dd className="num font-semibold">{m.questions || '—'}</dd>
+            <dt className="text-[15px] text-[#3B4675]">Questions</dt>
+            <dd className="num text-[18px] font-bold">{m.questions || '—'}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate">Marks</dt>
-            <dd className="num font-semibold">{m.marks || '—'}</dd>
+            <dt className="text-[15px] text-[#3B4675]">Marks</dt>
+            <dd className="num text-[18px] font-bold">{m.marks || '—'}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate">Time</dt>
-            <dd className="font-semibold">{fmtDuration(exam.duration_minutes)}</dd>
+            <dt className="text-[15px] text-[#3B4675]">Time</dt>
+            <dd className="text-[18px] font-bold">{fmtDuration(exam.duration_minutes)}</dd>
           </div>
         </dl>
         {live && (
-          <p className="mt-3 text-[13px] text-slate">
+          <p className="mt-3 text-[15px] text-[#3B4675]">
             Window: {fmtDay(start)}, {fmtTime(start)}–{fmtTime(end)}. The timer runs from when you start, and stops at the window&apos;s close.
           </p>
         )}
         <div className="mt-5">
-          <h2 className="text-sm font-semibold">Instructions</h2>
+          <h2 className="font-head text-[21px] font-bold">Instructions</h2>
           {exam.description ? (
-            <MathText className="mt-2 text-[14px] leading-relaxed text-slate">{exam.description}</MathText>
+            <MathText className="mt-2 text-[16px] leading-relaxed">{exam.description}</MathText>
           ) : (
-            <p className="mt-2 text-[14px] text-slate">Answer in any order. Use Mark for review to come back to a question.</p>
+            <p className="mt-2 text-[16px]">Answer in any order. Use Mark for review to come back to a question.</p>
           )}
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-slate">
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[16px]">
             <li>Answers save automatically. If your connection drops, keep going: they sync when you are back online.</li>
             <li>Opening this test on another device moves it there; this device will stop.</li>
             <li>When the time runs out, the test submits itself.</li>
           </ul>
-          <div className="mt-4 rounded-xl border border-live/30 bg-live-soft/60 p-4">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-live">
-              <ShieldAlert className="h-4 w-4" aria-hidden /> Exam rules
+          <div className="mt-4 rounded-xl border border-[#F2A8A8] bg-[#FFF1F1] p-4">
+            <h3 className="flex items-center gap-2 text-[17px] font-bold text-[#9E0808]">
+              <ShieldAlert className="h-5 w-5" aria-hidden /> Exam rules
             </h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-ink">
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[16px]">
               <li>Stay on this screen. Leaving it (another tab, app or window) gives a warning.</li>
               <li>Screenshots are not allowed. Trying one gives a warning.</li>
               <li>After 2 warnings of either kind, the next one submits your test at once.</li>
@@ -208,24 +208,24 @@ function Intro({
           </div>
         </div>
         {error && (
-          <p role="alert" className="mt-5 rounded-lg bg-live-soft px-3 py-2.5 text-sm text-live">
+          <p role="alert" className="mt-5 rounded-xl bg-[#FFDADA] px-3.5 py-3 text-[16px] font-medium text-[#9E0808]">
             {error}
           </p>
         )}
         {doneId != null && !resuming ? (
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href={`/results/${doneId}`} className="btn btn-teal btn-lg min-w-[180px]">
+            <Link href={`/results/${doneId}`} className="h5-btn h5-btn-green min-h-14 min-w-[200px] text-[18px]">
               View result
             </Link>
-            <span className="text-sm text-slate">You have taken this test. Each test can be taken once.</span>
+            <span className="text-[16px] text-[#3B4675]">You have taken this test. Each test can be taken once.</span>
           </div>
         ) : (
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button onClick={onStart} disabled={starting || wait > 0 || notOpen || closed} className="btn btn-teal btn-lg min-w-[180px]">
+            <button onClick={onStart} disabled={starting || wait > 0 || notOpen || closed} className="h5-btn h5-btn-green min-h-14 min-w-[200px] text-[18px]">
               {starting ? 'Opening…' : wait > 0 ? `Start in ${wait}s` : resuming ? 'Continue test' : 'Start test'}
             </button>
-            {notOpen && <span className="text-sm text-slate">Opens {fmtDay(start)}, {fmtTime(start)}</span>}
-            {closed && <span className="text-sm text-slate">This test window has closed.</span>}
+            {notOpen && <span className="text-[16px] text-[#3B4675]">Opens {fmtDay(start)}, {fmtTime(start)}</span>}
+            {closed && <span className="text-[16px] text-[#3B4675]">This test window has closed.</span>}
           </div>
         )}
       </div>
@@ -242,7 +242,7 @@ function Watermark({ text }: { text: string }) {
   if (!text) return null;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 select-none overflow-hidden">
-      <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-14 p-8 text-[13px] font-semibold text-ink/[0.07]">
+      <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-14 p-8 text-[14px] font-semibold text-h5-text/[0.07]">
         {Array.from({ length: 80 }, (_, i) => (
           <span key={i}>{text}</span>
         ))}
@@ -285,8 +285,8 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
   const q = questions.find((x) => x.id === current) || questions[0];
   if (!q)
     return (
-      <div className="grid min-h-screen place-items-center bg-paper p-6 text-center">
-        <p className="text-slate">This test has no questions yet.</p>
+      <div className="grid min-h-screen place-items-center bg-h5-soft p-6 text-center">
+        <p className="text-h5-muted">This test has no questions yet.</p>
       </div>
     );
   const idx = questions.indexOf(q);
@@ -338,34 +338,35 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
 
   const palette = (
     <>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+      <div className="grid grid-cols-2 gap-2.5 text-[15px] font-medium">
         {(
           [
             ['answered', 'Answered', counts.answered],
             ['notAnswered', 'Not answered', counts.notAnswered],
+            ['marked', 'Marked for review', counts.marked],
             ['notVisited', 'Not visited', counts.notVisited],
-            ['marked', 'Marked', counts.marked],
           ] as const
         ).map(([st, l, n]) => (
-          <span key={st} className="flex items-center gap-2">
-            <span className={cn('h-4 w-4 rounded border', STATE_CLS[st])} /> {l} ({n})
+          <span key={st} className="flex items-center gap-[9px]">
+            <i className={cn('num grid h-8 min-w-[34px] place-items-center rounded-lg text-[15px] font-bold not-italic', STATE_CLS[st])}>{n}</i> {l}
           </span>
         ))}
       </div>
-      <p className="mb-3 mt-5 text-[13px] font-semibold">{subject} · Questions</p>
-      <div className="grid grid-cols-5 gap-2">
+      <h3 className="mt-4 font-head text-[18px] font-bold">{subject} questions</h3>
+      <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-[9px]">
         {subjectQs.map((x, i) => {
           const st = qState(answers[x.id]);
           return (
             <button
               key={x.id}
+              type="button"
               onClick={() => {
                 goTo(x.id);
                 setPaletteOpen(false);
               }}
               aria-label={`Question ${i + 1}, ${STATE_WORD[st]}`}
               aria-current={x.id === q.id ? 'true' : undefined}
-              className={cn('num h-9 rounded-lg border text-[13px] font-semibold', STATE_CLS[st], x.id === q.id && 'outline outline-2 outline-offset-1 outline-ink')}
+              className={cn('num h-11 w-full rounded-lg text-[15px] font-bold', STATE_CLS[st], x.id === q.id && 'outline outline-[3px] outline-offset-2 outline-[#FFB400]')}
             >
               {i + 1}
             </button>
@@ -374,213 +375,187 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
       </div>
     </>
   );
+  const outline = 'h5-btn h5-btn-white border-[1.5px] border-[#8E9CC8] !shadow-none';
 
   return (
-    <div className="flex min-h-screen select-none flex-col bg-paper-2/60 print:hidden">
+    <div className="flex min-h-screen select-none flex-col bg-white font-tight text-h5-text print:hidden">
       {/* Top bar */}
-      <header className="bg-ink text-white">
-        <div className="flex h-14 items-center gap-4 px-4 md:h-16 md:px-6">
-          <Link href="/examinations" className="md:hidden" aria-label="Leave test (your answers stay saved)">
-            <ChevronLeft className="h-5 w-5" />
-          </Link>
-          <span className="hidden font-display text-[17px] font-bold md:inline">
-            Pinene <span className="text-brand-light">Academy</span>
+      <header className="flex items-center gap-2.5 bg-h5-navy px-4 py-[9px] text-white md:gap-3.5 md:px-[26px] md:py-[11px] xl:px-7">
+        <Link href="/examinations" aria-label="Leave test (your answers stay saved)" className="shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/pinene-mark.png" alt="" width={46} height={46} className="h-10 w-10 rounded-full bg-white p-[3px] md:h-[46px] md:w-[46px]" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <strong className="block text-[16px] leading-[1.25] md:text-[18px]">{exam.title}</strong>
+          <span className="block text-[15px] text-[#D5E0FF] max-md:hidden">{candidate}</span>
+          <span className="block text-[14px] text-[#D5E0FF] md:hidden">
+            Question {idx + 1} of {questions.length}
           </span>
-          <span className="hidden h-6 w-px bg-white/15 md:block" />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] text-white/70 md:text-[15px] md:font-semibold md:text-white">{exam.title}</p>
-            <p className="text-[14px] font-semibold md:hidden">
-              Question {idx + 1} of {questions.length}
-            </p>
-          </div>
-          <span className="ml-auto hidden text-[13px] text-white/70 lg:inline">
-            Candidate: <b className="text-white">{candidate}</b>
-          </span>
-          <div className={cn('flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 max-lg:ml-auto', leftSec < 300 && 'bg-live')}>
-            <span className="hidden text-[12px] text-white/70 sm:inline">Time left</span>
-            <span className="num font-mono text-[18px] font-semibold tracking-wider text-mustard md:text-[20px]" role="timer" aria-live="off">
-              {fmtClock(Math.max(0, leftSec))}
-            </span>
-          </div>
+        </div>
+        <div
+          role="timer"
+          aria-live="off"
+          className={cn('flex shrink-0 items-center gap-3 rounded-xl px-[11px] py-[7px] font-semibold md:px-4 md:py-2', leftSec < 300 ? 'bg-[#D90A0A] text-white' : 'bg-h5-yellow text-h5-text')}
+        >
+          <span className="max-md:hidden">Time left</span>
+          <strong className="num text-[19px] md:text-[23px]">{fmtClock(Math.max(0, leftSec))}</strong>
         </div>
       </header>
 
-      {/* Connection status */}
-      <div
-        role="status"
-        className={cn(
-          'flex items-center justify-center gap-2 px-4 py-1.5 text-[12px] font-semibold',
-          s.online ? 'bg-white text-slate' : 'bg-mustard-soft text-mustard-dark',
-        )}
-      >
-        {!s.online && <CloudOff className="h-3.5 w-3.5" />} {syncLabel}
-      </div>
-
-      {/* Subject tabs */}
-      <nav className="border-b border-line bg-white" aria-label="Sections">
-        <div className="flex overflow-x-auto px-2 md:px-4">
-          {subjects.map((sub) => (
-            <button
-              key={sub}
-              onClick={() => goTo(questions.find((x) => x.subject === sub)!.id)}
-              aria-current={sub === subject ? 'true' : undefined}
-              className={cn('shrink-0 border-b-2 px-4 py-3 text-sm font-semibold max-md:flex-1', sub === subject ? 'border-teal text-teal' : 'border-transparent text-slate')}
-            >
-              {sub}
-            </button>
-          ))}
-        </div>
+      {/* Section tabs; on tablets and phones the question grid opens from here */}
+      <nav className="flex items-center gap-1 overflow-x-auto border-b border-[#CBD9F6] bg-[#E9EFFD] px-2 md:px-[26px] xl:px-7" aria-label="Sections">
+        {subjects.map((sub) => (
+          <button
+            key={sub}
+            type="button"
+            onClick={() => goTo(questions.find((x) => x.subject === sub)!.id)}
+            aria-current={sub === subject ? 'true' : undefined}
+            className={cn(
+              'min-h-[54px] shrink-0 border-b-4 px-[9px] text-[15.5px] md:px-5 md:text-[17px]',
+              sub === subject ? 'border-h5-navy bg-white font-bold' : 'border-transparent font-semibold',
+            )}
+          >
+            {sub}
+          </button>
+        ))}
+        <button type="button" onClick={() => setPaletteOpen(true)} className="ml-auto min-h-[54px] shrink-0 px-1.5 font-bold text-[#0A3FB0] xl:hidden">
+          Questions
+        </button>
       </nav>
 
-      <div className="flex flex-1 gap-4 p-3 md:p-4">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_350px]">
         {/* Question */}
-        <section className="pa-card relative flex min-w-0 flex-1 flex-col overflow-hidden" aria-labelledby="qhead">
+        <main className="relative flex flex-col gap-4 overflow-hidden px-4 py-[18px] md:gap-5 md:px-[26px] md:py-6 xl:px-7 xl:py-[26px]" aria-labelledby="qhead">
           <Watermark text={mark} />
           {s.away && (
             <div className="absolute inset-0 z-10 grid place-items-center bg-white/95 p-6 text-center">
-              <p className="flex items-center gap-2 text-sm font-semibold text-slate">
-                <EyeOff className="h-4 w-4" aria-hidden /> The paper is hidden while you are away from this screen.
+              <p className="flex items-center gap-2 text-[16px] font-semibold text-[#3B4675]">
+                <EyeOff className="h-5 w-5" aria-hidden /> The paper is hidden while you are away from this screen.
               </p>
             </div>
           )}
-          <div className="flex items-center justify-between border-b border-line px-5 py-3 text-[13px]">
-            <h1 id="qhead" className="font-sans text-[14px] font-bold">
+          <div className="flex flex-wrap items-center justify-between gap-3.5 border-b border-[#CBD9F6] pb-3">
+            <h1 id="qhead" className="font-head text-[24px] font-bold">
               Question {numInSubject}
             </h1>
-            <span className="text-slate">
-              {q.qtype === 'mcq' ? 'Single correct' : 'Numerical'} · <b className="text-ok">+{q.marks}</b>
+            <span className="flex flex-wrap gap-2">
+              <span className="h5-k">{q.qtype === 'mcq' ? 'Single correct' : 'Numerical'}</span>
+              <span className="h5-k" data-k="g">
+                +{q.marks}
+              </span>
               {q.negative_marks > 0 && (
-                <>
-                  {' '}
-                  / <b className="text-bad">−{q.negative_marks}</b>
-                </>
+                <span className="h5-k" data-k="r">
+                  −{q.negative_marks}
+                </span>
               )}
             </span>
           </div>
-          <div className="flex-1 px-5 py-5">
-            <MathText className="max-w-[70ch] text-[15px] leading-relaxed md:text-[16px]">{q.text}</MathText>
+          <div className="relative">
+            <MathText className="max-w-[760px] text-[17px] leading-[1.6] md:text-[19px]">{q.text}</MathText>
             {q.image_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={q.image_url} alt="Diagram for this question" className="mt-4 max-h-72 max-w-full rounded-lg border border-line" />
-            )}
-            {q.qtype === 'mcq' ? (
-              <Options q={q} selected={response} onChoose={choose} />
-            ) : (
-              <label className="mt-5 block max-w-[260px]">
-                <span className="field-label">Your answer</span>
-                <input
-                  className="field num text-lg"
-                  inputMode="decimal"
-                  placeholder="Enter a number"
-                  value={numDraft}
-                  onChange={(e) => setNumDraft(e.target.value.replace(/[^0-9.\-eE]/g, '').slice(0, 20))}
-                  onBlur={saveNumeric}
-                />
-              </label>
+              <img src={q.image_url} alt="Diagram for this question" className="mt-4 max-h-72 max-w-full rounded-lg border border-[#CBD9F6]" />
             )}
           </div>
-          {/* Desktop actions */}
-          <div className="hidden items-center gap-3 border-t border-line px-5 py-4 md:flex">
-            <button onClick={() => commitAndNext(true)} className="btn border border-mark bg-white text-mark hover:bg-mark/5">
-              Mark for review &amp; next
-            </button>
-            <button onClick={clear} className="btn btn-ghost">
-              Clear response
-            </button>
-            <button onClick={prev} disabled={idx === 0} className="btn btn-ghost ml-auto">
-              Previous
-            </button>
-            <button onClick={() => commitAndNext(false)} className="btn btn-teal">
-              Save &amp; next
-            </button>
-          </div>
-        </section>
+          {q.qtype === 'mcq' ? (
+            <Options q={q} selected={response} onChoose={choose} />
+          ) : (
+            <label className="relative flex max-w-[280px] flex-col gap-1.5 text-[15.5px] font-semibold">
+              Your answer
+              <input
+                className="h5-input num !text-[19px]"
+                inputMode="decimal"
+                placeholder="Enter a number"
+                value={numDraft}
+                onChange={(e) => setNumDraft(e.target.value.replace(/[^0-9.\-eE]/g, '').slice(0, 20))}
+                onBlur={saveNumeric}
+              />
+            </label>
+          )}
+          <p role="status" className={cn('relative flex items-center gap-2 text-[15px] font-semibold', s.online ? 'text-[#0A5A1B]' : 'text-[#8F3700]')}>
+            {s.online ? <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> : <CloudOff className="h-5 w-5" aria-hidden />}
+            {s.online && !s.pendingCount ? 'Answers are saved as you go' : syncLabel}
+          </p>
+        </main>
 
-        {/* Palette */}
-        <aside className="hidden w-[250px] shrink-0 flex-col gap-4 lg:flex xl:w-[280px]">
-          <div className="pa-card p-4">{palette}</div>
-          <button onClick={() => setConfirm(true)} className="btn btn-ink btn-lg mt-auto w-full">
+        {/* Question grid (laptops) */}
+        <aside className="hidden flex-col gap-4 border-l border-[#CBD9F6] bg-[#F3F6FD] p-[22px] xl:flex">
+          {palette}
+          <button type="button" onClick={() => setConfirm(true)} className="h5-btn h5-btn-green mt-auto w-full">
             Submit test
           </button>
         </aside>
       </div>
 
-      {/* Mobile actions */}
-      <div className="sticky bottom-0 grid grid-cols-[44px_1fr_1fr_1fr] gap-2 border-t border-line bg-white p-3 md:hidden lg:hidden">
-        <button onClick={() => setPaletteOpen(true)} className="btn btn-ghost px-0" aria-label="Question palette">
-          <LayoutGrid className="h-4 w-4" />
+      {/* Actions */}
+      <footer className="sticky bottom-0 z-[5] grid grid-cols-2 gap-2.5 border-t border-[#CBD9F6] bg-white px-4 py-3 md:flex md:gap-3 md:px-[26px] md:py-3.5 xl:px-7">
+        <button type="button" onClick={() => commitAndNext(false)} className="h5-btn col-span-2 bg-h5-navy max-md:order-first md:order-4">
+          Save and next <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
         </button>
-        <button onClick={() => commitAndNext(true)} className="btn border border-mark bg-white text-mark">
-          Review
+        <button type="button" onClick={prev} disabled={idx === 0} className={cn(outline, 'px-2 md:order-1')}>
+          Previous
         </button>
-        <button onClick={clear} className="btn btn-ghost">
+        <button type="button" onClick={clear} className={cn(outline, 'px-2 md:order-2')}>
           Clear
         </button>
-        <button onClick={() => commitAndNext(false)} className="btn btn-teal">
-          Next
+        <button type="button" onClick={() => commitAndNext(true)} className="h5-btn h5-btn-violet px-2 md:order-3 md:ml-auto">
+          Mark for review
         </button>
-      </div>
-      {/* Tablet: palette button */}
-      <div className="hidden justify-end gap-3 px-4 pb-4 md:flex lg:hidden">
-        <button onClick={() => setPaletteOpen(true)} className="btn btn-ghost">
-          <LayoutGrid className="h-4 w-4" /> Question palette
+        <button type="button" onClick={() => setConfirm(true)} className="h5-btn h5-btn-green px-2 md:order-5 xl:hidden">
+          Submit
         </button>
-        <button onClick={() => setConfirm(true)} className="btn btn-ink">
-          Submit test
-        </button>
-      </div>
+      </footer>
 
-      <Modal open={paletteOpen} onOpenChange={setPaletteOpen} title="Question palette">
+      <Modal open={paletteOpen} onOpenChange={setPaletteOpen} title="Questions">
         {palette}
         <button
+          type="button"
           onClick={() => {
             setPaletteOpen(false);
             setConfirm(true);
           }}
-          className="btn btn-ink btn-lg mt-6 w-full"
+          className="h5-btn h5-btn-green mt-6 w-full"
         >
           Submit test
         </button>
       </Modal>
 
-      <Modal open={confirm} onOpenChange={setConfirm} eyebrow={exam.title} title="Submit the test?">
-        <p className="text-sm text-slate">
-          You have answered <b className="text-ink">{counts.withAnswer}</b> of {questions.length} questions, with{' '}
-          <b className="text-ink">{fmtClock(Math.max(0, leftSec))}</b> left. You can&apos;t change answers after submitting.
+      <Modal open={confirm} onOpenChange={setConfirm} eyebrow={exam.title} title="Submit your test?">
+        <p className="text-[17px]">
+          You have answered <b>{counts.withAnswer}</b> of {questions.length} questions, with <b>{fmtClock(Math.max(0, leftSec))}</b> left. You cannot change answers after you submit.
         </p>
         {!s.online && (
-          <p className="mt-3 rounded-lg bg-mustard-soft px-3 py-2 text-[13px] text-mustard-dark">
-            You are offline. Your answers are safe on this device; submitting needs a connection.
-          </p>
+          <p className="mt-3 rounded-lg bg-[#FFE0C7] px-3 py-2 text-[15px] text-[#8F3700]">You are offline. Your answers are safe on this device; submitting needs a connection.</p>
         )}
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <button onClick={() => setConfirm(false)} className="btn btn-ghost btn-lg">
-            Keep going
-          </button>
+        <div className="mt-6 flex flex-col gap-3">
           <button
+            type="button"
             onClick={async () => {
               saveNumeric();
               const ok = await s.submit();
               if (!ok) setConfirm(false);
             }}
             disabled={s.phase === 'submitting'}
-            className="btn btn-ink btn-lg"
+            className="h5-btn h5-btn-green w-full"
           >
             {s.phase === 'submitting' ? 'Submitting…' : 'Submit test'}
+          </button>
+          <button type="button" autoFocus onClick={() => setConfirm(false)} className={cn(outline, 'w-full')}>
+            Keep writing
           </button>
         </div>
       </Modal>
 
       {/* Another device took over */}
       <Modal open={s.phase === 'other_device'} onOpenChange={() => {}} title="This test is open on another device">
-        <p className="text-sm text-slate">
+        <p className="text-[16px] text-[#3B4675]">
           Continue on the other device, or press Start again here. Starting here stops the other device. Your saved answers move with you.
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <Link href="/dashboard/exams" className="btn btn-ghost btn-lg">
+          <Link href="/dashboard/exams" className="h5-btn h5-btn-white border-[1.5px] border-[#8E9CC8] !shadow-none">
             Leave
           </Link>
-          <button onClick={s.start} className="btn btn-teal btn-lg">
+          <button onClick={s.start} className="h5-btn h5-btn-green">
             Start again here
           </button>
         </div>
@@ -595,15 +570,15 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
       >
         {s.warning && (
           <>
-            <p className="text-sm text-slate">
+            <p className="text-[16px] text-[#3B4675]">
               {s.warning.count < s.warning.limit
                 ? `This is recorded. After ${s.warning.limit} warnings, the next one submits your test.`
                 : 'This is your final warning. If it happens again, your test is submitted at once with the answers you have saved.'}
             </p>
-            <p className="mt-3 rounded-lg bg-live-soft px-3 py-2 text-[13px] font-semibold text-live">
+            <p className="mt-3 rounded-lg bg-[#FFDADA] px-3 py-2 text-[15px] font-semibold text-[#9E0808]">
               {s.warning.limit - s.warning.count === 0 ? 'No warnings left.' : `${s.warning.limit - s.warning.count} warning left.`}
             </p>
-            <button onClick={s.dismissWarning} className="btn btn-teal btn-lg mt-6 w-full">
+            <button onClick={s.dismissWarning} className="h5-btn h5-btn-green mt-6 w-full">
               Back to my test
             </button>
           </>
@@ -612,8 +587,8 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
 
       {/* Errors that need attention (e.g. a refused submit) */}
       <Modal open={!!s.error && s.phase === 'running' && !s.warning} onOpenChange={(v) => !v && s.clearError()} title="Something needs your attention">
-        <p className="text-sm text-slate">{s.error}</p>
-        <button onClick={s.clearError} className="btn btn-teal btn-lg mt-6 w-full">
+        <p className="text-[16px] text-[#3B4675]">{s.error}</p>
+        <button onClick={s.clearError} className="h5-btn h5-btn-green mt-6 w-full">
           OK
         </button>
       </Modal>
@@ -623,26 +598,25 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
 
 function Options({ q, selected, onChoose }: { q: PaperQuestion; selected: string; onChoose: (id: string) => void }) {
   return (
-    <div className="mt-5 max-w-[520px] space-y-2.5" role="radiogroup" aria-label="Options">
+    <div className="relative flex max-w-[760px] flex-col gap-3" role="radiogroup" aria-label="Options">
       {q.options.map((o, i) => {
         const on = selected === o.id;
         return (
           <button
             key={o.id}
+            type="button"
             role="radio"
             aria-checked={on}
             onClick={() => onChoose(o.id)}
             className={cn(
-              'flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors',
-              on ? 'border-teal bg-teal-soft' : 'border-line bg-white hover:border-slate-light',
+              'flex min-h-14 w-full items-center gap-4 rounded-[14px] border-2 px-3.5 py-2 text-left text-[17px] transition-colors md:min-h-[62px] md:text-[19px]',
+              on ? 'border-h5-navy bg-[#E6EFFF] font-bold' : 'border-[#C3CFEE] bg-white font-medium hover:border-[#0B49D8]',
             )}
           >
-            <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[12px] font-semibold', on ? 'border-teal bg-teal text-white' : 'border-line')}>
+            <b className={cn('grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border-2 text-[17px]', on ? 'border-h5-navy bg-h5-navy text-white' : 'border-[#8E9CC8]')}>
               {String.fromCharCode(65 + i)}
-            </span>
-            <MathText inline className="text-[15px]">
-              {o.text}
-            </MathText>
+            </b>
+            <MathText inline>{o.text}</MathText>
           </button>
         );
       })}

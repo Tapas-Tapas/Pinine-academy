@@ -1,7 +1,6 @@
 """Development data: books from the design, a practice paper and a live exam opening tomorrow.
 Never run this on the production database."""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -12,12 +11,11 @@ from exams.models import Exam, Question, QuestionKey
 from notices.models import Notice
 
 BOOKS = [
-    ("Mastering Physics", "class_11_12", "Class 11", "Physics", 599, 699, "#0F1B2D"),
-    ("Organic Chemistry", "class_11_12", "Class 12", "Chemistry", 649, 749, "#F2B544"),
-    ("Ace Biology", "neet", "Class 11 · NEET", "Biology", 579, 649, "#0F766E"),
-    ("JEE Mathematics", "jee", "JEE Main + Advanced", "Mathematics", 749, 849, "#E9E4D8"),
-    ("Mathematics", "class_9_10", "Class 10", "Mathematics", 549, 599, "#2E3A8C"),
-    ("JEE Main Solved Papers", "solved_papers", "2019–2025", "All", 449, 499, "#5B3FD6"),
+    ("Mastering Physics", "class_11_12", "Class 11", "Physics", "#0F1B2D"),
+    ("Organic Chemistry", "class_11_12", "Class 12", "Chemistry", "#F2B544"),
+    ("Ace Biology", "neet", "Class 11 · NEET", "Biology", "#0F766E"),
+    ("JEE Mathematics", "jee", "JEE Main + Advanced", "Mathematics", "#E9E4D8"),
+    ("Mathematics", "class_9_10", "Class 10", "Mathematics", "#2E3A8C"),
 ]
 
 
@@ -25,11 +23,10 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         if not settings.DEBUG:
             raise CommandError("seed_demo only runs with DJANGO_DEBUG=true")
-        for title, cat, level, subject, price, mrp, color in BOOKS:
+        for title, cat, level, subject, color in BOOKS:
             book, _ = Book.objects.get_or_create(
                 slug=title.lower().replace(" ", "-"),
-                defaults=dict(title=title, category=cat, class_level=level, subject=subject, price=Decimal(price),
-                              mrp=Decimal(mrp), stock=50, cover_color=color, is_featured=price > 590),
+                defaults=dict(title=title, category=cat, class_level=level, subject=subject, cover_color=color),
             )
             if subject == "Physics":
                 for i, ch in enumerate(["Units and measurement", "Motion in a straight line", "Laws of motion",

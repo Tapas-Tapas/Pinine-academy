@@ -6,11 +6,17 @@ import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { STUDENT_CLASSES, TARGET_EXAMS, User, useAuth } from '@/lib/AuthContext';
-import { DashHeader, Panel } from '@/components/pa/dash';
+import { DashBody, DashHeader, Panel } from '@/components/pa/dash';
+import { initials } from '@/components/pa/SiteHeader';
+import { useSignOutConfirm } from '@/components/pa/SignOutConfirm';
 
 export default function ProfilePage() {
   const { user, updateProfile, requestOtp, resetPassword, logout } = useAuth();
   const router = useRouter();
+  const { ask: askSignOut, dialog: signOutDialog } = useSignOutConfirm(async () => {
+    await logout();
+    router.push('/');
+  });
   const [f, setF] = useState({ full_name: '', whatsapp: '', student_class: '', target_exam: '', medium: 'English' });
   const [pw, setPw] = useState({ sent: false, code: '', next: '' });
   const [saving, setSaving] = useState(false);
@@ -61,117 +67,129 @@ export default function ProfilePage() {
     setPw({ sent: false, code: '', next: '' });
   };
 
+  const lbl = 'flex flex-col gap-1.5 text-[16px] font-semibold';
+  const name = user?.full_name || user?.email || '';
+  const outline = 'h5-btn h5-btn-white self-start border-[1.5px] border-[#8E9CC8] !shadow-none';
+
   return (
     <>
-      <DashHeader title="Profile" sub={user?.email} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-6 md:px-8 lg:grid-cols-[1.5fr_1fr]">
-        <Panel title="Your details">
-          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-            <label className="sm:col-span-2">
-              <span className="field-label">Full name</span>
-              <input className="field" autoComplete="name" value={f.full_name} onChange={set('full_name')} />
-              <span className="field-hint">Printed on your results and exam tickets.</span>
-            </label>
-            <label>
-              <span className="field-label">WhatsApp number</span>
-              <input className="field" inputMode="tel" autoComplete="tel" placeholder="98XXXXXXXX" value={f.whatsapp} onChange={set('whatsapp')} />
-            </label>
-            <label>
-              <span className="field-label">Medium</span>
-              <select className="field" value={f.medium} onChange={set('medium')}>
-                {['English', 'Hindi', 'Odia'].map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">Class</span>
-              <select className="field" value={f.student_class} onChange={set('student_class')}>
-                <option value="">Choose</option>
-                {STUDENT_CLASSES.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">Preparing for</span>
-              <select className="field" value={f.target_exam} onChange={set('target_exam')}>
-                <option value="">Choose</option>
-                {TARGET_EXAMS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="sm:col-span-2">
-              <button disabled={saving} className="btn btn-teal">
+      <DashHeader title="Profile" sub="Your details, password and sign out." />
+      <DashBody>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] md:gap-[22px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          <section className="h5-card flex flex-col gap-[18px]">
+            <div className="flex items-center gap-3.5">
+              <span className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full bg-h5-navy font-head text-[28px] font-bold text-[#FFD21A]">{initials(name)}</span>
+              <div className="min-w-0">
+                <h2 className="font-head text-[23px] font-bold leading-[1.2] md:text-[25px]">{name}</h2>
+                <p className="text-[#3B4675] [overflow-wrap:anywhere]">{user?.email}</p>
+                {user?.email_verified ? (
+                  <span className="h5-k mt-1" data-k="g">
+                    Email verified
+                  </span>
+                ) : (
+                  <p className="mt-1 text-[15px]">
+                    <span className="h5-k" data-k="y">
+                      Not verified
+                    </span>{' '}
+                    <Link href="/sign-up?step=verify" className="h5-link">
+                      Verify now
+                    </Link>
+                  </p>
+                )}
+              </div>
+            </div>
+            {!user?.email_verified && <p className="text-[15px] text-[#3B4675]">You need a verified email to register for tests and order books.</p>}
+            <form onSubmit={save} className="flex flex-col gap-[18px]">
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className={lbl}>
+                  Full name
+                  <input className="h5-input" autoComplete="name" value={f.full_name} onChange={set('full_name')} />
+                </label>
+                <label className={lbl}>
+                  WhatsApp number
+                  <input className="h5-input" inputMode="tel" autoComplete="tel" placeholder="98XXXXXXXX" value={f.whatsapp} onChange={set('whatsapp')} />
+                </label>
+                <label className={lbl}>
+                  Class
+                  <select className="h5-input" value={f.student_class} onChange={set('student_class')}>
+                    <option value="">Choose</option>
+                    {STUDENT_CLASSES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={lbl}>
+                  Preparing for
+                  <select className="h5-input" value={f.target_exam} onChange={set('target_exam')}>
+                    <option value="">Choose</option>
+                    {TARGET_EXAMS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={lbl}>
+                  Medium
+                  <select className="h5-input" value={f.medium} onChange={set('medium')}>
+                    {['English', 'Hindi', 'Odia'].map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="-mt-2 text-[15px] text-[#3B4675]">Your name is printed on your results.</p>
+              <button disabled={saving} className="h5-btn h5-btn-green max-md:w-full md:self-start">
                 {saving ? 'Saving…' : 'Save changes'}
               </button>
-            </div>
-          </form>
-        </Panel>
+            </form>
+          </section>
 
-        <div className="space-y-4 self-start">
-          <Panel title="Email">
-            <p className="text-sm">{user?.email}</p>
-            {user?.email_verified ? (
-              <p className="mt-1.5 text-[13px] font-semibold text-teal">Verified</p>
-            ) : (
-              <p className="mt-1.5 text-[13px] text-slate">
-                Not verified yet. You need a verified email to register for exams and order books.{' '}
-                <Link href="/sign-up?step=verify" className="font-semibold text-teal">
-                  Verify now
-                </Link>
-              </p>
-            )}
-          </Panel>
-
-          <Panel title="Change password">
-            {!pw.sent ? (
-              <>
-                <p className="text-[13px] text-slate">We email you a 6-digit code to confirm it is you.</p>
-                <button onClick={sendCode} disabled={savingPw} className="btn btn-ink mt-3">
-                  {savingPw ? 'Sending…' : 'Email me a code'}
-                </button>
-              </>
-            ) : (
-              <form onSubmit={savePw} className="space-y-4">
-                <label className="block">
-                  <span className="field-label">6-digit code</span>
-                  <input
-                    className="field num tracking-[0.3em]"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={pw.code}
-                    onChange={(e) => setPw({ ...pw, code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                  />
-                </label>
-                <label className="block">
-                  <span className="field-label">New password</span>
-                  <input className="field" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-                </label>
-                <button disabled={savingPw} className="btn btn-ink">
-                  {savingPw ? 'Changing…' : 'Change password'}
-                </button>
-              </form>
-            )}
-          </Panel>
-          {/* On phones the sidebar is hidden; give Log out a clear, labelled place. */}
-          <button
-            onClick={() => {
-              logout();
-              router.push('/');
-            }}
-            className="btn btn-ghost w-full text-live md:hidden"
-          >
-            <LogOut className="h-4 w-4" aria-hidden /> Log out
-          </button>
+          <aside className="flex flex-col gap-[18px] md:gap-[22px]">
+            <Panel title="Password" className="flex flex-col gap-3">
+              {!pw.sent ? (
+                <>
+                  <p className="text-[#3B4675]">We email you a code, then you choose a new password.</p>
+                  <button type="button" onClick={sendCode} disabled={savingPw} className={outline}>
+                    {savingPw ? 'Sending…' : 'Change password'}
+                  </button>
+                </>
+              ) : (
+                <form onSubmit={savePw} className="flex flex-col gap-4">
+                  <p className="text-[#3B4675]">We sent a 6-digit code to {user?.email}.</p>
+                  <label className={lbl}>
+                    6-digit code
+                    <input
+                      className="h5-input num tracking-[0.3em]"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={pw.code}
+                      onChange={(e) => setPw({ ...pw, code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                    />
+                  </label>
+                  <label className={lbl}>
+                    New password
+                    <input className="h5-input" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+                  </label>
+                  <button disabled={savingPw} className="h5-btn h5-btn-green self-start">
+                    {savingPw ? 'Changing…' : 'Save new password'}
+                  </button>
+                </form>
+              )}
+            </Panel>
+            <Panel title="Sign out" className="flex flex-col gap-3">
+              <p className="text-[#3B4675]">Your tests and orders stay saved.</p>
+              <button type="button" onClick={askSignOut} className={outline}>
+                <LogOut className="h-5 w-5" aria-hidden /> Sign out
+              </button>
+            </Panel>
+          </aside>
         </div>
-      </div>
+      </DashBody>
+      {signOutDialog}
     </>
   );
 }

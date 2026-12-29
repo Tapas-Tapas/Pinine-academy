@@ -39,7 +39,6 @@ class Order(models.Model):
     courier = models.CharField(max_length=60, blank=True, default="", db_default="")
     tracking_number = models.CharField(max_length=60, blank=True, default="", db_default="")
     tracking_url = models.URLField(max_length=300, blank=True, default="", db_default="")
-    stock_decremented = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -57,15 +56,26 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
-    book = models.ForeignKey("books.Book", on_delete=models.PROTECT, related_name="+")
+    # A line is either one book (orders placed before books were sold as sets) or one book set.
+    book = models.ForeignKey("books.Book", on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    book_set = models.ForeignKey("books.BookSet", on_delete=models.PROTECT, related_name="+", null=True, blank=True)
     title = models.CharField(max_length=200)  # snapshot at order time
     unit_price = models.DecimalField(max_digits=8, decimal_places=2)  # snapshot at order time
-    quantity = models.PositiveSmallIntegerField()
+    quantity = models.PositiveSmallIntegerField()  # copies of a book, or sets (one per student)
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=Q(quantity__gte=1) & Q(quantity__lte=20), name="orderitem_qty_range"),
+            # Up to 20 copies of a book; up to MAX_SETS sets of one kind (a school orders one per student).
+            models.CheckConstraint(
+                condition=Q(quantity__gte=1) & (Q(book__isnull=True) | Q(quantity__lte=20)) & Q(quantity__lte=500),
+                name="orderitem_qty_range",
+            ),
+            models.CheckConstraint(
+                condition=(Q(book__isnull=False) & Q(book_set__isnull=True)) | (Q(book__isnull=True) & Q(book_set__isnull=False)),
+                name="orderitem_book_xor_set",
+            ),
             models.UniqueConstraint(fields=["order", "book"], name="orderitem_book_once"),
+            models.UniqueConstraint(fields=["order", "book_set"], name="orderitem_set_once"),
         ]
 
 

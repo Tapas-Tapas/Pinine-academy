@@ -24,7 +24,6 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
   listeners.forEach((fn) => fn(token));
 }
-export const getAccessToken = () => accessToken;
 /** Called when a refresh fails, so the auth context can sign the user out. */
 export function onAccessTokenChange(fn: (token: string | null) => void) {
   listeners.add(fn);

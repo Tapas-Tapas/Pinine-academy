@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import apiClient, { listOf } from './apiClient';
 import { Order } from '@/components/pa/orders';
+import type { BookSet } from './sets';
 import { ApiBook, ApiExam, ApiNotice, Book, Exam, Notice, fromApiBook, fromApiExam, fromApiNotice } from './pinene';
 
 export { errorMessage } from './apiClient';
@@ -67,10 +68,10 @@ export const qs = (params: Record<string, string | number | boolean | undefined 
 export const useBooks = () => useList<Book, ApiBook>(`/books${qs({ page_size: 400 })}`, fromApiBook, { keep: true });
 
 /** Live mock tests that have not closed yet. */
-export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, fromApiExam, { keep: true });
+/** The six book sets and their prices (books are sold only as sets). */
+export const useBookSets = () => useList<BookSet>('/book-sets', undefined, { keep: true });
 
-/** Every non-draft exam, including closed and published ones. */
-export const useAllExams = () => useList<Exam, ApiExam>(`/exams${qs({ page_size: 100 })}`, fromApiExam, { keep: true });
+export const useExams = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'live', page_size: 100 })}`, fromApiExam, { keep: true });
 
 /** Previous-year papers. */
 export const usePYQs = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'pyq', page_size: 100 })}`, fromApiExam, { keep: true });
@@ -80,44 +81,6 @@ export const usePractice = () => useList<Exam, ApiExam>(`/exams${qs({ tab: 'prac
 
 export const useNotices = (type?: string) =>
   useList<Notice, ApiNotice>(`/notices${qs({ type, page_size: 100 })}`, fromApiNotice, { keep: true });
-
-/** The newest published notice an admin chose to show on the home page (it always has a poster). */
-export const useHomeNotice = () => {
-  const r = useList<Notice, ApiNotice>(`/notices${qs({ show_on_home: 'true', page_size: 1 })}`, fromApiNotice, { keep: true });
-  return { notice: r.items[0], loading: r.loading };
-};
-
-/** Numbers for the home page band (only the ones that should show). */
-export const useHomeStats = () => useList<{ key: string; value: string; label: string }>('/home-stats', undefined, { keep: true });
-
-/** Sunday test toppers: the latest published week and a few before it. */
-let keptToppers: import('@/components/pa/toppers').WeeklyToppers | null = null;
-
-export function useWeeklyToppers() {
-  // Kept like the public lists, so the home page is full height at once when visitors come back.
-  const [data, setData] = useState<import('@/components/pa/toppers').WeeklyToppers>(keptToppers || { latest: null, previous: [] });
-  const [loading, setLoading] = useState(!keptToppers);
-  const [error, setError] = useState<any>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    if (!keptToppers) setLoading(true);
-    apiClient
-      .get('/weekly-toppers')
-      .then((res) => {
-        if (!alive) return;
-        keptToppers = { latest: res.data?.latest ?? null, previous: res.data?.previous ?? [] };
-        setData(keptToppers);
-        setError(null);
-      })
-      .catch((e) => alive && setError(e))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-  return { ...data, loading, error, reload: () => setTick((t) => t + 1) };
-}
 
 /** The signed-in student's own orders. */
 export const useMyOrders = (enabled = true) => useList<Order>(enabled ? `/orders${qs({ page_size: 100 })}` : null);

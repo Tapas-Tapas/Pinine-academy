@@ -59,8 +59,6 @@ export interface Book {
   classLevel?: string;
   title: string;
   author?: string;
-  price: number | string;
-  mrp?: number;
   category: string; // Class 9 | Class 10 | Class 11 | Class 12 | JEE Prep
   subject: string;
   subtitle?: string;
@@ -69,11 +67,7 @@ export interface Book {
   image_url?: string;
   isbn?: string;
   pages?: number | null;
-  is_bestseller?: boolean;
-  inStock?: boolean;
-  stock_quantity?: number;
   rating?: number;
-  badge?: string;
   group?: 'Solved papers';
   /** e.g. "JEE Physics": modules of one series are shown together, in module order. */
   series?: string;
@@ -154,20 +148,6 @@ export function bookClassLabel(b: Book) {
   return b.category;
 }
 
-export function bookFilterKey(b: Book): string[] {
-  // A book's own category decides its shelf, so a Class 9 foundation book "for IIT-JEE and NEET"
-  // stays out of the JEE and NEET filters. Matching words is only for books without one.
-  if (BOOK_CATEGORY_LABEL_SET.has(b.category)) return [b.category];
-  const keys: string[] = [];
-  if (b.category === 'Class 9' || b.category === 'Class 10') keys.push('Class 9–10');
-  if (b.category === 'Class 11' || b.category === 'Class 12') keys.push('Class 11–12');
-  const text = `${b.usefulFor || ''} ${b.title} ${b.category}`.toLowerCase();
-  if (text.includes('jee')) keys.push('JEE');
-  if (text.includes('neet')) keys.push('NEET');
-  if (b.group === 'Solved papers' || text.includes('solved')) keys.push('Solved papers');
-  return keys;
-}
-
 /* ---- Books from the API -------------------------------------------- */
 
 export const BOOK_CATEGORIES = [
@@ -177,9 +157,7 @@ export const BOOK_CATEGORIES = [
   { value: 'neet', label: 'NEET' },
   { value: 'solved_papers', label: 'Solved papers' },
 ] as const;
-const BOOK_CATEGORY_LABEL_SET = new Set<string>(BOOK_CATEGORIES.map((c) => c.label));
 export const bookCategoryLabel = (v: string) => BOOK_CATEGORIES.find((c) => c.value === v)?.label || v;
-export const bookCategoryValue = (label: string) => BOOK_CATEGORIES.find((c) => c.label === label)?.value || label;
 
 /** Book as the API sends it (GET /books). */
 export interface ApiBook {
@@ -195,13 +173,8 @@ export interface ApiBook {
   edition: string;
   pages: number | null;
   description: string;
-  price: string;
-  mrp: string;
-  in_stock: boolean;
   cover_url: string;
   cover_color: string;
-  is_featured: boolean;
-  stock?: number;
   is_active?: boolean;
   isbn?: string;
   series?: string;
@@ -210,8 +183,6 @@ export interface ApiBook {
 }
 
 export function fromApiBook(b: ApiBook): Book {
-  const price = Number(b.price);
-  const mrp = Number(b.mrp);
   return {
     id: b.id,
     slug: b.slug,
@@ -225,28 +196,13 @@ export function fromApiBook(b: ApiBook): Book {
     pages: b.pages,
     isbn: b.isbn,
     description: b.description || undefined,
-    price,
-    mrp: mrp > price ? mrp : undefined,
     image_url: b.cover_url || undefined,
     coverColor: b.cover_color,
-    inStock: b.in_stock ?? (b.stock ?? 0) > 0,
-    stock_quantity: b.stock,
-    is_bestseller: b.is_featured,
-    badge: b.in_stock === false ? 'Out of stock' : b.is_featured ? 'Bestseller' : undefined,
     group: b.category === 'solved_papers' ? 'Solved papers' : undefined,
     series: b.series || undefined,
     module: b.module ?? null,
     moduleTo: b.module_to ?? null,
   };
-}
-
-/** Series in the order the store shows them: Class 9 → 12, then JEE, then NEET. */
-const SERIES_RANK = [/^Class 9 /, /^Class 10 /, /^Class 11 /, /^Class 12 /, /^JEE /, /^NEET /];
-const SUBJECT_RANK = ['Foundation', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Social Studies', 'Mental Ability'];
-function seriesRank(s: string) {
-  const r = SERIES_RANK.findIndex((re) => re.test(s));
-  const sub = SUBJECT_RANK.findIndex((x) => s.includes(x));
-  return (r < 0 ? 99 : r) * 100 + (sub < 0 ? 50 : sub);
 }
 
 /** Last module in a book (its first, for a one-module book). */
@@ -268,16 +224,6 @@ export interface ModuleSegment {
   color: string;
 }
 
-export interface BookSeries {
-  name: string;
-  books: Book[];
-  /** Modules in the whole series, e.g. 8 for JEE Physics (counted, so a skipped number isn't one). */
-  total: number;
-  segments: ModuleSegment[];
-  /** e.g. "8 modules in 2 books". */
-  span: string;
-}
-
 /** Map of a series' modules, one segment per book, in module order. */
 export function seriesSegments(books: Book[]): ModuleSegment[] {
   const sorted = books.filter((b) => b.module).sort((a, b) => (a.module ?? 0) - (b.module ?? 0));
@@ -293,26 +239,6 @@ export function seriesSegments(books: Book[]): ModuleSegment[] {
 
 /** How many modules a set of books holds. */
 export const countModules = (segments: ModuleSegment[]) => segments.reduce((n, s) => n + s.last - s.first + 1, 0);
-
-/** Group books by series, each in module order; books with no series go last under "More books". */
-export function groupBySeries(books: Book[]): BookSeries[] {
-  const map = new Map<string, Book[]>();
-  for (const b of books) {
-    const k = b.series || '';
-    if (!map.has(k)) map.set(k, []);
-    map.get(k)!.push(b);
-  }
-  return Array.from(map.entries())
-    .sort(([a], [b]) => (a ? seriesRank(a) : 1e6) - (b ? seriesRank(b) : 1e6) || a.localeCompare(b))
-    .map(([name, list]) => {
-      const sorted = [...list].sort((a, b) => (a.module ?? 999) - (b.module ?? 999) || a.title.localeCompare(b.title));
-      const segments = name ? seriesSegments(sorted) : [];
-      const total = countModules(segments);
-      const n = sorted.length;
-      const span = total > 1 ? `${total} modules in ${n} ${n === 1 ? 'book' : 'books'}` : '';
-      return { name: name || 'More books', books: sorted, total, segments, span };
-    });
-}
 
 /** Path to a book's page. */
 export const bookHref = (b: Pick<Book, 'id' | 'slug'>) => `/books/${b.slug || b.id}`;
@@ -541,8 +467,6 @@ export interface ApiNotice {
 }
 
 const NOTICE_TYPE_TO_CATEGORY: Record<string, string> = { exam: 'EXAMINATION', result: 'RESULT', books: 'OTHER', general: 'GENERAL' };
-export const noticeCategoryToType = (c: string) =>
-  Object.entries(NOTICE_TYPE_TO_CATEGORY).find(([, v]) => v === c)?.[0] || 'general';
 
 export function fromApiNotice(n: ApiNotice): Notice {
   return {
@@ -565,16 +489,16 @@ export function fromApiNotice(n: ApiNotice): Notice {
 }
 
 export const NOTICE_TYPES = [
-  { value: 'EXAMINATION', label: 'Exam', hint: 'Schedules, changes', cls: 'bg-brand-blue-soft text-brand-blue' },
-  { value: 'RESULT', label: 'Result', hint: 'Publishes results', cls: 'bg-teal-soft text-teal' },
-  { value: 'OTHER', label: 'Books', hint: 'New titles, stock', cls: 'bg-mustard-soft text-mustard-dark' },
-  { value: 'GENERAL', label: 'General', hint: 'Anything else', cls: 'bg-paper-2 text-ink' },
+  { value: 'EXAMINATION', label: 'Exam', hint: 'Schedules, changes', cls: 'bg-h5-blue-soft text-h5-blue' },
+  { value: 'RESULT', label: 'Result', hint: 'Publishes results', cls: 'bg-h5-green-soft text-h5-green' },
+  { value: 'OTHER', label: 'Books', hint: 'New titles, stock', cls: 'bg-h5-yellow-soft text-h5-yellow-ink' },
+  { value: 'GENERAL', label: 'General', hint: 'Anything else', cls: 'bg-h5-ice text-h5-text' },
 ] as const;
 
 export function noticeType(category: string) {
   const c = (category || '').toUpperCase();
-  if (c === 'IMPORTANT') return { label: 'Important', cls: 'bg-live text-white', filter: 'General' };
-  if (c === 'ADMISSION') return { label: 'General', cls: 'bg-paper-2 text-ink', filter: 'General' };
+  if (c === 'IMPORTANT') return { label: 'Important', cls: 'bg-h5-red text-white', filter: 'General' };
+  if (c === 'ADMISSION') return { label: 'General', cls: 'bg-h5-ice text-h5-text', filter: 'General' };
   const t = NOTICE_TYPES.find((x) => x.value === c) || NOTICE_TYPES[3];
   return { label: t.label, cls: t.cls, filter: t.label === 'Exam' ? 'Exams' : t.label === 'Result' ? 'Results' : t.label };
 }

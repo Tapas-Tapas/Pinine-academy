@@ -43,9 +43,9 @@ function monthsFromToday(months: number) {
 }
 
 function AccessCell({ until }: { until: string | null }) {
-  if (!until) return <span className="text-slate">—</span>;
+  if (!until) return <span className="text-h5-muted">—</span>;
   const on = until >= todayIST();
-  return <span className={on ? 'text-teal' : 'text-slate'}>{on ? `until ${fmtAccessDate(until)}` : `ended ${fmtAccessDate(until)}`}</span>;
+  return <span className={on ? 'text-h5-green' : 'text-h5-muted'}>{on ? `until ${fmtAccessDate(until)}` : `ended ${fmtAccessDate(until)}`}</span>;
 }
 
 /** Set exam access for one student (shows their dates) or many (each kind starts as "leave as is"). */
@@ -80,8 +80,8 @@ function AccessDialog({ students, onClose, onSaved }: { students: Student[]; onC
       <div className="space-y-5">
         {KINDS.map((k) => (
           <fieldset key={k}>
-            <legend className="text-[14px] font-semibold">{ACCESS_LABEL[k]}</legend>
-            <p className="text-[12px] text-slate">
+            <legend className="text-[15px] font-semibold">{ACCESS_LABEL[k]}</legend>
+            <p className="text-[13px] text-h5-muted">
               {k === 'live' ? 'Live mock tests, such as the Saturday and Sunday tests.' : 'Previous year papers and chapter-wise practice tests.'}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -90,35 +90,35 @@ function AccessDialog({ students, onClose, onSaved }: { students: Student[]; onC
                 ['3 months', 3],
                 ['1 year', 12],
               ].map(([label, n]) => (
-                <button key={label} type="button" className="btn btn-sm btn-ghost" onClick={() => setVal({ ...val, [k]: monthsFromToday(n as number) })}>
+                <button key={label} type="button" className="h5-btn h5-btn-sm h5-btn-line" onClick={() => setVal({ ...val, [k]: monthsFromToday(n as number) })}>
                   {label}
                 </button>
               ))}
-              <button type="button" className="btn btn-sm btn-ghost text-live" onClick={() => setVal({ ...val, [k]: '' })}>
+              <button type="button" className="h5-btn h5-btn-sm h5-btn-line text-h5-red" onClick={() => setVal({ ...val, [k]: '' })}>
                 Remove
               </button>
             </div>
             <label className="mt-2 block">
-              <span className="text-[12px] text-slate">Until (the last day they can take tests)</span>
+              <span className="text-[13px] text-h5-muted">Until (the last day they can take tests)</span>
               <input
                 type="date"
-                className="field mt-1"
+                className="h5-input mt-1"
                 min={todayIST()}
                 value={shown(k)}
                 onChange={(e) => setVal({ ...val, [k]: e.target.value })}
                 aria-label={`${ACCESS_LABEL[k]}: last day`}
               />
             </label>
-            <p className="mt-1 text-[12px] text-slate">
+            <p className="mt-1 text-[13px] text-h5-muted">
               {val[k] === undefined ? (one ? (one[field(k)] ? 'No change' : 'No access now') : 'Leave as it is for each student') : val[k] ? `Access until ${fmtAccessDate(val[k]!)}` : 'Access will be removed'}
             </p>
           </fieldset>
         ))}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button type="button" className="h5-btn h5-btn-line" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn btn-teal" onClick={save} disabled={busy || !changed.length}>
+          <button type="button" className="h5-btn h5-btn-green" onClick={save} disabled={busy || !changed.length}>
             {busy ? 'Saving…' : 'Save access'}
           </button>
         </div>
@@ -192,7 +192,7 @@ function Students() {
       <AdminBody>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <select className="field sm:w-36" value={filters.student_class} onChange={setF('student_class')} aria-label="Class">
+            <select className="h5-input sm:w-36" value={filters.student_class} onChange={setF('student_class')} aria-label="Class">
               <option value="">All classes</option>
               {STUDENT_CLASSES.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -200,7 +200,7 @@ function Students() {
                 </option>
               ))}
             </select>
-            <select className="field sm:w-36" value={filters.target_exam} onChange={setF('target_exam')} aria-label="Preparing for">
+            <select className="h5-input sm:w-36" value={filters.target_exam} onChange={setF('target_exam')} aria-label="Preparing for">
               <option value="">Any target</option>
               {TARGET_EXAMS.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -208,7 +208,7 @@ function Students() {
                 </option>
               ))}
             </select>
-            <select className="field sm:w-40" value={filters.access} onChange={setF('access')} aria-label="Exam access">
+            <select className="h5-input sm:w-40" value={filters.access} onChange={setF('access')} aria-label="Exam access">
               <option value="">Any exam access</option>
               <option value="live">Weekend tests</option>
               <option value="practice">PYQ and chapter</option>
@@ -217,22 +217,22 @@ function Students() {
           </div>
           <label className="relative">
             <span className="sr-only">Search students</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-            <input className="field w-full pl-9 lg:w-72" placeholder="Name, email or WhatsApp" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-h5-muted" />
+            <input className="h5-input w-full pl-9 lg:w-72" placeholder="Name, email or WhatsApp" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
         {selected.size > 0 && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-teal-soft px-4 py-2.5 text-[14px]">
-            <span className="font-semibold text-teal">{selected.size} selected</span>
-            <button className="btn btn-sm btn-teal" onClick={() => setEditing(students.filter((s) => selected.has(s.id)))}>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-h5-green-soft px-4 py-2.5 text-[15px]">
+            <span className="font-semibold text-h5-green">{selected.size} selected</span>
+            <button className="h5-btn h5-btn-sm h5-btn-green" onClick={() => setEditing(students.filter((s) => selected.has(s.id)))}>
               Set exam access
             </button>
-            <button className="text-[13px] font-semibold text-slate" onClick={() => setSelected(new Set())}>
+            <button className="text-[14px] font-semibold text-h5-muted" onClick={() => setSelected(new Set())}>
               Clear
             </button>
           </div>
         )}
-        {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">{errorMessage(error, 'Could not load students.')}</p>}
+        {error && <p className="rounded-lg bg-h5-red-soft px-3 py-2 text-[15px] text-h5-red">{errorMessage(error, 'Could not load students.')}</p>}
         {loading ? (
           <div className="grid place-items-center py-16">
             <Spinner />
@@ -252,45 +252,45 @@ function Students() {
             ]}
           >
             {students.length > 0 && (
-              <tr className="bg-paper/40">
+              <tr className="bg-h5-soft/40">
                 <Td>
                   <input
                     type="checkbox"
-                    className="check"
+                    className="h5-check"
                     aria-label="Select all students shown"
                     checked={allPicked}
                     onChange={() => setSelected(allPicked ? new Set() : new Set(students.map((s) => s.id)))}
                   />
                 </Td>
-                <Td className="text-[12px] text-slate">Select all {students.length} shown</Td>
+                <Td className="text-[13px] text-h5-muted">Select all {students.length} shown</Td>
               </tr>
             )}
             {students.map((s) => (
               <tr key={s.id} className={cn(!s.is_active && 'opacity-60')}>
                 <Td>
-                  <input type="checkbox" className="check" aria-label={`Select ${s.full_name || s.email}`} checked={selected.has(s.id)} onChange={() => pick(s.id)} />
+                  <input type="checkbox" className="h5-check" aria-label={`Select ${s.full_name || s.email}`} checked={selected.has(s.id)} onChange={() => pick(s.id)} />
                 </Td>
                 <Td>
                   <span className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-soft text-[12px] font-semibold text-teal">{initials(s.full_name || s.email)}</span>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-h5-green-soft text-[13px] font-semibold text-h5-green">{initials(s.full_name || s.email)}</span>
                     <span className="min-w-0">
                       <span className="block font-semibold">{s.full_name || '—'}</span>
-                      <span className="block truncate text-[12px] text-slate">
+                      <span className="block truncate text-[13px] text-h5-muted">
                         {s.email}
-                        {!s.email_verified && <span className="ml-1 text-mustard-dark">· not verified</span>}
-                        {!s.is_active && <span className="ml-1 text-live">· can&apos;t sign in</span>}
+                        {!s.email_verified && <span className="ml-1 text-h5-yellow-ink">· not verified</span>}
+                        {!s.is_active && <span className="ml-1 text-h5-red">· can&apos;t sign in</span>}
                       </span>
                     </span>
                   </span>
                 </Td>
                 <Td className="whitespace-nowrap">{[classLabel(s.student_class), targetLabel(s.target_exam)].filter(Boolean).join(' · ') || '—'}</Td>
-                <Td className="whitespace-nowrap text-[12px]">
+                <Td className="whitespace-nowrap text-[13px]">
                   <button className="text-left" onClick={() => setEditing([s])} aria-label={`Exam access for ${s.full_name || s.email}`}>
                     <span className="block">
-                      <span className="text-slate">Weekend:</span> <AccessCell until={s.live_access_until} />
+                      <span className="text-h5-muted">Weekend:</span> <AccessCell until={s.live_access_until} />
                     </span>
                     <span className="block">
-                      <span className="text-slate">PYQ/chapter:</span> <AccessCell until={s.practice_access_until} />
+                      <span className="text-h5-muted">PYQ/chapter:</span> <AccessCell until={s.practice_access_until} />
                     </span>
                   </button>
                 </Td>
@@ -298,17 +298,17 @@ function Students() {
                 <Td className="num">{s.tests_taken}</Td>
                 <Td className="num">{s.order_count}</Td>
                 <Td className="whitespace-nowrap">{new Date(s.date_joined).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</Td>
-                <Td className="whitespace-nowrap text-right text-[13px] font-semibold">
+                <Td className="whitespace-nowrap text-right text-[14px] font-semibold">
                   {!s.is_active && (
-                    <button onClick={() => turnOn(s)} className="mr-4 text-teal">
+                    <button onClick={() => turnOn(s)} className="mr-4 text-h5-blue font-bold">
                       Allow sign-in
                     </button>
                   )}
-                  <button onClick={() => setEditing([s])} className="text-teal">
+                  <button onClick={() => setEditing([s])} className="text-h5-blue font-bold">
                     {canTakeTests(s) ? 'Access' : 'Give access'}
                   </button>
                   {canTakeTests(s) && (
-                    <button onClick={() => stopExams(s)} className="ml-4 text-live">
+                    <button onClick={() => stopExams(s)} className="ml-4 text-h5-red">
                       Stop exams
                     </button>
                   )}
@@ -317,12 +317,12 @@ function Students() {
             ))}
             {!students.length && (
               <tr>
-                <Td className="py-10 text-center text-slate">{q || Object.values(filters).some(Boolean) ? 'No students match.' : 'No students yet. They appear here when they sign up.'}</Td>
+                <Td className="py-10 text-center text-h5-muted">{q || Object.values(filters).some(Boolean) ? 'No students match.' : 'No students yet. They appear here when they sign up.'}</Td>
               </tr>
             )}
           </Table>
         )}
-        {count > students.length && <p className="text-[12px] text-slate">Showing the newest {students.length} of {count}. Search or filter to find others.</p>}
+        {count > students.length && <p className="text-[13px] text-h5-muted">Showing the newest {students.length} of {count}. Search or filter to find others.</p>}
         {editing && <AccessDialog students={editing} onClose={() => setEditing(null)} onSaved={() => { setSelected(new Set()); setReload((n) => n + 1); }} />}
       </AdminBody>
     </>

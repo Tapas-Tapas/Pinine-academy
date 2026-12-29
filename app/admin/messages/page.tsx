@@ -53,7 +53,7 @@ export default function MessagesPage() {
     <>
       <AdminHeader title="Messages" sub="Sent from the contact page. Reply by WhatsApp, phone or email, then mark answered." />
       <AdminBody>
-        <div className="seg self-start">
+        <div className="h5-tabs self-start">
           {(
             [
               ['false', 'Open'],
@@ -66,7 +66,7 @@ export default function MessagesPage() {
             </button>
           ))}
         </div>
-        {error && <p className="rounded-lg bg-live-soft px-3 py-2 text-sm text-live">Could not load messages. Check that the backend is running.</p>}
+        {error && <p className="rounded-lg bg-h5-red-soft px-3 py-2 text-[15px] text-h5-red">Could not load messages. Check that the backend is running.</p>}
         {loading ? (
           <div className="grid place-items-center py-16">
             <Spinner />
@@ -74,40 +74,40 @@ export default function MessagesPage() {
         ) : items.length ? (
           <ul className="space-y-3">
             {items.map((m) => (
-              <li key={m.id} className={cn('pa-card p-5', m.handled && 'opacity-70')}>
+              <li key={m.id} className={cn('h5-box p-5', m.handled && 'opacity-70')}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold">
-                      {m.name} <span className="font-normal text-slate">· {ROLE[m.sender_role] || m.sender_role}</span>
+                      {m.name} <span className="font-normal text-h5-muted">· {ROLE[m.sender_role] || m.sender_role}</span>
                     </p>
-                    <p className="text-[13px] text-slate">
+                    <p className="text-[14px] text-h5-muted">
                       {TOPIC[m.topic] || m.topic}
                       {m.order_number && ` · order ${m.order_number}`} · {new Date(m.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {m.phone && (
-                      <a className="btn btn-wa btn-sm" target="_blank" rel="noreferrer" href={`https://wa.me/${toWa(m.phone)}?text=${encodeURIComponent(`Hi ${m.name}, this is Pinene Academy replying to your message.`)}`}>
+                      <a className="h5-btn h5-btn-wa h5-btn-sm" target="_blank" rel="noreferrer" href={`https://wa.me/${toWa(m.phone)}?text=${encodeURIComponent(`Hi ${m.name}, this is Pinene Academy replying to your message.`)}`}>
                         WhatsApp
                       </a>
                     )}
                     {m.email && (
-                      <a className="btn btn-ghost btn-sm" href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message to Pinene Academy')}`}>
+                      <a className="h5-btn h5-btn-line h5-btn-sm" href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message to Pinene Academy')}`}>
                         Email
                       </a>
                     )}
-                    <button className="btn btn-ghost btn-sm" onClick={() => mark(m, !m.handled)}>
+                    <button className="h5-btn h5-btn-line h5-btn-sm" onClick={() => mark(m, !m.handled)}>
                       {m.handled ? 'Reopen' : 'Mark answered'}
                     </button>
                   </div>
                 </div>
-                <p className="mt-3 max-w-[75ch] whitespace-pre-line text-sm leading-relaxed">{m.message}</p>
-                <p className="mt-2 text-[12px] text-slate">{[m.phone, m.email].filter(Boolean).join(' · ')}</p>
+                <p className="mt-3 max-w-[75ch] whitespace-pre-line text-[15px] leading-relaxed">{m.message}</p>
+                <p className="mt-2 text-[13px] text-h5-muted">{[m.phone, m.email].filter(Boolean).join(' · ')}</p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="py-10 text-center text-sm text-slate">{show === 'false' ? 'No open messages. Everything is answered.' : 'No messages yet.'}</p>
+          <p className="py-10 text-center text-[15px] text-h5-muted">{show === 'false' ? 'No open messages. Everything is answered.' : 'No messages yet.'}</p>
         )}
       </AdminBody>
     </>

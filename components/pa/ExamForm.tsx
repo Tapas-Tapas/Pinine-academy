@@ -127,11 +127,11 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
 
   const actions = (
     <>
-      <button onClick={onSave} disabled={!!busy} className="btn btn-ghost">
+      <button onClick={onSave} disabled={!!busy} className="h5-btn h5-btn-line">
         {busy === 'save' ? 'Saving…' : editing ? 'Save changes' : 'Save draft and add questions'}
       </button>
       {editing && draft && (
-        <button onClick={onSchedule} disabled={!!busy} className="btn btn-teal">
+        <button onClick={onSchedule} disabled={!!busy} className="h5-btn h5-btn-green">
           {busy === 'schedule' ? 'Scheduling…' : live ? 'Schedule exam' : 'Open to students'}
         </button>
       )}
@@ -151,10 +151,10 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
         <FormCard title="Exam details">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Exam title" className="sm:col-span-3">
-              <input className="field" value={f.title} onChange={set('title')} placeholder="JEE Main Full Mock Test – 05" maxLength={200} />
+              <input className="h5-input" value={f.title} onChange={set('title')} placeholder="JEE Main Full Mock Test – 05" maxLength={200} />
             </Field>
             <Field label="Exam type">
-              <select className="field" value={f.exam_type} onChange={set('exam_type')} disabled={!draft}>
+              <select className="h5-input" value={f.exam_type} onChange={set('exam_type')} disabled={!draft}>
                 {EXAM_TYPES.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
@@ -163,7 +163,7 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
               </select>
             </Field>
             <Field label="Category" hint={CATEGORIES.find((c) => c.value === f.category)?.hint} className="sm:col-span-2">
-              <select className="field" value={f.category} onChange={set('category')} disabled={!draft}>
+              <select className="h5-input" value={f.category} onChange={set('category')} disabled={!draft}>
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
@@ -172,23 +172,23 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
               </select>
             </Field>
             <Field label="Difficulty">
-              <select className="field" value={f.difficulty} onChange={set('difficulty')}>
+              <select className="h5-input" value={f.difficulty} onChange={set('difficulty')}>
                 {['Easy', 'Moderate', 'Hard'].map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </select>
             </Field>
             <Field label="Duration (minutes)">
-              <input className="field" inputMode="numeric" value={f.duration_minutes} onChange={(e) => setF({ ...f, duration_minutes: e.target.value.replace(/\D/g, '') })} disabled={!draft} />
+              <input className="h5-input" inputMode="numeric" value={f.duration_minutes} onChange={(e) => setF({ ...f, duration_minutes: e.target.value.replace(/\D/g, '') })} disabled={!draft} />
             </Field>
             <Field label="Default marks for correct" hint="Used for new questions">
-              <input className="field" inputMode="numeric" value={f.default_marks} onChange={(e) => setF({ ...f, default_marks: e.target.value.replace(/\D/g, '') })} />
+              <input className="h5-input" inputMode="numeric" value={f.default_marks} onChange={(e) => setF({ ...f, default_marks: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label="Default negative marks">
-              <input className="field" inputMode="numeric" value={f.default_negative} onChange={(e) => setF({ ...f, default_negative: e.target.value.replace(/\D/g, '') })} />
+              <input className="h5-input" inputMode="numeric" value={f.default_negative} onChange={(e) => setF({ ...f, default_negative: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label="Instructions for students" hint="Shown before the test starts" className="sm:col-span-3">
-              <textarea className="field min-h-[96px]" value={f.instructions} onChange={set('instructions')} />
+              <textarea className="h5-input min-h-[96px]" value={f.instructions} onChange={set('instructions')} />
             </Field>
           </div>
         </FormCard>
@@ -198,19 +198,19 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
             <>
               <div className="grid gap-4 sm:grid-cols-4">
                 <Field label="Opens on">
-                  <input type="date" className="field" value={f.opens_date} onChange={set('opens_date')} disabled={!draft} />
+                  <input type="date" className="h5-input" value={f.opens_date} onChange={set('opens_date')} disabled={!draft} />
                 </Field>
                 <Field label="at">
-                  <input type="time" className="field" value={f.opens_time} onChange={set('opens_time')} disabled={!draft} />
+                  <input type="time" className="h5-input" value={f.opens_time} onChange={set('opens_time')} disabled={!draft} />
                 </Field>
                 <Field label="Closes on">
-                  <input type="date" className="field" value={f.closes_date} onChange={set('closes_date')} disabled={!draft} />
+                  <input type="date" className="h5-input" value={f.closes_date} onChange={set('closes_date')} disabled={!draft} />
                 </Field>
                 <Field label="at">
-                  <input type="time" className="field" value={f.closes_time} onChange={set('closes_time')} disabled={!draft} />
+                  <input type="time" className="h5-input" value={f.closes_time} onChange={set('closes_time')} disabled={!draft} />
                 </Field>
               </div>
-              <p className="mt-2 text-[12px] text-slate">
+              <p className="mt-2 text-[13px] text-h5-muted">
                 Students can start any time in the window; each gets the full {f.duration_minutes || '—'} minutes, cut off when the window closes. Registration closes when the window opens.
                 {!draft && ' Timing is locked once scheduled; use “Extend window” on the exam overview.'}
               </p>
@@ -220,7 +220,7 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
             <Check label="Shuffle question order for each student" checked={rules.shuffle_questions} onChange={(v) => setRules({ ...rules, shuffle_questions: v })} />
             <Check label="Shuffle option order" checked={rules.shuffle_options} onChange={(v) => setRules({ ...rules, shuffle_options: v })} />
             {!live && draft && <Check label="Show the score right after submitting (no rank)" checked={rules.immediate} onChange={(v) => setRules({ ...rules, immediate: v })} />}
-            {live && <p className="mt-1 text-[12px] text-slate">Live tests allow one attempt. Results appear when you publish them.</p>}
+            {live && <p className="mt-1 text-[13px] text-h5-muted">Live tests allow one attempt. Results appear when you publish them.</p>}
           </div>
         </FormCard>
 
@@ -229,7 +229,7 @@ export function ExamForm({ exam }: { exam?: ApiExam }) {
             <QuestionEditor exam={current} subjects={[...type.subjects]} onCountChange={(n) => setCurrent((c) => (c ? { ...c, question_count: n } : c))} />
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed border-line p-5 text-sm text-slate">Questions are added after you save the draft: one at a time, or from an Excel sheet.</p>
+          <p className="rounded-xl border border-dashed border-h5-edge p-5 text-[15px] text-h5-muted">Questions are added after you save the draft: one at a time, or from an Excel sheet.</p>
         )}
       </AdminBody>
       <MobileActions>{actions}</MobileActions>

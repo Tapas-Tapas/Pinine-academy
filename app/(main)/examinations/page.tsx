@@ -3,10 +3,11 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Search } from 'lucide-react';
-import { ExamBadge, ExamMetaLine, StatusLabel, TypeTag, useExamAction } from '@/components/pa/exam';
+import { ArrowRight, CheckCircle2, Search } from 'lucide-react';
+import { ExamMetaLine, useExamAction } from '@/components/pa/exam';
+import { CardTitle, H5_WRAP, PageBand } from '@/components/pa/h5';
 import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
-import { Kicker, LoadError, Spinner } from '@/components/pa/Section';
+import { LoadError, Spinner } from '@/components/pa/Section';
 import { useExams, usePYQs, usePractice } from '@/lib/data';
 import { Exam, examMeta, examWhen } from '@/lib/pinene';
 import { useAuth } from '@/lib/AuthContext';
@@ -49,123 +50,156 @@ function MockTests() {
   const busy = tab === 'live' ? loading : tab === 'pyq' ? pyqLoading : practiceLoading;
   const [failed, retry] = tab === 'live' ? [error, reload] : tab === 'pyq' ? [pyqError, pyqReload] : [practiceError, practiceReload];
 
+  const tabs: [Tab, string, number][] = [
+    ['live', 'Live & upcoming', live.length],
+    ['pyq', 'PYQ papers', pyqs.length],
+    ['practice', 'Practice', practice.length],
+  ];
+
   return (
-    <>
-      <section className="bg-ink text-white">
-        <div className="container flex flex-col gap-6 py-10 md:flex-row md:items-end md:justify-between md:py-14">
-          <div>
-            <Kicker tone="onDark">Exam-pattern practice</Kicker>
-            <h1 className="mt-3 font-display text-[32px] font-bold leading-tight text-white md:text-[42px]">Mock tests &amp; PYQ papers</h1>
-            <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-white/70">
-              Live scheduled tests, previous-year papers and practice tests, all in the NTA computer-based format. Your attempts and
-              results are on your dashboard.
-            </p>
+    <div className="bg-[#FCFCFF] pb-12 font-tight text-h5-text">
+      <PageBand
+        title="Mock Tests and PYQ Papers"
+        intro="Live tests on a fixed date, previous-year papers and short practice tests. Same timer and question palette as the real exam."
+      />
+
+      <div className={cn(H5_WRAP, 'flex flex-col gap-[18px] pt-5 md:gap-[22px] md:pt-[30px]')}>
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Test type">
+            {tabs.map(([k, name, n]) => (
+              <button key={k} type="button" data-on={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)} className="h5-tab h5-tab-lg">
+                {name} <span className={tab === k ? 'text-white/70' : 'text-[#5D688F]'}>({n})</span>
+              </button>
+            ))}
           </div>
-          <label className="relative block w-full md:w-[280px]">
+          <label className="relative block w-full lg:w-[380px]">
             <span className="sr-only">Search tests or papers</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-            <input className="field pl-9" placeholder="Search tests or papers" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#3B4675]" aria-hidden />
+            <input type="search" className="h5-input pl-11" placeholder="Search tests or papers" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-      </section>
 
-      <section className="container py-7 md:py-9">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="seg self-start" role="tablist">
-            <button role="tab" aria-selected={tab === 'live'} data-active={tab === 'live'} onClick={() => setTab('live')}>
-              Live &amp; upcoming <span className="text-slate-light">({live.length})</span>
-            </button>
-            <button role="tab" aria-selected={tab === 'pyq'} data-active={tab === 'pyq'} onClick={() => setTab('pyq')}>
-              PYQ papers <span className="text-slate-light">({pyqs.length})</span>
-            </button>
-            <button role="tab" aria-selected={tab === 'practice'} data-active={tab === 'practice'} onClick={() => setTab('practice')}>
-              Practice <span className="text-slate-light">({practice.length})</span>
-            </button>
-          </div>
-          {(
-            <div className="-mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] md:gap-[22px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="flex flex-col gap-4">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Exam">
               {TYPES.map((t) => (
-                <button key={t} data-active={type === t} onClick={() => setType(t)} className="chip shrink-0">
+                <button key={t} type="button" data-on={type === t} aria-pressed={type === t} onClick={() => setType(t)} className="h5-tab px-3 md:px-[18px]">
                   {t}
                 </button>
               ))}
             </div>
-          )}
-        </div>
+            {busy ? (
+              <div className="grid place-items-center py-16">
+                <Spinner />
+              </div>
+            ) : failed ? (
+              <LoadError error={failed} what="the tests" onRetry={retry} />
+            ) : list.length ? (
+              list.map((e) => <ExamRow key={e.id} exam={e} onAction={() => action.go(e)} label={action.label(e)} />)
+            ) : (
+              <div className="h5-card text-center">
+                <h3 className="font-head text-[20px] font-bold [font-stretch:90%]">
+                  {type === 'All' && !q ? (tab === 'live' ? 'No live tests are scheduled right now' : 'No papers here yet') : 'No tests match these filters'}
+                </h3>
+                <p className="mt-1 text-[#3B4675]">
+                  {type === 'All' && !q ? (
+                    'Pick another tab, or check the notice board for new dates.'
+                  ) : (
+                    <button type="button" className="h5-link" onClick={() => { setType('All'); setQ(''); }}>
+                      Show all tests
+                    </button>
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
 
-        <div className="mt-5 space-y-3">
-          {busy ? (
-            <div className="grid place-items-center py-16">
-              <Spinner />
+          <aside className="flex flex-col gap-[18px] md:gap-[22px]">
+            <div className="h5-card h5-navy">
+              <CardTitle className="text-[#FFD21A]">How live tests work</CardTitle>
+              <ul className="mt-3 flex flex-col gap-3">
+                {['Register before the test opens', 'Write it once, inside the time window', 'See your rank after results are published'].map((t) => (
+                  <li key={t} className="flex items-center gap-3.5">
+                    <CheckCircle2 className="h-6 w-6 shrink-0 text-[#FFD21A]" aria-hidden />
+                    <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ) : failed ? (
-            <LoadError error={failed} what="the tests" onRetry={retry} />
-          ) : list.length ? (
-            list.map((e) => <ExamRow key={e.id} exam={e} onAction={() => action.go(e)} label={action.label(e)} />)
-          ) : (
-            <div className="pa-card p-10 text-center text-sm text-slate">
-              {type === 'All' && !q ? (
-                tab === 'live' ? 'No live tests are scheduled right now. Check the notice board for the next one.' : 'No papers here yet.'
-              ) : (
-                <>
-                  No tests match these filters. Try{' '}
-                  <button className="font-semibold text-teal" onClick={() => { setType('All'); setQ(''); }}>
-                    showing all tests
-                  </button>
-                  .
-                </>
-              )}
-            </div>
-          )}
-          {isAuthenticated && (
-            <p className="pt-2 text-center text-[13px] text-slate">
-              Your attempts and results are on your{' '}
-              <Link href="/dashboard/results" className="font-semibold text-teal">
-                dashboard
+            <div className="h5-card">
+              <CardTitle>Past papers</CardTitle>
+              <p className="mt-3 text-[#3B4675]">After a live test closes, its paper stays here for practice. Practice attempts show marks, not a rank.</p>
+              <Link href={isAuthenticated ? '/dashboard/results' : '/sign-in'} className="h5-link mt-2">
+                {isAuthenticated ? 'See my past results' : 'Sign in to see your results'} <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
               </Link>
-              .
-            </p>
-          )}
+            </div>
+          </aside>
         </div>
-      </section>
+      </div>
       {action.dialog}
-    </>
+    </div>
   );
 }
 
+/** The coloured block on the left of a test row: short exam name on the exam's colour. */
+const TYPE_LOOK: Record<string, [string, string]> = {
+  'JEE Main': ['JEE Main', 'linear-gradient(120deg,#0A1F7A,#0B3FB0)'],
+  'JEE Advanced': ['JEE Adv.', 'linear-gradient(120deg,#4A1D9E,#6A36C4)'],
+  NEET: ['NEET', 'linear-gradient(120deg,#06702F,#0C8A44)'],
+};
+const typeLook = (t: string): [string, string] => TYPE_LOOK[t] ?? [t, 'linear-gradient(120deg,#C24600,#D95A00)'];
+
 function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; label: string }) {
   const m = examMeta(exam);
-  const primary = label === 'Start test' || label === 'Attempt' || label.startsWith('Continue');
+  const [short, bg] = typeLook(m.type);
+  const live = exam.current_status === 'ONGOING';
+  const done = label === 'Ended' || label === 'Registration closed';
+  const status =
+    exam.kind === 'PYQ'
+      ? { k: 'g', t: 'PYQ paper' }
+      : exam.kind === 'PRACTICE'
+        ? { k: 'b', t: 'Practice' }
+        : live
+          ? { k: 'r', t: 'Live now' }
+          : exam.current_status === 'COMPLETED'
+            ? { k: '', t: 'Ended' }
+            : { k: 'v', t: 'Upcoming' };
   return (
-    <article className="pa-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <ExamBadge exam={exam} className="max-sm:hidden" />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <TypeTag type={m.type} />
-            <StatusLabel exam={exam} />
-          </div>
-          <h2 className="mt-1.5 font-display text-[17px] font-semibold leading-snug">
-            <Link href={`/examinations/${exam.id}`} className="hover:text-teal">
-              {exam.title}
-            </Link>
-          </h2>
-          <p className="text-[13px] text-slate">
-            <ExamMetaLine exam={exam} />
-          </p>
-        </div>
+    <article className="h5-card grid grid-cols-[74px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 md:grid-cols-[104px_minmax(0,1fr)_auto] md:items-center md:gap-x-5 md:gap-y-1.5">
+      <div className="rounded-[14px] px-1 py-4 text-center font-head text-[17px] font-bold leading-[1.1] text-white [font-stretch:85%] md:px-1.5 md:py-[18px] md:text-[21px]" style={{ background: bg }}>
+        {short}
       </div>
-      <div className="flex items-center justify-between gap-5 sm:justify-end">
-        <span className="text-[13px] text-slate">{examWhen(exam)}</span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="h5-k" data-k={status.k}>
+            {status.t}
+          </span>
+          <span className="text-[15px] font-semibold text-[#3B4675]">{exam.kind === 'PYQ' ? 'Start any time' : examWhen(exam)}</span>
+        </div>
+        <h2 className="mt-1.5 font-head text-[20px] font-bold leading-[1.25] [font-stretch:90%]">
+          <Link href={`/examinations/${exam.id}`} className="hover:text-h5-blue">
+            {exam.title}
+          </Link>
+        </h2>
+        <p className="mt-[3px] font-medium text-[#3B4675]">
+          <ExamMetaLine exam={exam} />
+        </p>
+      </div>
+      <div className="col-span-2 md:col-span-1">
         {label === NEEDS_ACCESS ? (
-          <NeedsAccess className="min-w-[112px]" />
+          <NeedsAccess className="min-h-12 w-full md:min-w-[158px]" />
         ) : (
           <button
+            type="button"
             onClick={onAction}
-            disabled={label === 'Ended' || label === 'Registration closed'}
-            className={cn('btn min-w-[112px]', primary ? 'btn-teal' : 'btn-soft')}
+            disabled={done}
+            aria-label={`${label}: ${exam.title}`}
+            className={cn(
+              'h5-btn min-h-12 w-full md:min-w-[158px]',
+              done ? 'pointer-events-none bg-[#E1E5F1] text-[#4B567F] shadow-none' : live || exam.kind ? 'h5-btn-green' : 'h5-btn-violet'
+            )}
           >
-            {label}
+            {label} {!done && <ArrowRight className="h-[18px] w-[18px]" strokeWidth={2.6} aria-hidden />}
           </button>
         )}
       </div>
