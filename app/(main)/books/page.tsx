@@ -8,8 +8,8 @@ import { H5_WRAP } from '@/components/pa/h5';
 import { LoadError, Spinner } from '@/components/pa/Section';
 import { useCart } from '@/lib/CartContext';
 import { useBookSets, useBooks } from '@/lib/data';
-import { bookHref, inr } from '@/lib/pinene';
-import { RealCover, classShelf, kindOfBook, moduleOf, printedBook } from '@/components/pa/covers';
+import { bookHref, inr, type Book } from '@/lib/pinene';
+import { RealCover, classShelf, kindOfBook, moduleOf, otherShelf, printedBook } from '@/components/pa/covers';
 import { BookSet, CLASSES, SET_LOOK, SUBJECTS, SetKind, kindFor, setSubjects } from '@/lib/sets';
 import { cn } from '@/lib/utils';
 
@@ -37,10 +37,57 @@ function SetCover({ subject, cls, className }: { subject: string; cls: number; c
 const pickBtn =
   'rounded-lg border-2 border-h5-navy bg-white font-head font-bold leading-none text-h5-text transition-colors hover:bg-[#E6EFFF] aria-pressed:bg-h5-navy aria-pressed:text-white';
 
+/** A row of printed covers: scrolls sideways on phones, wraps on bigger screens.
+ *  A cover whose picture fails to load is left out, so no shelf shows an empty box. */
+function CoverShelf({ shelf, label, title }: { shelf: Book[]; label: string; title?: string }) {
+  const [broken, setBroken] = useState<Set<number>>(() => new Set());
+  const shown = shelf.filter((b) => !broken.has(b.id));
+  if (!shown.length) return null;
+  const row = (
+    <div role="group" aria-label={label} className="snap-x overflow-x-auto pb-1 [scrollbar-width:none] md:overflow-visible [&::-webkit-scrollbar]:hidden">
+      <ul className="flex w-max min-w-full px-2 pt-4 md:w-auto md:flex-wrap md:gap-y-7 md:px-1">
+        {shown.map((b) => {
+          const k = kindOfBook(b);
+          return (
+            <li key={b.id} className="w-[134px] shrink-0 snap-start px-2 md:w-[160px] md:px-3 xl:w-[172px]">
+              <Link
+                href={bookHref(b)}
+                aria-label={b.title}
+                className="group block rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#0A4DD0]"
+              >
+                <RealCover
+                  book={b}
+                  onError={() => setBroken((s) => new Set(s).add(b.id))}
+                  className="rounded-[3px_8px_0_0] transition-[translate,box-shadow] duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[0_24px_26px_-14px_rgba(7,16,61,.8)] group-focus-visible:-translate-y-2 motion-reduce:transition-none"
+                />
+                <span aria-hidden className="-mx-2 block h-3.5 bg-[#0A1652] md:-mx-3" />
+                <span className="mt-2 block text-center leading-tight">
+                  <span className="block font-semibold">{b.subject || b.title}</span>
+                  <span className="block text-[15px] font-medium text-[#3B4675]">
+                    {k ? SET_LOOK[k].short : moduleOf(b) ? `Module ${moduleOf(b)}` : '\u00a0'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+  if (!title) return row;
+  return (
+    <div className="-mx-4 md:mx-0">
+      <h3 className="px-4 font-head text-[25px] font-bold md:px-0">{title}</h3>
+      {row}
+    </div>
+  );
+}
+
 function BookSetsPage() {
   const params = useSearchParams();
   const { items: sets, loading, error, reload } = useBookSets();
   const { items: books } = useBooks();
+  const others = otherShelf(books);
   const { items, itemCount, subtotal, hasSet, addSet, removeFromCart } = useCart();
   const [cls, setCls] = useState(12);
   const [goal, setGoal] = useState<'jee' | 'neet'>('jee');
@@ -141,7 +188,7 @@ function BookSetsPage() {
             </div>
 
             {/* The box of volumes and the covers inside it */}
-            <div className="-mx-4 mt-4 flex flex-col justify-end [grid-area:stage] md:mx-0 md:mt-7 xl:mt-0">
+            <div className="hidden flex-col justify-end [grid-area:stage] md:mt-7 md:flex xl:mt-0">
               <div
                 role="img"
                 aria-label={`${set?.name || look.short + ' Set'} for Class ${cls}: a box of ${set?.volumes ?? ''} volumes and its covers`}
@@ -184,7 +231,7 @@ function BookSetsPage() {
               <div className="hidden h-[26px] md:block" />
             </div>
 
-            <div className="-mx-4 bg-white px-4 pb-7 pt-3.5 [grid-area:buy] md:mx-0 md:bg-transparent md:p-0 xl:pb-[34px] xl:pt-6">
+            <div className="pb-7 pt-4 [grid-area:buy] md:p-0 xl:pb-[34px] xl:pt-6">
               {loading && !set ? (
                 <Spinner />
               ) : error && !set ? (
@@ -192,14 +239,34 @@ function BookSetsPage() {
               ) : set ? (
                 <>
                   <div role="status">
-                    <h2 className="font-head text-[25px] font-bold leading-[1.1] text-h5-text md:text-[31px]">
-                      {set.name}, Class {cls}
-                    </h2>
-                    <p className="mt-1 text-[17px] font-medium">
-                      {set.volumes} volumes: {set.subjects}
-                    </p>
-                    <div className="mt-2 flex items-baseline gap-3 md:mt-3">
-                      <b className="num font-head text-[44px] font-bold leading-none tracking-[-0.02em] [font-stretch:88%] md:text-[54px] xl:text-[60px]">
+                    {/* Phones: one card with the set's covers fanned beside its name */}
+                    <div className="flex items-center gap-3 rounded-[14px] border-2 border-h5-navy bg-white p-3 md:block md:rounded-none md:border-0 md:bg-transparent md:p-0">
+                      <div key={turn} aria-hidden className="relative h-[104px] shrink-0 md:hidden" style={{ width: 62 + (setSubjects(kind).length - 1) * 11 }}>
+                        {setSubjects(kind).map((sub, i, all) => {
+                          const printed = printedBook(books, kind, cls, sub);
+                          const tilt = (i - (all.length - 1) / 2) * 7;
+                          return (
+                            <div
+                              key={sub}
+                              className="absolute w-[62px] motion-safe:animate-set-in"
+                              style={{ left: i * 11, top: 6 + Math.abs(tilt), rotate: `${tilt}deg`, animationDelay: `${i * 50}ms` }}
+                            >
+                              {printed ? <RealCover book={printed} className="rounded-[3px]" /> : <SetCover subject={sub} cls={cls} />}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="font-head text-[20px] font-bold leading-[1.15] text-h5-text md:text-[31px] md:leading-[1.1]">
+                          {set.name}, Class {cls}
+                        </h2>
+                        <p className="mt-1 text-[15px] font-medium leading-snug md:text-[17px] md:leading-normal">
+                          {set.volumes} volumes: {set.subjects}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-3">
+                      <b className="num font-head text-[42px] font-bold leading-none tracking-[-0.02em] [font-stretch:88%] md:text-[54px] xl:text-[60px]">
                         {inr(set.price)}
                       </b>
                       <span className="text-[17px] font-semibold">per student</span>
@@ -299,7 +366,7 @@ function BookSetsPage() {
       </section>
 
       {/* All sets and prices */}
-      <section className={cn(H5_WRAP, 'pb-[42px] pt-10 md:pb-[60px] md:pt-14')}>
+      <section className={cn(H5_WRAP, 'pb-5 pt-10 md:pb-[60px] md:pt-14')}>
         <h2 className="font-head text-[29px] font-bold text-h5-text md:text-[36px]">All sets and prices</h2>
         <ul className="mt-[18px] border-t-[3px] border-[#0A1652]">
           {rows.map(({ k, s }) => {
@@ -337,17 +404,19 @@ function BookSetsPage() {
       </section>
 
       {/* Schools */}
-      <section className="bg-h5-yellow">
-        <div className={cn(H5_WRAP, 'grid grid-cols-[minmax(0,1fr)] items-center gap-[18px] py-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:py-9')}>
+      <section className="md:bg-h5-yellow">
+        <div className={cn(H5_WRAP, 'pb-10 md:pb-0')}>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-4 rounded-[14px] bg-[#FFF6D6] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:rounded-none md:bg-transparent md:px-0 md:py-9">
           <div>
-            <h2 className="font-head text-[29px] font-bold text-h5-text md:text-[32px]">Schools and Coaching Centres</h2>
-            <p className="mt-1.5 max-w-[760px] text-[18px] font-medium">
+            <h2 className="font-head text-[23px] font-bold text-h5-text md:text-[32px]">Schools and Coaching Centres</h2>
+            <p className="mt-1.5 max-w-[760px] text-[16px] font-medium md:text-[18px]">
               Books are supplied per student, as per your enrolment. Online modular and chapter-wise tests cost ₹1,500 per student per year.
             </p>
           </div>
           <Link href="/contact" className="h5-btn w-full px-8 md:w-auto">
             Talk to us
           </Link>
+        </div>
         </div>
       </section>
 
@@ -367,34 +436,7 @@ function BookSetsPage() {
                   </button>
                 </div>
                 {shelf.length ? (
-                  <div role="group" aria-label={`Class ${c} book covers`} className="snap-x overflow-x-auto pb-1 [scrollbar-width:none] md:overflow-visible [&::-webkit-scrollbar]:hidden">
-                    <ul className="flex w-max min-w-full px-2 pt-4 md:w-auto md:flex-wrap md:gap-y-7 md:px-1">
-                      {shelf.map((b) => {
-                        const k = kindOfBook(b);
-                        return (
-                          <li key={b.id} className="w-[134px] shrink-0 snap-start px-2 md:w-[160px] md:px-3 xl:w-[172px]">
-                            <Link
-                              href={bookHref(b)}
-                              aria-label={b.title}
-                              className="group block rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#0A4DD0]"
-                            >
-                              <RealCover
-                                book={b}
-                                className="rounded-[3px_8px_0_0] transition-[translate,box-shadow] duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[0_24px_26px_-14px_rgba(7,16,61,.8)] group-focus-visible:-translate-y-2 motion-reduce:transition-none"
-                              />
-                              <span aria-hidden className="-mx-2 block h-3.5 bg-[#0A1652] md:-mx-3" />
-                              <span className="mt-2 block text-center leading-tight">
-                                <span className="block font-semibold">{b.subject}</span>
-                                <span className="block text-[15px] font-medium text-[#3B4675]">
-                                  {k ? SET_LOOK[k].short : moduleOf(b) ? `Module ${moduleOf(b)}` : '\u00a0'}
-                                </span>
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+                  <CoverShelf shelf={shelf} label={`Class ${c} book covers`} />
                 ) : (
                   <div tabIndex={0} role="group" aria-label={`Class ${c} book covers`} className="overflow-x-auto [scrollbar-width:none] md:overflow-visible">
                     <div className="w-[636px] md:w-auto md:max-w-[760px]">
@@ -414,6 +456,7 @@ function BookSetsPage() {
               </div>
             );
           })}
+          {others.length > 0 && <CoverShelf shelf={others} label="Other book covers" title="Other books" />}
         </div>
       </section>
 
