@@ -65,10 +65,19 @@ function MockTests() {
 
       <div className={cn(H5_WRAP, 'flex flex-col gap-[18px] pt-5 md:gap-[22px] md:pt-[30px]')}>
         <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Test type">
+          <div className="grid grid-cols-[1.45fr_1fr_1fr] gap-1 rounded-2xl border border-[#C6D4F4] bg-white p-1 lg:inline-grid lg:grid-cols-[repeat(3,auto)]" role="group" aria-label="Test type">
             {tabs.map(([k, name, n]) => (
-              <button key={k} type="button" data-on={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)} className="h5-tab h5-tab-lg">
-                {name} <span className={tab === k ? 'text-white/70' : 'text-[#5D688F]'}>({n})</span>
+              <button
+                key={k}
+                type="button"
+                aria-pressed={tab === k}
+                onClick={() => setTab(k)}
+                className={cn(
+                  'flex min-h-[54px] flex-col items-center justify-center rounded-xl px-1.5 text-center font-tight text-[15px] font-semibold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:px-4 md:text-[17px] lg:px-6',
+                  tab === k ? 'bg-h5-navy text-white' : 'text-h5-text hover:bg-[#E6EFFF]'
+                )}
+              >
+                <span className="whitespace-nowrap">{name}</span> <span className={cn('num text-[14px] md:text-[15px]', tab === k ? 'text-white/75' : 'text-[#5D688F]')}>({n})</span>
               </button>
             ))}
           </div>
@@ -81,9 +90,9 @@ function MockTests() {
 
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] md:gap-[22px] xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex flex-col gap-4">
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Exam">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-0.5 [mask-image:linear-gradient(to_right,#000_calc(100%-40px),transparent)] [scrollbar-width:none] md:mx-0 md:px-0 lg:[mask-image:none]" role="group" aria-label="Exam">
               {TYPES.map((t) => (
-                <button key={t} type="button" data-on={type === t} aria-pressed={type === t} onClick={() => setType(t)} className="h5-tab px-3 md:px-[18px]">
+                <button key={t} type="button" data-on={type === t} aria-pressed={type === t} onClick={() => setType(t)} className="h5-tab min-h-11 px-3.5 text-[15px] last:mr-8 lg:last:mr-0">
                   {t}
                 </button>
               ))}
@@ -95,7 +104,11 @@ function MockTests() {
             ) : failed ? (
               <LoadError error={failed} what="the tests" onRetry={retry} />
             ) : list.length ? (
-              list.map((e) => <ExamRow key={e.id} exam={e} onAction={() => action.go(e)} label={action.label(e)} />)
+              <div className="h5-box divide-y divide-h5-edge overflow-hidden">
+                {list.map((e) => (
+                  <ExamRow key={e.id} exam={e} onAction={() => action.go(e)} label={action.label(e)} />
+                ))}
+              </div>
             ) : (
               <div className="h5-card text-center">
                 <h3 className="font-head text-[20px] font-bold [font-stretch:90%]">
@@ -114,7 +127,7 @@ function MockTests() {
             )}
           </div>
 
-          <aside className="flex flex-col gap-[18px] md:gap-[22px]">
+          <aside className="flex flex-col gap-[18px] md:gap-[22px] xl:sticky xl:top-[104px]">
             <div className="h5-card h5-navy">
               <CardTitle className="text-[#FFD21A]">How live tests work</CardTitle>
               <ul className="mt-3 flex flex-col gap-3">
@@ -165,8 +178,8 @@ function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; 
             ? { k: '', t: 'Ended' }
             : { k: 'v', t: 'Upcoming' };
   return (
-    <article className="h5-card grid grid-cols-[74px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 md:grid-cols-[104px_minmax(0,1fr)_auto] md:items-center md:gap-x-5 md:gap-y-1.5">
-      <div className="rounded-[14px] px-1 py-4 text-center font-head text-[17px] font-bold leading-[1.1] text-white [font-stretch:85%] md:px-1.5 md:py-[18px] md:text-[21px]" style={{ background: bg }}>
+    <article className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 p-4 transition-colors hover:bg-[#F7F9FE] md:grid-cols-[92px_minmax(0,1fr)_auto] md:items-center md:gap-x-5 md:px-[22px] md:py-5">
+      <div className="rounded-xl px-1 py-3 text-center font-head text-[14.5px] font-bold leading-[1.1] text-white [font-stretch:80%] md:py-4 md:[font-stretch:85%] md:text-[19px]" style={{ background: bg }}>
         {short}
       </div>
       <div className="min-w-0">
@@ -176,7 +189,7 @@ function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; 
           </span>
           <span className="text-[15px] font-semibold text-[#3B4675]">{exam.kind === 'PYQ' ? 'Start any time' : examWhen(exam)}</span>
         </div>
-        <h2 className="mt-1.5 font-head text-[20px] font-bold leading-[1.25] [font-stretch:90%]">
+        <h2 className="mt-1.5 font-head text-[19px] font-bold leading-[1.25] [font-stretch:90%] md:text-[20px]">
           <Link href={`/examinations/${exam.id}`} className="hover:text-h5-blue">
             {exam.title}
           </Link>
@@ -185,9 +198,9 @@ function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; 
           <ExamMetaLine exam={exam} />
         </p>
       </div>
-      <div className="col-span-2 md:col-span-1">
+      <div className="col-start-2 md:col-start-auto">
         {label === NEEDS_ACCESS ? (
-          <NeedsAccess className="min-h-12 w-full md:min-w-[158px]" />
+          <NeedsAccess className="min-h-11 w-full md:min-h-12 md:min-w-[158px]" />
         ) : (
           <button
             type="button"
@@ -195,7 +208,7 @@ function ExamRow({ exam, onAction, label }: { exam: Exam; onAction: () => void; 
             disabled={done}
             aria-label={`${label}: ${exam.title}`}
             className={cn(
-              'h5-btn min-h-12 w-full md:min-w-[158px]',
+              'h5-btn min-h-11 w-full md:min-h-12 md:min-w-[158px]',
               done ? 'pointer-events-none bg-[#E1E5F1] text-[#4B567F] shadow-none' : live || exam.kind ? 'h5-btn-green' : 'h5-btn-violet'
             )}
           >
