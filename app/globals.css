@@ -189,6 +189,10 @@ button:hover > .pa-arrow.rotate-180 { translate: -4px 0; }
 @keyframes pa-nudge { 20% { translate: 0 -5px; } 40% { translate: 0 0; } 55% { translate: 0 -2px; } 70% { translate: 0 0; } }
 .pa-nudge { animation: pa-nudge .9s ease-out 2.2s 1; }
 
+/* Mock test page: the "How Live Tests Work" steps arrive one after another, once. */
+@keyframes pa-step-in { from { opacity: 0; translate: -10px 0; } }
+.pa-step { animation: pa-step-in .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(200ms + var(--i, 0) * 140ms); }
+
 /* Countdown digits drop in when they change. */
 @keyframes pa-tick { from { opacity: .25; translate: 0 -7px; } }
 .pa-tick { animation: pa-tick .35s ease-out; }

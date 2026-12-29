@@ -1,9 +1,9 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, CheckCircle2, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import { ExamMetaLine, useExamAction } from '@/components/pa/exam';
 import { CardTitle, H5_WRAP, PageBand } from '@/components/pa/h5';
 import { NEEDS_ACCESS, NeedsAccess } from '@/components/pa/access';
@@ -13,6 +13,7 @@ import { Exam, examMeta, examWhen } from '@/lib/pinene';
 import { useAuth } from '@/lib/AuthContext';
 import { cn } from '@/lib/utils';
 
+const LIVE_STEPS = ['Register before the test begins.', 'Attempt the test once within the scheduled time window.', 'View your rank once the results are officially published'];
 const TYPES = ['All', 'JEE Main', 'JEE Advanced', 'NEET', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
 type Tab = 'live' | 'pyq' | 'practice';
 
@@ -129,15 +130,19 @@ function MockTests() {
 
           <aside className="flex flex-col gap-[18px] md:gap-[22px] xl:sticky xl:top-[104px]">
             <div className="h5-card h5-navy">
-              <CardTitle className="text-[#FFD21A]">How live tests work</CardTitle>
-              <ul className="mt-3 flex flex-col gap-3">
-                {['Register before the test opens', 'Write it once, inside the time window', 'See your rank after results are published'].map((t) => (
-                  <li key={t} className="flex items-center gap-3.5">
-                    <CheckCircle2 className="h-6 w-6 shrink-0 text-[#FFD21A]" aria-hidden />
-                    <span>{t}</span>
+              <CardTitle className="text-[#FFD21A]">How Live Tests Work</CardTitle>
+              {/* Three steps in order, joined by a dashed path; they step in once when the page opens. */}
+              <ol className="mt-4 flex flex-col">
+                {LIVE_STEPS.map((t, i) => (
+                  <li key={t} className="pa-step relative flex gap-3.5 pb-[18px] last:pb-0" style={{ '--i': i } as CSSProperties}>
+                    {i < LIVE_STEPS.length - 1 && <span aria-hidden className="absolute bottom-0 left-[16px] top-[38px] border-l-2 border-dashed border-[#FFD21A]/50" />}
+                    <span aria-hidden className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-[#FFD21A] font-head text-[17px] font-bold text-h5-navy shadow-[0_0_0_4px_rgba(255,210,26,.2)]">
+                      {i + 1}
+                    </span>
+                    <span className="pt-[5px] text-[16px] font-medium leading-[1.4] text-white md:text-[16.5px]">{t}</span>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
             <div className="h5-card">
               <CardTitle>Past papers</CardTitle>

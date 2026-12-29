@@ -139,7 +139,7 @@ export function SiteFooter() {
           <div className="mt-4 flex items-center gap-3 rounded-lg bg-white px-3 py-2.5 text-[#161A47]">
             <Barcode />
             <p className="text-[12px] leading-[1.4]">
-              <span className="font-bold">Pinene Academy</span> · {SITE.offices.map((o) => o.address.split(', ').at(-2)).join(' · ')}
+              <span className="font-bold">Pinene Academy</span> · {SITE.offices.map((o) => o.city).join(' · ')}
               <br />© {new Date().getFullYear()} All rights reserved
             </p>
           </div>
@@ -149,8 +149,8 @@ export function SiteFooter() {
       {/* Tablets and computers */}
       <div className={`${WRAP} hidden gap-10 py-14 md:grid md:grid-cols-[1.4fr_1fr_1fr_1fr]`}>
         <div>
-          <p className="font-logo text-[18px] font-bold leading-7 tracking-[-0.01em] text-white">Pinene Academy</p>
-          <p className="mt-2 max-w-[260px] text-[14px] leading-[22.75px]">Publications and mock tests for JEE, NEET and Boards, Classes 9–12.</p>
+          <p className="font-logo text-[18px] font-bold uppercase leading-7 tracking-[0.02em] text-white">Pinene Academy</p>
+          <p className="mt-2 max-w-[260px] text-[14px] leading-[22.75px]">Building Bright Futures through Board, Foundation, IIT-JEE &amp; NEET Excellence (Classes 9–12).</p>
           <a
             href={whatsapp}
             target="_blank"

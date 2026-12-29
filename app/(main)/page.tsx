@@ -211,8 +211,8 @@ export default function HomePage() {
             </p>
             <div style={d(500)} className="pa-in mt-[18px] flex gap-2.5 min-[601px]:mt-6 min-[601px]:gap-4">
               <Link href="/examinations" className="pa-nudge h5-btn flex-1 gap-[7px] px-2 text-[15.5px] min-[601px]:flex-none min-[601px]:gap-[9px] min-[601px]:px-5 min-[601px]:text-[16px]">
-                <svg width="15" height="16" viewBox="0 0 15 16" aria-hidden="true">
-                  <path fill="currentColor" d="M1 1v14l13-7z" />
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C6 8 7 2 10 3c2 .7 2 5 2 5s0-4.3 2-5c3-1 4 5-2 5" />
                 </svg>
                 Try a Free Mock Test
               </Link>
@@ -234,8 +234,8 @@ export default function HomePage() {
           <Image
             src="/home/students.webp"
             alt="Two smiling students in Pinene Academy T-shirts holding books"
-            width={1280}
-            height={1030}
+            width={2570}
+            height={2058}
             priority
             sizes="(min-width: 1241px) 560px, (min-width: 601px) 470px, 350px"
             style={d(180)}
@@ -571,7 +571,10 @@ function NoLiveTest() {
   return (
     <div className="rounded-[18px] bg-white p-4 shadow-[0_18px_36px_-12px_rgba(11,27,90,.5)] min-[601px]:p-[18px]">
       <h2 className="text-[23px] min-[601px]:text-[25px]">No Live Test Scheduled Right Now</h2>
-      <p className="mt-[5px] text-[16px] font-medium">Practise with previous-year papers while you wait. New tests are announced on the notice board.</p>
+      <p className="mt-[5px] text-[16px] font-medium">
+        <span className="block font-head text-[19px] font-bold text-h5-green [font-stretch:90%]">Stay Prepared. Stay Ahead!</span>
+        New tests coming soon. Meanwhile, practise previous-year papers and stay exam-ready!
+      </p>
       <Link href="/examinations?tab=pyq" className="h5-btn h5-btn-green mt-3.5 w-full">
         Open PYQ Papers
       </Link>

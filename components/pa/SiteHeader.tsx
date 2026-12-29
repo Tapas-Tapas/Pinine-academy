@@ -71,10 +71,10 @@ function HeaderLogo() {
   return (
     <Link href="/" className="group flex shrink-0 origin-left items-center transition-transform duration-300 ease-out min-[601px]:group-data-[scrolled]/h:-translate-y-[11px] min-[601px]:group-data-[scrolled]/h:scale-[.8] gap-2 min-[601px]:mt-5 min-[601px]:gap-3" aria-label="Pinene Academy home">
       <Image src="/brand/pinene-mark.png" alt="" width={208} height={213} priority className="h-[62px] w-[62px] object-contain transition-transform duration-500 ease-out group-hover:-rotate-[8deg] group-hover:scale-105 min-[601px]:h-[104px] min-[601px]:w-[104px]" />
-      <span className="font-logo text-[22px] font-extrabold leading-[0.96] text-h5-navy min-[601px]:text-[35px]">
+      {/* ACADEMY is sized to the exact width of PINENE (its 7 letters set at 0.7298 of PINENE's size). */}
+      <span className="font-logo text-[27px] font-extrabold leading-[0.96] text-h5-navy min-[601px]:text-[44px]">
         PINENE
-        <b className="block font-extrabold text-h5-green">ACADEMY</b>
-        <span className="mt-0.5 block font-script text-[15px] font-normal leading-[1.1] min-[601px]:mt-[5px] min-[601px]:text-[21px]">A Sure Success</span>
+        <b className="block text-[0.7298em] font-extrabold text-h5-green">ACADEMY</b>
       </span>
     </Link>
   );
@@ -215,12 +215,6 @@ export function SiteHeader() {
               <span className={LABEL}>Sign In</span>
             </Link>
           )}
-          <Link href="/examinations" className="h5-btn h5-btn-green shrink-0 gap-[9px] max-[767px]:hidden">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C6 8 7 2 10 3c2 .7 2 5 2 5s0-4.3 2-5c3-1 4 5-2 5" />
-            </svg>
-            Take a Free Test
-          </Link>
           <div className="min-[1361px]:hidden">
             <SiteMenu
               isActive={(href) => isActive(pathname, href)}

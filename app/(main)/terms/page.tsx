@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { LegalPage, List } from '@/components/pa/LegalPage';
-import { SITE, whatsappLink } from '@/lib/pinene';
+import { REGISTERED_OFFICE, SITE, whatsappLink } from '@/lib/pinene';
 
 export const metadata = {
   title: 'Terms of use',
@@ -18,7 +18,7 @@ export default function TermsPage() {
       intro={
         <p>
           These terms apply when you use this website, create an account, take our online tests, order our books or join our
-          classes. The site is run by Pinine Academy, {SITE.offices[1].address} (“Pinene Academy”, “we”).
+          classes. The site is run by Pinine Academy, {REGISTERED_OFFICE.address} (“Pinene Academy”, “we”).
           By using the site you agree to these terms and to our <Link href="/privacy" className="underline">privacy policy</Link>.
           If you are under 18, a parent or guardian must agree to them with you.
         </p>
@@ -86,10 +86,9 @@ export default function TermsPage() {
           body: (
             <List
               items={[
-                'We deliver across India. Orders ship within 24 hours of confirmation and usually arrive in 3–5 working days; remote areas can take longer.',
-                `Delivery is free on orders above ₹${SITE.freeDeliveryAbove}. Below that, the delivery charge is shown before you confirm.`,
-                <>You can follow your order and its courier details in your <Link href="/dashboard/orders" className="underline">dashboard</Link>.</>,
-                'Check the address before you confirm. If a parcel comes back because the address was wrong or nobody accepted it, we may charge the cost of sending it again.',
+                'We deliver across India. Orders are generally dispatched within 24 hours of confirmation and usually arrive within 15–20 working days. Deliveries to remote locations may take longer.',
+                <>You can track your order and view courier details through your <Link href="/dashboard/orders" className="underline">dashboard</Link>.</>,
+                'Please verify your delivery address carefully before confirming your order. If a parcel is returned due to an incorrect address or non-acceptance, additional charges may apply for re-shipping.',
               ]}
             />
           ),
@@ -101,7 +100,7 @@ export default function TermsPage() {
             <>
               <List
                 items={[
-                  'You can cancel an order free of charge until it has shipped. We refund the full amount.',
+                  'You can cancel an order free of charge within 24 hours. We refund the full amount.',
                   <>If a book arrives damaged, misprinted or wrong, message us on {wa} or email {mail} within 7 days of delivery, with your order ID and a photo. We send a replacement free of charge, or a refund if we cannot replace it.</>,
                   'We check every book before it is sent. Books that arrive in good condition cannot be returned or exchanged.',
                   'Refunds go back to the way you paid, within 7 working days of being approved.',

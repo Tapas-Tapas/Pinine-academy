@@ -285,8 +285,8 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <Image
           src="/home/students.webp"
           alt="Two smiling students in Pinene Academy T-shirts holding books"
-          width={1280}
-          height={1030}
+          width={2570}
+          height={2058}
           priority
           sizes="(min-width: 1280px) 520px, 340px"
           className="relative z-[2] -ml-5 block h-auto w-[340px] self-end xl:ml-0 xl:w-[520px] xl:self-center"
