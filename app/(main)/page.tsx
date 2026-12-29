@@ -54,6 +54,9 @@ function useReveal() {
   }, []);
 }
 
+/** One-time picture motion when the exam cards first appear: the rocket lifts, the stethoscope swings, the books settle. */
+const PATH_MOTION = ['pa-launch', 'pa-swing', 'pa-settle'];
+
 const ATOM =
   'M50 45a5 5 0 1 0 0 10 5 5 0 0 0 0-10M50 32c26 0 44 8 44 18S76 68 50 68 6 60 6 50s18-18 44-18M66 41c13 22 16 44 8 48S47 81 34 59 18 15 26 11s27 8 40 30M66 59C53 81 34 93 26 89s-5-26 8-48S66 7 74 11s5 26-8 48';
 const FLASK = 'M38 10h24M43 10v30L18 82c-3 6 0 10 6 10h52c6 0 9-4 6-10L57 40V10M29 64h42M42 78h.1M56 74h.1';
@@ -207,7 +210,7 @@ export default function HomePage() {
               Expert-curated books, timed mock tests and <span className="whitespace-nowrap">previous-year</span> papers to help you excel in JEE, NEET and Board Exams.
             </p>
             <div style={d(500)} className="pa-in mt-[18px] flex gap-2.5 min-[601px]:mt-6 min-[601px]:gap-4">
-              <Link href="/examinations" className="h5-btn flex-1 gap-[7px] px-2 text-[15.5px] min-[601px]:flex-none min-[601px]:gap-[9px] min-[601px]:px-5 min-[601px]:text-[16px]">
+              <Link href="/examinations" className="pa-nudge h5-btn flex-1 gap-[7px] px-2 text-[15.5px] min-[601px]:flex-none min-[601px]:gap-[9px] min-[601px]:px-5 min-[601px]:text-[16px]">
                 <svg width="15" height="16" viewBox="0 0 15 16" aria-hidden="true">
                   <path fill="currentColor" d="M1 1v14l13-7z" />
                 </svg>
@@ -264,7 +267,7 @@ export default function HomePage() {
                 i === 2 && 'min-[1241px]:border-l-2 min-[1241px]:border-[#B4C6EC]'
               )}
             >
-              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[#0B45B0] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ "--i": i } as CSSProperties} className="pa-icon shrink-0 text-[#0B45B0] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110">
                 <path fill="currentColor" d={f.fill} />
                 {f.line && <path d={f.line} />}
                 {f.wheels && (
@@ -311,16 +314,16 @@ export default function HomePage() {
           <div className="pa-reveal text-center">
             <h2
               id="paths-title"
-              className="flex items-center justify-center gap-3 text-[26px] leading-[1.15] before:h-[3px] before:w-[26px] before:shrink before:rounded before:bg-h5-yellow before:content-[''] after:h-[3px] after:w-[26px] after:shrink after:rounded after:bg-h5-yellow after:content-[''] min-[601px]:gap-3.5 min-[601px]:text-[28px] min-[601px]:before:w-[50px] min-[601px]:after:w-[50px] min-[1241px]:gap-6 min-[1241px]:text-[31px] min-[1241px]:before:w-20 min-[1241px]:after:w-20"
+              className="pa-lines flex items-center justify-center gap-3 text-[26px] leading-[1.15] before:h-[3px] before:w-[26px] before:shrink before:rounded before:bg-h5-yellow before:content-[''] after:h-[3px] after:w-[26px] after:shrink after:rounded after:bg-h5-yellow after:content-[''] min-[601px]:gap-3.5 min-[601px]:text-[28px] min-[601px]:before:w-[50px] min-[601px]:after:w-[50px] min-[1241px]:gap-6 min-[1241px]:text-[31px] min-[1241px]:before:w-20 min-[1241px]:after:w-20"
             >
               Pick your Exam. We’ll show you where to Start.
             </h2>
             <p className="mt-1 text-[16px] font-medium min-[601px]:text-[17px]">Each path has its own books, full mock tests and previous-year papers.</p>
           </div>
           <div className="pa-stagger mt-5 grid grid-cols-[minmax(0,1fr)] gap-[18px] min-[1241px]:grid-cols-3 min-[1241px]:gap-6">
-            {PATHS.map((p) => (
+            {PATHS.map((p, i) => (
               <article key={p.t} className="group relative overflow-hidden rounded-[18px] border shadow-[0_8px_18px_-10px_rgba(11,27,90,.5)] transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_20px_32px_-16px_rgba(11,27,90,.55)]" style={{ background: p.body, borderColor: p.edge }}>
-                <Image src={p.img} alt="" width={400} height={400} className={cn('pointer-events-none absolute right-0 z-[1] transition-transform duration-500 group-hover:scale-105', p.imgClass)} />
+                <Image src={p.img} alt="" width={400} height={400} className={cn('pointer-events-none absolute right-0 z-[1] transition-transform duration-500 group-hover:scale-105', PATH_MOTION[i], p.imgClass)} />
                 <div className="relative px-4 py-3.5 text-white min-[601px]:px-5" style={{ background: p.head }}>
                   <span className="inline-block rounded-full px-3 py-[3px] text-[15px] font-semibold" style={{ background: p.pill }}>
                     {p.who}

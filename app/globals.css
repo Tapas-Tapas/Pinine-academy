@@ -167,6 +167,28 @@ button:hover > .pa-arrow.rotate-180 { translate: -4px 0; }
 [data-in].pa-stagger > :nth-child(5) { animation-delay: 320ms; }
 [data-in].pa-stagger > :nth-child(n + 6) { animation-delay: 400ms; }
 
+/* Home page: the yellow lines beside "Pick your Exam" grow outward as the heading appears. */
+@keyframes pa-grow-x { from { scale: 0 1; } }
+.pa-lines::before { transform-origin: right; }
+.pa-lines::after { transform-origin: left; }
+[data-in] .pa-lines::before, [data-in] .pa-lines::after { animation: pa-grow-x .7s cubic-bezier(.2,.8,.2,1) .25s both; }
+
+/* Home page: each exam card's picture moves once when the cards appear. */
+@keyframes pa-launch { from { translate: 0 22px; } 70% { translate: 0 -5px; } }
+@keyframes pa-swing { from { rotate: -9deg; } 45% { rotate: 5deg; } 75% { rotate: -2deg; } }
+@keyframes pa-settle { from { translate: 0 -16px; } 60% { translate: 0 3px; } 80% { translate: 0 -1px; } }
+.pa-swing { transform-origin: 70% 10%; }
+[data-in] .pa-launch { animation: pa-launch 1s cubic-bezier(.2,.8,.2,1) .35s both; }
+[data-in] .pa-swing { animation: pa-swing 1.2s ease-out .45s both; }
+[data-in] .pa-settle { animation: pa-settle .9s ease-out .55s both; }
+
+/* Home page: the "Why Pinene" icons pop one after another as the row appears; --i is the item number. */
+[data-in] .pa-icon { animation: pa-badge .5s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(250ms + var(--i, 0) * 90ms); }
+
+/* Home page: one soft nudge on the main button a moment after the hero has come in. */
+@keyframes pa-nudge { 20% { translate: 0 -5px; } 40% { translate: 0 0; } 55% { translate: 0 -2px; } 70% { translate: 0 0; } }
+.pa-nudge { animation: pa-nudge .9s ease-out 2.2s 1; }
+
 /* Countdown digits drop in when they change. */
 @keyframes pa-tick { from { opacity: .25; translate: 0 -7px; } }
 .pa-tick { animation: pa-tick .35s ease-out; }
