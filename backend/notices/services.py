@@ -78,8 +78,16 @@ def fanout_notice(notice):
             batch = []
     if batch:
         count += len(Notification.objects.bulk_create(batch, ignore_conflicts=True))
-    Notice.objects.filter(pk=notice.pk).update(fanned_out_at=timezone.now())
+    if not Notice.objects.filter(pk=notice.pk).update(fanned_out_at=timezone.now()):
+        # The notice was deleted while this ran: drop what was just created.
+        delete_notice_notifications(notice.pk)
+        return 0
     return count
+
+
+def delete_notice_notifications(notice_id):
+    """Remove a notice's in-app notifications and its unsent emails (sent ones cannot be recalled)."""
+    return Notification.objects.filter(kind="notice", dedupe_key=f"notice:{notice_id}").delete()[0]
 
 
 def site_link(link):
