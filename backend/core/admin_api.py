@@ -577,6 +577,13 @@ class NoticeAdminViewSet(AuditedModelViewSet):
     def extra_create_kwargs(self):
         return {"created_by": self.request.user}
 
+    def perform_destroy(self, instance):
+        # Notifications point at the notice only through their dedupe key, so remove them here:
+        # otherwise students keep a link to a missing page and unsent emails still go out.
+        with transaction.atomic():
+            notice_services.delete_notice_notifications(instance.pk)
+            super().perform_destroy(instance)
+
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
         """{"at": null} publishes now (with results if ticked); {"at": "<ISO time>"} schedules it."""

@@ -123,6 +123,23 @@ class ResultNoticeTests(TestCase):
         self.assertEqual(titles, ["Public"])
 
 
+class NoticeDeleteTests(TestCase):
+    def test_deleting_a_notice_removes_its_notifications_and_unsent_emails(self):
+        admin = client_for(make_user("admin@example.com", role="admin"))
+        s = make_user()
+        keep = Notice.objects.create(title="Keep", summary="x", body="x", status="published",
+                                     published_at=timezone.now(), notify_email=True)
+        gone = Notice.objects.create(title="Gone", summary="x", body="x", status="published",
+                                     published_at=timezone.now(), notify_email=True)
+        run_all(only=["fanout_notifications"], force=True)
+        self.assertEqual(Notification.objects.filter(user=s, email_status="pending").count(), 2)
+
+        self.assertEqual(admin.delete(f"/api/v1/admin/notices/{gone.pk}").status_code, 204)
+        left = Notification.objects.filter(user=s, kind="notice")
+        self.assertEqual([n.dedupe_key for n in left], [f"notice:{keep.pk}"])
+        self.assertFalse(Notice.objects.filter(pk=gone.pk).exists())
+
+
 class NoticeLinkTests(TestCase):
     def test_button_link_must_be_on_site_or_https(self):
         admin = client_for(make_user("admin@example.com", role="admin"))
