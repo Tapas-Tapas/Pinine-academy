@@ -7,6 +7,7 @@ import { ArrowRight, ChevronLeft, Trophy } from 'lucide-react';
 import apiClient, { errorCode, errorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/lib/AuthContext';
 import { MathText } from '@/components/pa/MathText';
+import { ZoomImage } from '@/components/pa/ZoomImage';
 import { H5_WRAP } from '@/components/pa/h5';
 import { SiteHeader } from '@/components/pa/SiteHeader';
 import { SiteFooter } from '@/components/pa/SiteFooter';
@@ -375,10 +376,7 @@ function Solution({ q }: { q: ReviewItem }) {
         </span>
       </div>
       <MathText className="text-[17px] leading-relaxed">{q.text}</MathText>
-      {q.image_url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={q.image_url} alt="Diagram for this question" className="max-h-60 max-w-full rounded-lg border border-[#CBD9F6]" />
-      )}
+      {q.image_url && <ZoomImage src={q.image_url} alt="Diagram for this question" className="max-h-60" />}
       <div className="grid gap-2.5 md:grid-cols-2">
         {g !== 'c' && (
           <div className={cn('rounded-[14px] border px-4 py-3.5', g === 'w' ? 'border-[#E79A9A] bg-[#FFDADA] text-[#7E0606]' : 'border-[#CBD9F6] bg-white')}>

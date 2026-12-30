@@ -8,13 +8,13 @@ import { cn } from '@/lib/utils';
 /** One shape the photo can be cut to, named after where it appears on the site. */
 export interface CropShape {
   label: string;
-  /** Width ÷ height. null keeps the whole picture, uncropped. */
+  /** Width ÷ height. null keeps the whole picture, uncropped (resized to `width` if given). */
   aspect: number | null;
   round?: boolean;
   /** Width of the saved picture in pixels (never larger than the original). */
   width?: number;
   /** How the preview card looks: the card the picture will sit in on the site. */
-  preview: 'cover' | 'avatar' | 'poster' | 'portrait';
+  preview: 'cover' | 'avatar' | 'poster' | 'portrait' | 'diagram';
 }
 
 export interface CropRequest {
@@ -155,18 +155,20 @@ function CropDialog({ request, file, onDone }: { request: CropRequest; file: Fil
 
   const save = async () => {
     if (!nat) return;
-    if (shape.aspect === null) return onDone(file);
+    if (shape.aspect === null && !shape.width) return onDone(file);
     setSaving(true);
     try {
       const img = new Image();
       img.src = src;
       await img.decode();
-      const sx = -pos.x / scale;
-      const sy = -pos.y / scale;
-      const sw = W / scale;
-      const sh = H / scale;
+      // The whole picture is only scaled down; a crop takes the part inside the frame.
+      const whole = shape.aspect === null;
+      const sx = whole ? 0 : -pos.x / scale;
+      const sy = whole ? 0 : -pos.y / scale;
+      const sw = whole ? nat.w : W / scale;
+      const sh = whole ? nat.h : H / scale;
       const outW = Math.round(Math.min(shape.width || 1200, sw));
-      const outH = Math.round(outW / shape.aspect);
+      const outH = Math.round(outW * (sh / sw));
       const canvas = document.createElement('canvas');
       canvas.width = outW;
       canvas.height = outH;
@@ -310,6 +312,7 @@ function previewCaption(s: CropShape) {
   if (s.preview === 'cover') return 'On the book card';
   if (s.preview === 'avatar') return 'On the home page';
   if (s.preview === 'portrait') return 'On the About page';
+  if (s.preview === 'diagram') return 'On the question';
   return s.aspect === null ? 'On the notice page' : 'On the home page';
 }
 
@@ -320,7 +323,7 @@ function Preview({ shape, W, src, placed, ready }: { shape: CropShape; W: number
     'relative shrink-0 overflow-hidden bg-h5-ice',
     shape.preview === 'cover' && 'rounded-md shadow-book',
     shape.preview === 'avatar' && 'rounded-full ring-4 ring-h5-yellow',
-    shape.preview === 'poster' && 'rounded-lg border border-h5-edge',
+    (shape.preview === 'poster' || shape.preview === 'diagram') && 'rounded-lg border border-h5-edge',
     shape.preview === 'portrait' && 'rounded-2xl'
   );
   const ar = shape.aspect ?? undefined;
@@ -346,6 +349,17 @@ export const CROP = {
       { label: 'Wide (home page)', aspect: 16 / 9, width: 1600, preview: 'poster' as const },
       { label: 'Square', aspect: 1, width: 1200, preview: 'poster' as const },
       { label: 'Whole picture', aspect: null, preview: 'poster' as const },
+    ],
+  },
+  // Diagrams come in every shape, so the whole picture is the first choice; the others trim margins.
+  diagram: {
+    title: 'Crop the diagram',
+    shapes: [
+      { label: 'Whole picture', aspect: null, width: 1600, preview: 'diagram' as const },
+      { label: 'Wide', aspect: 16 / 9, width: 1600, preview: 'diagram' as const },
+      { label: '4:3', aspect: 4 / 3, width: 1600, preview: 'diagram' as const },
+      { label: 'Square', aspect: 1, width: 1400, preview: 'diagram' as const },
+      { label: 'Tall', aspect: 3 / 4, width: 1200, preview: 'diagram' as const },
     ],
   },
 } satisfies Record<string, CropRequest>;
