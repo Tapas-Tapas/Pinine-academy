@@ -10,6 +10,7 @@ import { PaperQuestion, QState, qState, useExamSession } from '@/lib/attempt';
 import { ApiExam, Exam, examMeta, fmtDay, fmtDuration, fmtTime, fromApiExam } from '@/lib/pinene';
 import { Modal } from '@/components/pa/Modal';
 import { MathText } from '@/components/pa/MathText';
+import { ZoomImage } from '@/components/pa/ZoomImage';
 import { Spinner } from '@/components/pa/Section';
 import { displayName } from '@/components/pa/SiteHeader';
 import { cn } from '@/lib/utils';
@@ -453,8 +454,9 @@ function Runner({ exam, s, candidate, mark }: { exam: Exam; s: ReturnType<typeof
           <div className="relative">
             <MathText className="max-w-[760px] text-[17px] leading-[1.6] md:text-[19px]">{q.text}</MathText>
             {q.image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={q.image_url} alt="Diagram for this question" className="mt-4 max-h-72 max-w-full rounded-lg border border-[#CBD9F6]" />
+              <div className="mt-4">
+                <ZoomImage src={q.image_url} alt="Diagram for this question" className="max-h-72" />
+              </div>
             )}
           </div>
           {q.qtype === 'mcq' ? (

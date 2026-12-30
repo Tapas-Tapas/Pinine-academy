@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, ImagePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
 import { errorMessage } from '@/lib/data';
 import { ApiExam } from '@/lib/pinene';
+import { uploadError, uploadImage } from '@/lib/upload';
 import { Field, FormCard } from './admin';
+import { CROP, useImageCropper } from './ImageCropper';
 import { MathText } from './MathText';
 import { cn } from '@/lib/utils';
 
@@ -61,6 +63,24 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
   const fileRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<{ file: File; rows: number; errors: { row: number; error: string }[] } | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const diagramRef = useRef<HTMLInputElement>(null);
+  const [diagramBusy, setDiagramBusy] = useState(false);
+  const { crop, dialog: cropDialog } = useImageCropper();
+
+  const addDiagram = async (picked: File) => {
+    if (!picked.type.startsWith('image/')) return toast.error('Choose a JPG, PNG or WebP image.');
+    const file = await crop(picked, CROP.diagram);
+    if (!file) return;
+    setDiagramBusy(true);
+    try {
+      const { url } = await uploadImage(file, 'question', `${exam.title} ${q.subject} diagram`);
+      setQ((x) => ({ ...x, image_url: url }));
+    } catch (e) {
+      toast.error(uploadError(e, 'Could not upload the diagram.'));
+    } finally {
+      setDiagramBusy(false);
+    }
+  };
 
   const load = () =>
     apiClient
@@ -247,9 +267,57 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
             <Field label="Question" hint="Use $...$ for equations, e.g. $\frac{1}{2}mv^2$" className="sm:col-span-4">
               <textarea className="h5-input min-h-[96px]" value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} />
             </Field>
-            <Field label="Diagram image URL (optional)" className="sm:col-span-4">
-              <input className="h5-input" value={q.image_url} onChange={(e) => setQ({ ...q, image_url: e.target.value })} placeholder="https://res.cloudinary.com/…" />
-            </Field>
+            <div className="sm:col-span-4">
+              <span className="h5-label">Diagram (optional)</span>
+              <input
+                ref={diagramRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) addDiagram(file);
+                }}
+              />
+              {q.image_url ? (
+                <div className="grid gap-4 sm:grid-cols-[220px_1fr] sm:items-start">
+                  <div className="overflow-hidden rounded-xl border border-h5-edge bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={q.image_url} alt="Diagram preview" className="max-h-48 w-full object-contain" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="h5-btn h5-btn-line" disabled={diagramBusy} onClick={() => diagramRef.current?.click()}>
+                      <ImagePlus className="h-4 w-4" /> {diagramBusy ? 'Uploading…' : 'Replace'}
+                    </button>
+                    <button type="button" className="h5-btn h5-btn-line text-h5-red" disabled={diagramBusy} onClick={() => setQ((x) => ({ ...x, image_url: '' }))}>
+                      <Trash2 className="h-4 w-4" /> Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={diagramBusy}
+                  onClick={() => diagramRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) addDiagram(file);
+                  }}
+                  className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-h5-edge bg-h5-soft px-4 py-6 text-center hover:border-h5-green"
+                >
+                  <ImagePlus className="h-6 w-6 text-h5-green" />
+                  <span className="text-[15px] font-semibold">{diagramBusy ? 'Uploading…' : 'Upload a diagram from your computer'}</span>
+                  <span className="text-[13px] text-h5-muted">JPG, PNG or WebP, up to 5 MB. After choosing, you can crop it. Students can tap it to see it bigger.</span>
+                </button>
+              )}
+              <details className="mt-2 text-[14px]">
+                <summary className="cursor-pointer text-h5-muted">Or paste an image link</summary>
+                <input className="h5-input mt-2" type="url" value={q.image_url} onChange={(e) => setQ({ ...q, image_url: e.target.value })} placeholder="https://res.cloudinary.com/…" aria-label="Diagram image link" />
+              </details>
+            </div>
           </div>
 
           {q.qtype === 'mcq' ? (
@@ -313,7 +381,7 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
           )}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={save} disabled={saving} className="h5-btn">
+            <button type="button" onClick={save} disabled={saving || diagramBusy} className="h5-btn">
               {saving ? 'Saving…' : q.id ? 'Save question' : 'Add question to exam'}
             </button>
             <button type="button" onClick={() => setPreview((p) => !p)} className="h5-btn h5-btn-line">
@@ -378,6 +446,7 @@ export function QuestionEditor({ exam, subjects, onCountChange }: { exam: ApiExa
           )}
         </section>
       </aside>
+      {cropDialog}
     </div>
   );
 }
