@@ -148,7 +148,9 @@ class RefreshView(APIView):
     def post(self, request):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not raw:
-            raise AppError("not_signed_in", "Please sign in again.", 401)
+            # A visitor who never signed in: nothing to refresh, and not an error
+            # (a 401 here showed as a console error on every page for every visitor).
+            return Response({"access": None})
         try:
             old = RefreshToken(raw)
             # Unverified accounts get no session (covers anyone signed in before this rule).
