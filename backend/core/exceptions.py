@@ -59,6 +59,19 @@ def api_exception_handler(exc, context):
         return _error("invalid", "Some fields are not valid.", 400, data)
     if isinstance(exc, exceptions.Throttled):
         return _error("rate_limited", f"Too many requests. Try again in {exc.wait or 60:.0f} seconds.", 429)
+    if isinstance(exc, exceptions.ParseError):
+        return _error("parse_error", "The request body is not valid JSON.", 400)
     code = getattr(exc, "default_code", "error")
-    detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
-    return _error(code, detail, response.status_code)
+    return _error(code, _plain(exc.detail), response.status_code)
+
+
+def _plain(detail):
+    """One readable sentence from a DRF detail. Token errors carry a dict or list of
+    ErrorDetail objects, whose str() would show Python internals to the client."""
+    if isinstance(detail, dict):
+        detail = detail.get("detail") or next(iter(detail.values()), "")
+    if isinstance(detail, (list, tuple)):
+        detail = detail[0] if detail else ""
+    if isinstance(detail, (dict, list, tuple)):
+        return _plain(detail)
+    return str(detail) or "Request failed."

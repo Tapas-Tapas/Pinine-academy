@@ -62,6 +62,20 @@ class AccountTests(TestCase):
         r = self.c.post("/api/v1/auth/refresh")
         self.assertEqual(r.status_code, 401)
 
+    def test_refresh_without_cookie_is_quiet(self):
+        # A visitor who never signed in: no 401 (it showed as a console error on every page).
+        r = self.c.post("/api/v1/auth/refresh")
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.data["access"])
+
+    def test_bad_token_error_is_plain_text(self):
+        r = self.c.get("/api/v1/me", HTTP_AUTHORIZATION="Bearer abc.def.ghi")
+        self.assertEqual(r.status_code, 401)
+        self.assertNotIn("ErrorDetail", r.data["error"]["message"])
+        r = self.c.post("/api/v1/auth/login", "{bad", content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data["error"]["message"], "The request body is not valid JSON.")
+
     def test_duplicate_email_any_case(self):
         self.register("Dup@Example.com")
         self.assertEqual(self.register("dup@example.COM").status_code, 409)
