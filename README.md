@@ -133,8 +133,8 @@ and in `backend` with the venv active: `python manage.py test tests`.
 | What | Why | Goes into |
 | --- | --- | --- |
 | A domain (e.g. `pineneacademy.in`) | the site's address | DNS A record → server IP |
-| A server: Ubuntu 24.04, 2 vCPU / 4 GB, in Mumbai or Bangalore | runs everything | — |
-| Email sending: Brevo, Resend or Amazon SES, with SPF and DKIM set up for your domain | sign-up codes, sign-in codes, result emails. Without SPF/DKIM they land in spam | `EMAIL_*` in `backend/.env` |
+| A server: Ubuntu 24.04, 4 GB RAM or more (2 CPUs for big live exams), in India if possible | runs everything | — |
+| An app password for the academy's Gmail (about 500 emails a day). If you outgrow it: Brevo, Resend or Amazon SES, with SPF and DKIM set up for your domain | sign-up codes, sign-in codes, result emails | `EMAIL_*` in `backend/.env` |
 | Cloudinary (you already have one) | book covers, notice posters and attachments, team and topper photos | `CLOUDINARY_URL` |
 | The owner's WhatsApp number (now +91 98612 47722) | every book order opens WhatsApp to this number | built in; to change it, set `OWNER_WHATSAPP_NUMBER` (backend) **and** `NEXT_PUBLIC_WHATSAPP_NUMBER` (website) to the same number |
 | Contact phone, email and both offices | shown in the footer and on Contact | `SITE` in `lib/pinene.ts` |
@@ -147,102 +147,8 @@ and in `backend` with the venv active: `python manage.py test tests`.
 
 ## 3. Put it on the server
 
-Everything lives in one clone of this repository at `/srv/pinene/app` (backend in `backend/`),
-with the Python packages in `/srv/pinene/venv`. Files in `backend/deploy/` are written for that layout.
-
-```bash
-# 1. Packages
-sudo apt update
-sudo apt install -y nginx postgresql python3-venv python3-dev git certbot python3-certbot-nginx rclone
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs
-
-# 2. A user for the app, the code and the log folder
-sudo adduser --system --group --home /srv/pinene pinene
-sudo -u pinene git clone https://github.com/Tapas-Tapas/Pinine-academy.git /srv/pinene/app
-sudo mkdir -p /var/log/pinene && sudo chown pinene:pinene /var/log/pinene
-
-# 3. Database (use a long random password)
-sudo -u postgres psql -c "CREATE USER pinene WITH PASSWORD 'LONG-RANDOM-PASSWORD';"
-sudo -u postgres psql -c "CREATE DATABASE pinene OWNER pinene;"
-```
-
-**4. Backend settings.** Create `/srv/pinene/app/backend/.env` from `backend/.env.example`:
-- `DJANGO_DEBUG=false`, new random `DJANGO_SECRET_KEY` and `OTP_HMAC_KEY` (never reuse the ones from your computer)
-- `ALLOWED_HOSTS=yourdomain.in,www.yourdomain.in`, `CSRF_TRUSTED_ORIGINS=https://yourdomain.in,https://www.yourdomain.in`, `SITE_URL=https://yourdomain.in`
-- `DATABASE_URL` with the password from step 3, `DB_CONN_MAX_AGE=60`
-- `ADMIN_URL_PATH`: a path nobody would guess, ending in `/` (Django's own admin lives there)
-- the real `EMAIL_*`, `CLOUDINARY_URL`, `OWNER_WHATSAPP_NUMBER`; leave `CORS_ORIGINS` and `EMAIL_BACKEND` out
-
-Then `sudo chmod 600 /srv/pinene/app/backend/.env && sudo chown pinene:pinene /srv/pinene/app/backend/.env`.
-
-```bash
-# 5. Backend: packages, tables, admin account
-sudo -u pinene python3 -m venv /srv/pinene/venv
-sudo -u pinene /srv/pinene/venv/bin/pip install -r /srv/pinene/app/backend/requirements.txt
-cd /srv/pinene/app/backend
-sudo -u pinene bash -c 'set -a; . ./.env; set +a
-  /srv/pinene/venv/bin/python manage.py migrate
-  /srv/pinene/venv/bin/python manage.py createcachetable
-  /srv/pinene/venv/bin/python manage.py collectstatic --noinput
-  /srv/pinene/venv/bin/python manage.py load_books
-  /srv/pinene/venv/bin/python manage.py check --deploy'
-# load_books fills the shop; without it the Books page is empty. Then set real prices in Admin -> Books.
-# check --deploy should only warn about SECURE_HSTS_INCLUDE_SUBDOMAINS and SECURE_HSTS_PRELOAD (optional).
-sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python manage.py createsuperuser'
-```
-
-**6. Website settings.** Only needed for Google sign-in: create `/srv/pinene/app/.env.production` with
-`NEXT_PUBLIC_GOOGLE_CLIENT_ID`. The WhatsApp number, phone, email and offices are already in `lib/pinene.ts`.
-These values are built into the pages, so rebuild after changing them.
-
-```bash
-# 7. Website build
-cd /srv/pinene/app
-sudo -u pinene npm ci
-sudo -u pinene API_ORIGIN=http://127.0.0.1:8000 npm run build
-
-# 8. Services: API (gunicorn) and website (next start)
-sudo cp backend/deploy/pinene.service backend/deploy/pinene-web.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now pinene pinene-web
-
-# 9. nginx + HTTPS. First edit the copy: your domain, and secret-admin-path -> your ADMIN_URL_PATH
-sudo cp backend/deploy/nginx.conf /etc/nginx/sites-available/pinene
-sudo ln -s /etc/nginx/sites-available/pinene /etc/nginx/sites-enabled/pinene
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d yourdomain.in -d www.yourdomain.in
-
-# 10. Every-minute jobs, the daily backup and the nightly photo cleanup
-sudo chmod +x backend/deploy/backup.sh
-sudo crontab -u pinene backend/deploy/crontab
-```
-For off-server backups, run `sudo -u pinene rclone config` once and add `BACKUP_REMOTE=yourremote:bucket/pinene`
-to `backend/.env`. Then run `sudo -u pinene backend/deploy/backup.sh` and check the file arrived.
-
-**Photo cleanup.** When an admin replaces or deletes a photo, the old file is removed from Cloudinary.
-Every night `clean_cloudinary` also removes uploads that no page uses, such as a photo uploaded
-and then replaced before saving. Only files in the site's folder (`pinene/`) are touched, and none younger than 24 hours. At first it
-only lists what it would delete in `/var/log/pinene/cloudinary.log`. After a few nights, if the list
-looks right, set `CLOUDINARY_CLEANUP_DELETE=true` in `backend/.env`. If your computer uses the same Cloudinary
-account, set `CLOUDINARY_FOLDER=pinene-dev` in your computer's `backend/.env`, so neither side deletes the other's photos. To check by hand:
-`cd /srv/pinene/app/backend && sudo -u pinene bash -c 'set -a; . ./.env; set +a; /srv/pinene/venv/bin/python manage.py clean_cloudinary'`.
-
-### Deploying an update later
-```bash
-cd /srv/pinene/app
-sudo -u pinene backend/deploy/backup.sh          # always, before migrating
-sudo -u pinene git pull
-sudo -u pinene /srv/pinene/venv/bin/pip install -r backend/requirements.txt
-cd backend && sudo -u pinene bash -c 'set -a; . ./.env; set +a
-  /srv/pinene/venv/bin/python manage.py migrate
-  /srv/pinene/venv/bin/python manage.py collectstatic --noinput
-  /srv/pinene/venv/bin/python manage.py load_books' && cd ..
-sudo -u pinene npm ci && sudo -u pinene npm run build
-sudo systemctl restart pinene pinene-web
-```
-Don't deploy while a live exam is running. `load_books` changes nothing unless `catalogue.py` changed,
-and it keeps the prices and stock you set in the admin.
+Follow **[DEPLOY.md](DEPLOY.md)**: a step-by-step guide from buying the domain to daily backups.
+To put new code live later, run `sudo /srv/pinene/app/backend/deploy/update.sh` on the server.
 
 ---
 
