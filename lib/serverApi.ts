@@ -4,7 +4,11 @@ const API_ORIGIN = (process.env.API_ORIGIN || 'http://127.0.0.1:8000').replace(/
 
 export async function serverGet<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_ORIGIN}/api/v1${path}`, { next: { revalidate: 300 } });
+    const res = await fetch(`${API_ORIGIN}/api/v1${path}`, {
+      // On the server this call skips nginx; without the header Django redirects it to https and it fails.
+      headers: { 'X-Forwarded-Proto': 'https' },
+      next: { revalidate: 300 },
+    });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

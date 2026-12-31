@@ -145,7 +145,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
     # Proxies in front of Django (nginx in production, Next.js in development). Request limits
     # then use the address the nearest proxy saw, not an X-Forwarded-For the visitor wrote
-    # themselves. Add 1 for each extra proxy in front, such as Cloudflare.
+    # themselves. nginx sends one address, so this stays 1 on the server, Cloudflare or not.
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT", "1")),
     "DEFAULT_THROTTLE_CLASSES": ("core.throttles.ScopedThrottle",),
     "DEFAULT_THROTTLE_RATES": {

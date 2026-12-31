@@ -1,8 +1,9 @@
 # crontab -u pinene deploy/crontab
+# Times are UTC. manage.py reads backend/.env by itself.
 # Scheduled jobs: open/close exams, auto-submit, grade, notices, reminders, emails (each is locked and safe to re-run)
-* * * * * cd /srv/pinene/app/backend && set -a && . ./.env && set +a && /srv/pinene/venv/bin/python manage.py run_jobs >> /var/log/pinene/jobs.log 2>&1
-# Daily database backup at 02:30 IST (server clock in UTC: 21:00)
+* * * * * cd /srv/pinene/app/backend && /srv/pinene/venv/bin/python manage.py run_jobs >> /var/log/pinene/jobs.log 2>&1
+# Daily database backup at 02:30 IST (21:00 UTC)
 0 21 * * * /srv/pinene/app/backend/deploy/backup.sh >> /var/log/pinene/backup.log 2>&1
 # Nightly at 03:00 IST (21:30 UTC): remove uploaded photos no page uses any more.
 # It only lists them until CLOUDINARY_CLEANUP_DELETE=true is set in .env.
-30 21 * * * cd /srv/pinene/app/backend && set -a && . ./.env && set +a && /srv/pinene/venv/bin/python manage.py clean_cloudinary >> /var/log/pinene/cloudinary.log 2>&1
+30 21 * * * cd /srv/pinene/app/backend && /srv/pinene/venv/bin/python manage.py clean_cloudinary >> /var/log/pinene/cloudinary.log 2>&1
