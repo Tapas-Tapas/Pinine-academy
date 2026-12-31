@@ -12,7 +12,7 @@ import { Book, COVER_TONES, CoverTone, coverTone, hasRealCover } from '@/lib/pin
 
 type Look = { band: string; accent: string; pillText: string; photo?: string };
 
-// Colours sampled from the printed covers (design/book-covers).
+// Colours sampled from the printed covers.
 const SUBJECTS: Record<string, Look & { name: string }> = {
   physics: { name: 'Physics', band: '#CEB274', accent: '#CEB274', pillText: '#1B1C1C', photo: '/books/subjects/physics.webp' },
   chemistry: { name: 'Chemistry', band: '#008EC4', accent: '#008EC4', pillText: '#FFFFFF', photo: '/books/subjects/chemistry.webp' },

@@ -4,8 +4,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * The Pinene Academy mark (atom, "PA" and open book). Files are in public/brand:
- * pinene-mark.png for light backgrounds, pinene-mark-light.png (white and light green) for dark ones,
- * and pinene-logo*.png with the name underneath, for print or social media.
+ * pinene-mark.png for light backgrounds, pinene-mark-light.png (white and light green) for dark ones.
  * The browser-tab and phone icons are app/icon.png and app/apple-icon.png.
  */
 export function LogoMark({ className, onDark }: { className?: string; onDark?: boolean }) {
